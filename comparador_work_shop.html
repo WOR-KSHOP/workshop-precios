@@ -81,6 +81,13 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 .badge-blue{background:var(--bl);color:var(--blue)}
 .badge-gray{background:var(--bg);color:var(--muted);border:1px solid var(--border)}
 .badge-entrando{background:#fff7ed;color:#c2410c;border:1px solid #fdba74;display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:5px;font-weight:700;font-size:11px}
+.badge-camino{background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:5px;font-weight:700;font-size:11px}
+.badge-camino.hoy{background:#dcfce7;color:#15803d;border-color:#86efac}
+.badge-camino.venc{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
+.badge-camino.pend{background:#f3f4f6;color:#4b5563;border-color:#d1d5db}
+.camino-strip{background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:10px 14px;margin-bottom:12px}
+.camino-strip .cs-t{font-size:12px;font-weight:700;color:#1d4ed8;margin-bottom:6px}
+.camino-strip .cs-r{font-size:13px;padding:4px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:#111827}
 .diff{font-size:10px;display:block;margin-top:2px}
 .prod-link{cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--border)}
 .prod-link:hover{color:var(--orange)}
@@ -166,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v13</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v14</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -178,6 +185,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
   <div class="tab" onclick="sec('pedidos',this)">&#128230; Pedidos por salir</div>
   <div class="tab" onclick="sec('apple',this)">&#11088; Gama Alta</div>
   <div class="tab" onclick="sec('compras',this)">&#128722; Compras</div>
+  <div class="tab" onclick="sec('camino',this)">&#128666; En camino<span id="tabCaminoN"></span></div>
   <div class="tab" id="tabSB" style="display:none" onclick="sec('stockbajo',this)">&#128315; Stock bajo</div>
   <div class="tab" onclick="sec('historial',this)">&#128200; Historial</div>
 </div>
@@ -366,6 +374,22 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
   </div>
 
   <!-- COMPRAS -->
+  <div id="sCamino" style="display:none">
+    <div class="stats" style="grid-template-columns:repeat(4,1fr)">
+      <div class="stat"><div class="sl">En camino</div><div class="sv" id="cmU" style="color:var(--blue)">-</div><div class="ss">unidades pedidas</div></div>
+      <div class="stat"><div class="sl">Llegan hoy</div><div class="sv" id="cmH" style="color:var(--green)">-</div><div class="ss">unidades</div></div>
+      <div class="stat"><div class="sl">Demoradas</div><div class="sv" id="cmV" style="color:var(--red)">-</div><div class="ss">paso la fecha</div></div>
+      <div class="stat"><div class="sl">Por confirmar</div><div class="sv" id="cmP" style="color:var(--muted)">-</div><div class="ss">sin pedido ni fecha</div></div>
+    </div>
+    <div class="ctrl" style="margin-bottom:12px">
+      <div class="sw"><span class="si">&#128269;</span><input type="text" id="camSrch" placeholder="Buscar articulo o proveedor..." oninput="renderCamino()"></div>
+      <select id="camProv" onchange="renderCamino()"><option value="">Todos los proveedores</option></select>
+      <select id="camEst" onchange="renderCamino()"><option value="">En camino + por confirmar</option><option value="camino">Solo en camino</option><option value="pend">Solo por confirmar</option></select>
+      <span class="cb" id="camCnt">-</span>
+    </div>
+    <div id="camList"></div>
+  </div>
+
   <div id="sCompras" style="display:none">
     <div class="stats" style="grid-template-columns:repeat(4,1fr)">
       <div class="stat stat-click" onclick="showStatDetail('compras-con')" title="Ver productos con stock WS"><div class="sl">Con stock WS</div><div class="sv" id="compConStock" style="color:var(--green)">-</div><div class="ss">tenemos y podemos vender · ver →</div></div>
@@ -655,7 +679,7 @@ function buildEntrandoMap(){
     ENTRANDO_MAP[key].push(e);
   });
 }
-function getEntrandoHtml(name){
+function getEntrandoHtmlLegacy(name){
   const key=mkKey(name);
   const hits=ENTRANDO_MAP[key];
   if(!hits||!hits.length)return"";
@@ -674,6 +698,224 @@ function getEntrandoHtml(name){
     else{parts.push(minP+" u.")}
     return'<span class="badge-entrando">&#9889; COMPRADO '+f+(parts.length?" · "+parts.join(" · "):"")+'</span>';
   }).join(" ");
+}
+
+// ── MERCADERIA EN CAMINO (hoja COMPRAS) ─────────────────────────────────────
+// Cada fila de COMPRAS sin "RECIBIDO = SI" es mercaderia que todavia no entro al stock.
+//   · con "CUANDO LLEGA" o "PEDIDO = SI"  -> EN CAMINO
+//   · sin ninguna de las dos              -> POR CONFIRMAR
+const COMPRAS_GID="1950148941";
+let INCOMING=[],INCOMING_MAP={};
+function escH(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+function escRe(s){return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}
+function csvRows(t){ // parser CSV completo: comillas y saltos de linea dentro de celdas
+  const rows=[];let row=[],c="",q=false;
+  for(let i=0;i<t.length;i++){
+    const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===","){row.push(c);c=""}
+    else if(ch==="\n"){row.push(c);rows.push(row);row=[];c=""}
+    else if(ch!=="\r")c+=ch;
+  }
+  row.push(c);rows.push(row);
+  return rows;
+}
+// Nombres de COMPRAS vienen "en abreviado" (256/8, 128/4, 256GB / 8GB RAM, "· PROVEEDOR u$333"...).
+// Se llevan al formato RAM/ROMGB para que mkKey() los iguale con las listas de precios.
+function normCompra(raw){
+  let s=String(raw||"").toUpperCase();
+  s=s.replace(/\s*[·•|].*$/,"");                                   // "XIAOMI ... · LUCHO PILAR u$333" -> sin la cola
+  if(!/\bMOTOROLA\b/.test(s))s=s.replace(/\bMOTO\b/,"MOTOROLA");  // "MOTO EDGE 60" -> "MOTOROLA EDGE 60"
+  s=s.replace(/(\d+)\s*GB\s*\/\s*(\d+)\s*GB\s*RAM\b/g,"$2/$1GB");  // 256GB / 8GB RAM -> 8/256GB
+  s=s.replace(/(^|[^\d\/])(\d{1,3})\s*\/\s*(\d{1,4})(?![\d\/]|\s*GB)/g,function(m,pre,a,b){ // 256/8 o 4/128 -> 8/256GB, 4/128GB
+    const x=+a,y=+b;return pre+Math.min(x,y)+"/"+Math.max(x,y)+"GB";
+  });
+  s=s.replace(/(^|\s)(16|32|64|128|256|512)\s*$/,"$1$2GB");           // "G06 64" -> "G06 64GB" (solo almacenamiento)
+  return nn(s);
+}
+const DIAS_SEM=["DOMINGO","LUNES","MARTES","MIERCOLES","JUEVES","VIERNES","SABADO"];
+function parseFechaDMY(s){
+  const m=/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(s||"");if(!m)return null;
+  let y=m[3]?+m[3]:null;if(y!==null&&y<100)y+=2000;
+  return new Date(y||new Date().getFullYear(),+m[2]-1,+m[1]);
+}
+// "CUANDO LLEGA": "jueves 17/12", "MIERCOLES/JUEVES", "hoy", "mañana"... -> {min,max} (fechas) o null
+function etaFrom(llega,compra){
+  const t=String(llega||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
+  if(!t)return null;
+  const hoy=new Date();const h0=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate());
+  const out=[];let m;const re=/(\d{1,2})\/(\d{1,2})/g;
+  while((m=re.exec(t))){
+    const y=(compra||h0).getFullYear();const dt=new Date(y,+m[2]-1,+m[1]);
+    if(compra&&dt<new Date(compra.getTime()-30*864e5))dt.setFullYear(y+1); // compra en diciembre, llega en enero
+    out.push(dt);
+  }
+  if(!out.length){
+    if(/\bHOY\b/.test(t))out.push(h0);
+    else if(/\bMANANA\b/.test(t))out.push(new Date(h0.getTime()+864e5));
+    else{
+      const base=compra||h0;
+      DIAS_SEM.forEach(function(dn,idx){
+        if(t.indexOf(dn)<0)return;
+        const d=new Date(base.getFullYear(),base.getMonth(),base.getDate());
+        do{d.setDate(d.getDate()+1)}while(d.getDay()!==idx);
+        out.push(d);
+      });
+    }
+  }
+  if(!out.length)return null;
+  out.sort(function(a,b){return a-b});
+  return{min:out[0],max:out[out.length-1]};
+}
+function etaStatus(eta){ // "hoy" | "venc" (ya paso la fecha) | "prox" | ""
+  if(!eta)return"";
+  const t=new Date();const h0=new Date(t.getFullYear(),t.getMonth(),t.getDate());
+  if(eta.max<h0)return"venc";
+  if(eta.min<=h0)return"hoy";
+  return"prox";
+}
+function parseCompras(csv){
+  const rows=csvRows(csv);
+  const hi=rows.findIndex(function(r){return r.some(function(c){return/^\s*ARTICULO\s*$/i.test(c)})});
+  if(hi<0)return[];
+  const H=rows[hi].map(function(c){return c.trim().toUpperCase()});
+  const ix=function(n){return H.indexOf(n)};
+  const iF=ix("FECHA"),iC=ix("CANTIDAD"),iA=ix("ARTICULO"),iP=ix("PROVEEDOR"),iK=ix("COSTO"),iPed=ix("PEDIDO"),iL=ix("CUANDO LLEGA"),iR=ix("RECIBIDO");
+  const SI=/^(SI|SÍ|S|X|OK|RECIBIDO)\b/i;
+  const out=[];
+  for(let r=hi+1;r<rows.length;r++){
+    const R=rows[r];const g=function(i){return i>=0&&R[i]!=null?String(R[i]).trim():""};
+    const art=g(iA);if(!art)continue;
+    if(SI.test(g(iR)))continue;                       // ya llego: esta en el stock, no es "en camino"
+    const cant=parseInt(g(iC).replace(/\D/g,""),10)||0;
+    const fecha=parseFechaDMY(g(iF));
+    const llega=g(iL);
+    const pedido=SI.test(g(iPed));
+    const costo=toN(g(iK));
+    const norm=normCompra(art);
+    out.push({art:art,norm:norm,key:mkKey(norm),cant:cant,prov:g(iP).toUpperCase().replace(/\s+/g," "),costo:costo,fecha:fecha,fechaTxt:g(iF),llega:llega,eta:etaFrom(llega,fecha),pedido:pedido,estado:(llega||pedido)?"camino":"pend",matched:false});
+  }
+  return out;
+}
+// Une cada pedido con los productos de las listas de precios (ALL). Debe correr despues de armar ALL.
+function looseKey(k){return k.replace(/\bREDMI NOTE\b/,"NOTE")} // algunos proveedores escriben "REDMI NOTE 15" y otros "NOTE 15": es el mismo equipo
+function buildIncomingMap(){
+  INCOMING_MAP={};
+  const byLoose={};
+  ALL.forEach(function(p){const ck=mkKey(p.name);const lk=looseKey(ck);(byLoose[lk]=byLoose[lk]||new Set()).add(ck)});
+  const looseKeys=Object.keys(byLoose);
+  INCOMING.forEach(function(e){
+    const lk=looseKey(e.key);const targets=new Set();
+    const variants=[lk];
+    if(!/ (CCARG|SCARG)$/.test(lk))variants.push(lk+" CCARG",lk+" SCARG"); // pedido sin aclarar cargador: aplica a ambos
+    variants.forEach(function(v){if(byLoose[v])byLoose[v].forEach(function(ck){targets.add(ck)})});
+    if(!targets.size){ // pedido sin RAM ("G06 64GB"): buscar "G06 <ram>/64"
+      const m=/^(.*?) MEM (16|32|64|128|256|512|1024)( CCARG| SCARG)?$/.exec(lk);
+      if(m){
+        const re=new RegExp("^"+escRe(m[1])+" MEM \\d{1,2}/"+m[2]+(m[3]?escRe(m[3]):"( CCARG| SCARG)?")+"$");
+        looseKeys.forEach(function(k2){if(re.test(k2))byLoose[k2].forEach(function(ck){targets.add(ck)})});
+      }
+    }
+    e.matched=targets.size>0;
+    targets.forEach(function(t){(INCOMING_MAP[t]=INCOMING_MAP[t]||[]).push(e)});
+  });
+}
+function fmtU(n){return"u$"+String(Math.round(n*100)/100).replace(/\.00$/,"")}
+function caminoBadges(list){
+  const groups={};
+  list.forEach(function(e){
+    const k=e.estado+"|"+e.prov+"|"+e.llega.toUpperCase();
+    const g=groups[k]||(groups[k]={e:e,cant:0,costos:[],arts:[]});
+    g.cant+=e.cant;if(e.costo)g.costos.push(e.costo);g.arts.push(e.art);
+  });
+  return Object.values(groups).map(function(g){
+    const e=g.e;const st=e.eta?etaStatus(e.eta):"";
+    let cls="badge-camino",icon="&#128666;",lbl="EN CAMINO";
+    if(e.estado==="pend"){cls+=" pend";icon="&#9203;";lbl="POR CONFIRMAR"}
+    else if(st==="hoy"){cls+=" hoy";lbl="LLEGA HOY"}
+    else if(st==="venc"){cls+=" venc";icon="&#9888;&#65039;";lbl="DEMORADO"}
+    const parts=[];
+    if(g.cant)parts.push(g.cant+" u.");
+    if(e.prov)parts.push(escH(e.prov));
+    if(e.llega&&e.estado!=="pend")parts.push(escH(e.llega));
+    if(g.costos.length){const mn=Math.min.apply(null,g.costos),mx=Math.max.apply(null,g.costos);parts.push(mn===mx?fmtU(mn):fmtU(mn)+"–"+fmtU(mx))}
+    const tip="Pedido: "+g.arts.join(" | ")+(e.fechaTxt?" · cargado "+e.fechaTxt:"");
+    return'<span class="'+cls+'" title="'+escH(tip)+'">'+icon+" "+lbl+(parts.length?" · "+parts.join(" · "):"")+"</span>";
+  }).join(" ");
+}
+function getEntrandoHtml(name){
+  if(INCOMING.length){const l=INCOMING_MAP[mkKey(name)];return l&&l.length?caminoBadges(l):""}
+  return getEntrandoHtmlLegacy(name); // sin hoja COMPRAS: se usa EQUIPOS ENTRANDO como antes
+}
+function incomingUnits(name){ // unidades en camino (solo pedidos confirmados) para el calculo de reposicion
+  if(INCOMING.length){let n=0;(INCOMING_MAP[mkKey(name)]||[]).forEach(function(e){if(e.estado==="camino")n+=e.cant});return n}
+  let ent=0;try{(ENTRANDO_MAP[mkKey(name)]||[]).forEach(function(e){if(e.cantidad)ent+=e.cantidad})}catch(x){}
+  return ent;
+}
+// Pedidos que coinciden con la busqueda pero NO aparecen en ninguna ficha de las que se estan mostrando
+// (por ejemplo, un equipo que hoy ningun proveedor lista: si no, quedaria invisible)
+function incomingStrip(sr,shownProducts){
+  if(!INCOMING.length||!sr)return"";
+  const words=sr.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown=new Set();
+  (shownProducts||[]).forEach(function(p){(INCOMING_MAP[mkKey(p.name)]||[]).forEach(function(e){shown.add(e)})});
+  const hits=INCOMING.filter(function(e){return!shown.has(e)&&words.every(function(w){return(e.norm+" "+e.art).toLowerCase().indexOf(w)>-1})});
+  if(!hits.length)return"";
+  return'<div class="camino-strip"><div class="cs-t">&#128666; Tambien hay mercaderia pedida que coincide con tu busqueda</div>'
+    +hits.map(function(e){return'<div class="cs-r"><b>'+escH(e.norm)+"</b> "+caminoBadges([e])+(e.matched?"":' <span style="font-size:11px;color:#6b7280">(hoy ningun proveedor lo lista)</span>')+"</div>"}).join("")+"</div>";
+}
+function updCaminoTab(){
+  const el=document.getElementById("tabCaminoN");if(!el)return;
+  let u=0;INCOMING.forEach(function(e){if(e.estado==="camino")u+=e.cant});
+  el.textContent=u?" ("+u+")":"";
+}
+function renderCamino(){
+  const sr=((document.getElementById("camSrch")||{}).value||"").toLowerCase().trim();
+  const pv=((document.getElementById("camProv")||{}).value||"");
+  const es=((document.getElementById("camEst")||{}).value||"");
+  const provSel=document.getElementById("camProv");
+  if(provSel&&provSel.options.length<=1){
+    const ps=[...new Set(INCOMING.map(function(e){return e.prov}).filter(Boolean))].sort();
+    provSel.innerHTML='<option value="">Todos los proveedores</option>'+ps.map(function(p){return'<option value="'+escH(p)+'">'+escH(p)+"</option>"}).join("");
+  }
+  let uC=0,uH=0,uV=0,uP=0;
+  INCOMING.forEach(function(e){
+    const st=e.eta?etaStatus(e.eta):"";
+    if(e.estado==="pend")uP+=e.cant;else{uC+=e.cant;if(st==="hoy")uH+=e.cant;if(st==="venc")uV+=e.cant}
+  });
+  const set=function(id,v){const x=document.getElementById(id);if(x)x.textContent=v};
+  set("cmU",uC);set("cmH",uH);set("cmV",uV);set("cmP",uP);
+  const words=sr?sr.split(/\s+/).filter(Boolean):[];
+  const f=INCOMING.filter(function(e){
+    if(pv&&e.prov!==pv)return false;
+    if(es==="camino"&&e.estado!=="camino")return false;
+    if(es==="pend"&&e.estado!=="pend")return false;
+    return!words.length||words.every(function(w){return(e.norm+" "+e.art+" "+e.prov).toLowerCase().indexOf(w)>-1});
+  });
+  set("camCnt",f.length+" pedidos");
+  const out=document.getElementById("camList");if(!out)return;
+  if(!INCOMING.length){out.innerHTML='<div class="es"><div style="font-size:36px;margin-bottom:12px">&#128666;</div>No hay mercaderia pendiente de recibir en la hoja COMPRAS</div>';return}
+  if(!f.length){out.innerHTML='<div class="es">Sin resultados</div>';return}
+  const grp=function(e){
+    if(e.estado==="pend")return 4;
+    const st=e.eta?etaStatus(e.eta):"";
+    return st==="hoy"?1:(st==="venc"?3:2);
+  };
+  const titles={1:"&#128994; Llegan hoy",2:"&#128666; En camino",3:"&#9888;&#65039; Demoradas (paso la fecha y no figuran recibidas)",4:"&#9203; Por confirmar (sin pedido ni fecha de llegada)"};
+  const eKey=function(e){return e.eta?e.eta.min.getTime():9e15};
+  let html="";
+  [1,2,3,4].forEach(function(gi){
+    const rows=f.filter(function(e){return grp(e)===gi}).sort(function(a,b){return eKey(a)-eKey(b)||a.prov.localeCompare(b.prov)||a.norm.localeCompare(b.norm)});
+    if(!rows.length)return;
+    const tot=rows.reduce(function(a,e){return a+e.cant},0);
+    html+='<div style="font-size:13px;font-weight:700;color:var(--text);margin:16px 0 10px">'+titles[gi]+" — "+rows.length+" pedidos · "+tot+" u.</div>";
+    html+='<div class="vip-wrap" style="margin-bottom:20px"><table class="vip-table"><thead><tr><th style="text-align:left">Llega</th><th style="text-align:left;min-width:240px">Articulo</th><th style="text-align:left">Proveedor</th><th>Cant.</th><th>Costo</th><th>Cargado</th><th>En listas</th></tr></thead><tbody>'
+      +rows.map(function(e){
+        return"<tr><td style=\"text-align:left;white-space:nowrap\">"+(escH(e.llega)||"—")+'</td><td style="text-align:left"><b>'+escH(e.norm)+"</b>"+(e.norm.replace(/\s+/g,"")!==e.art.toUpperCase().replace(/\s+/g,"")?'<div style="font-size:10px;color:var(--muted)">'+escH(e.art)+"</div>":"")+'</td><td style="text-align:left">'+escH(e.prov)+'</td><td style="text-align:center;font-weight:700">'+e.cant+'</td><td style="text-align:center">'+(e.costo?fmtU(e.costo):"—")+'</td><td style="text-align:center">'+escH(e.fechaTxt)+'</td><td style="text-align:center">'+(e.matched?'<span class="badge badge-green">&#10003;</span>':'<span class="badge badge-gray">no listado</span>')+"</td></tr>";
+      }).join("")+"</tbody></table></div>";
+  });
+  out.innerHTML=html;
 }
 
 async function fetchS(s){
@@ -781,8 +1023,7 @@ function movReponer(name,stk){
   const vend=movAgg(d.v).reduce((a,x)=>a+x.u,0);
   const rate=vend/dh;
   const dem=rate*5;
-  let ent=0;
-  try{(ENTRANDO_MAP[mkKey(name)]||[]).forEach(e=>{if(e.cantidad)ent+=e.cantidad})}catch(e){}
+  const ent=incomingUnits(name);
   const obj=dem*(1+MOV_SEG);
   const need=Math.max(0,Math.ceil(obj-stk-ent));
   const cob=rate>0?stk/rate:null;
@@ -874,13 +1115,15 @@ async function loadAll(){
   btn.classList.add("loading");btn.textContent="↺ Cargando...";
   document.getElementById("eb").style.display="none";ERR=[];
   document.getElementById("pList").innerHTML='<div class="ls"><div class="sp"></div><div class="lt">Leyendo '+SH.length+' hojas...</div><div class="lsub">Un momento...</div></div>';
-  const [res,entCsv,histCsv,movCsv]=await Promise.all([
+  const [res,entCsv,histCsv,movCsv,compCsv]=await Promise.all([
     Promise.all(SH.map(fetchS)),
     fetch(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=1210657174`,{cache:"no-cache"}).then(r=>r.ok?r.text():null).catch(()=>null),
     fetchHistAll(),
-    INTERNO?fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${MOV_GID}`,4):Promise.resolve(null)
+    INTERNO?fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${MOV_GID}`,4):Promise.resolve(null),
+    fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${COMPRAS_GID}`,3)
   ]);
   if(entCsv){ENTRANDO=parseEntrando(entCsv);buildEntrandoMap();}
+  try{INCOMING=compCsv?parseCompras(compCsv):[]}catch(e){INCOMING=[];console.error("COMPRAS",e)}
   if(histCsv&&histCsv.length)parseHistorial(histCsv);
   if(movCsv)buildMov(movCsv);
   const wsR=res.find(r=>r.s.co);const wsP=wsR?wsR.pr:[];
@@ -899,6 +1142,7 @@ async function loadAll(){
   wsP.forEach(p=>addToMap(p,"COSTOS"));
   provR.forEach(r=>{r.pr.forEach(p=>addToMap(p,r.s.n))});
   ALL=Object.values(map);
+  try{buildIncomingMap();updCaminoTab()}catch(e){console.error("COMPRAS map",e)}
   updStats();buildTabs(res);render();buildVIPChips();
   const now=new Date();
   document.getElementById("hMeta").textContent=ALL.length+" prod · "+now.getHours()+":"+String(now.getMinutes()).padStart(2,"0");
@@ -954,8 +1198,9 @@ function render(){
   });
   f.sort((a,b)=>{const bA=best(a),bB=best(b);if(bA.isWS&&!bB.isWS)return -1;if(!bA.isWS&&bB.isWS)return 1;return a.name.localeCompare(b.name)});
   document.getElementById("cnt").textContent=f.length+" productos";
-  if(!f.length){document.getElementById("pList").innerHTML='<div class="es"><div style="font-size:36px;margin-bottom:12px">&#128269;</div>Sin resultados</div>';return}
-  document.getElementById("pList").innerHTML=f.map(p=>{
+  const strip=incomingStrip(sr,f);
+  if(!f.length){document.getElementById("pList").innerHTML=strip+'<div class="es"><div style="font-size:36px;margin-bottom:12px">&#128269;</div>Sin resultados</div>';return}
+  document.getElementById("pList").innerHTML=strip+f.map(p=>{
     const b=best(p);
     const lbl=b.isWS?"&#129001; COSTOS":"&#128308; "+b.pr;
     const wsSt=p.stocks&&p.stocks["COSTOS"]?"STOCK: "+p.stocks["COSTOS"]:"";
@@ -1405,6 +1650,7 @@ function sec(s,el){
   document.getElementById("sPed").style.display=s==="pedidos"?"":"none";
   document.getElementById("sApple").style.display=s==="apple"?"":"none";
   document.getElementById("sCompras").style.display=s==="compras"?"":"none";
+  document.getElementById("sCamino").style.display=s==="camino"?"":"none";
   document.getElementById("sStockBajo").style.display=s==="stockbajo"?"":"none";
   document.getElementById("sHistorial").style.display=s==="historial"?"":"none";
   if(s==="vip")renderVIPTab();
@@ -1413,6 +1659,7 @@ function sec(s,el){
   if(s==="pedidos"&&!PED_DATA.length)loadPed();
   if(s==="apple")renderAppleTab();
   if(s==="compras")renderCompras();
+  if(s==="camino")renderCamino();
   if(s==="historial")renderHistorialTab();
   if(s==="stockbajo")renderStockBajo();
 }
