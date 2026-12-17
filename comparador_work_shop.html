@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v14</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v15</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -187,6 +187,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
   <div class="tab" onclick="sec('compras',this)">&#128722; Compras</div>
   <div class="tab" onclick="sec('camino',this)">&#128666; En camino<span id="tabCaminoN"></span></div>
   <div class="tab" id="tabSB" style="display:none" onclick="sec('stockbajo',this)">&#128315; Stock bajo</div>
+  <div class="tab" id="tabSTK" style="display:none" onclick="sec('stockcb',this)">&#128230; Stock real</div>
   <div class="tab" onclick="sec('historial',this)">&#128200; Historial</div>
 </div>
 <div class="main">
@@ -197,7 +198,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
       <div class="stat stat-click" onclick="showStatDetail('precios-todos')" title="Ver todos los productos"><div class="sl">Productos</div><div class="sv" id="sT">-</div><div class="ss">comparados · ver →</div></div>
       <div class="stat stat-click" onclick="showStatDetail('precios-ganamos')" title="Ver donde WS es el más barato"><div class="sl">WS Mejor Precio</div><div class="sv" id="sW" style="color:var(--green)">-</div><div class="ss">ganamos · ver →</div></div>
       <div class="stat"><div class="sl">Proveedores</div><div class="sv" id="sPr">-</div><div class="ss">activos</div></div>
-      <div class="stat"><div class="sl">Stock WS</div><div class="sv" id="sSt">-</div><div class="ss">unidades</div></div>
+      <div class="stat"><div class="sl">Stock WS</div><div class="sv" id="sSt">-</div><div class="ss" id="sStS">unidades</div></div>
     </div>
     <div class="mbar">
       <span class="ml">&#9989; Precio de venta:</span>
@@ -429,6 +430,31 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
     <div id="compList"></div>
   </div>
 
+  <!-- STOCK REAL CIANBOX -->
+  <div id="sStockCb" style="display:none">
+    <div class="stats">
+      <div class="stat"><div class="sl">Disponible</div><div class="sv" id="skD" style="color:var(--green)">-</div><div class="ss">stock menos reservas</div></div>
+      <div class="stat"><div class="sl">Stock real</div><div class="sv" id="skS">-</div><div class="ss">unidades en Cianbox</div></div>
+      <div class="stat"><div class="sl">Reservado</div><div class="sv" id="skR" style="color:var(--orange)">-</div><div class="ss">sobre ese stock</div></div>
+      <div class="stat"><div class="sl">Faltante</div><div class="sv" id="skF" style="color:var(--red)">-</div><div class="ss">pedido y sin stock</div></div>
+    </div>
+    <div class="sm" id="skInfo" style="margin:0 0 10px"></div>
+    <div class="ctrl" style="margin-bottom:12px">
+      <div class="sw"><span class="si">&#128269;</span><input type="text" id="skSrch" placeholder="Buscar producto o N&deg; de pedido..." oninput="renderStockCb()"></div>
+      <select id="skF2" onchange="renderStockCb()"><option value="all">Todos</option><option value="disp">Con disponible</option><option value="res">Con reservas</option><option value="falta">Faltantes</option></select>
+      <span class="cb" id="skCnt">-</span>
+      <button class="btnR" onclick="refreshStock(true)">&#8635; Leer stock ahora</button>
+      <button class="btnR" onclick="cfgLive()">&#9889; Conexi&oacute;n en vivo</button>
+    </div>
+    <div id="skCfg" style="display:none;margin-bottom:12px" class="pc">
+      <label for="skUrl" style="font-size:13px;font-weight:600">Link del conector (termina en /exec?k=tu-clave)</label>
+      <input id="skUrl" type="password" autocomplete="off" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;margin:6px 0">
+      <button class="btnR" onclick="saveLive()">Guardar y probar</button> <button class="btnR" onclick="dropLive()">Quitar</button>
+      <div class="sm" id="skMsg" role="status" style="margin-top:6px">Se guarda solo en este navegador.</div>
+    </div>
+    <div id="skList"></div>
+  </div>
+
   <!-- STOCK BAJO -->
   <div id="sStockBajo" style="display:none">
     <div class="stats" style="grid-template-columns:repeat(4,1fr)">
@@ -627,6 +653,7 @@ function parseAny(csv,opts={}){
         const nA=cl(rows[j][0]);const rowP=extractPriceFromRow(rows[j]);
         if(isSt(nA)){stock=exSt(nA);j++;continue}
         if(isHd(nA))break;
+        if(rowP!==null&&esProdName(nA)&&MARCAS.test(nA))break;
         if(rowP!==null){price=rowP;j++;break}
         if(nA&&esProdName(nA))break;
         if(nA&&!color&&!esProdName(nA))color=nA;j++;
@@ -960,7 +987,7 @@ let MOV={},MOVMIN="",MOVMAX="";
 let INTERNO=false;
 try{if(location.hash.indexOf("interno")>-1)localStorage.setItem("ws_interno","1");if(location.hash.indexOf("publico")>-1)localStorage.removeItem("ws_interno");INTERNO=localStorage.getItem("ws_interno")==="1"}catch(e){}
 function toggleInterno(){try{if(INTERNO)localStorage.removeItem("ws_interno");else localStorage.setItem("ws_interno","1")}catch(e){alert("Tu navegador bloquea el modo interno");return}location.reload()}
-function paintInterno(){const tb=document.getElementById("tabSB");if(tb)tb.style.display=INTERNO?"":"none";const b=document.getElementById("btnI");if(b){b.textContent=INTERNO?"\uD83D\uDD13 Interno ON":"\uD83D\uDD12 Interno";if(INTERNO){b.style.background="var(--gl)";b.style.color="var(--green)"}}}
+function paintInterno(){const tk=document.getElementById("tabSTK");if(tk)tk.style.display=INTERNO?"":"none";const tb=document.getElementById("tabSB");if(tb)tb.style.display=INTERNO?"":"none";const b=document.getElementById("btnI");if(b){b.textContent=INTERNO?"\uD83D\uDD13 Interno ON":"\uD83D\uDD12 Interno";if(INTERNO){b.style.background="var(--gl)";b.style.color="var(--green)"}}}
 window.addEventListener("load",paintInterno);
 function movNorm(n){
   n=(n||"").toUpperCase().replace(/\s+\d+\s*U\.?\s*$/,"");
@@ -1091,7 +1118,7 @@ function toggleMov(btn){
      +cx("Venta por dia habil",(dh?(tu/dh).toFixed(1):"-")+" u./dia",dh?fmtU(tm/dh)+" /dia":"")
      +(function(){
         let stk=null,src="";
-        if(stAttr!==null&&stAttr!==""&&!isNaN(parseFloat(stAttr))){stk=parseFloat(stAttr);src="stock WS (COSTOS)"}
+        if(stAttr!==null&&stAttr!==""&&!isNaN(parseFloat(stAttr))){stk=parseFloat(stAttr);src="disponible Cianbox"}
         else if(d.st!==null){stk=d.st;src="Cianbox al "+fFull(d.stf)}
         if(stk===null)return cx("Stock restante","—","sin dato de stock");
         const rate=dh?tu/dh:0;
@@ -1110,6 +1137,77 @@ function toggleMov(btn){
   pn.innerHTML=h;pn.style.display="block";
 }
 
+// ── STOCK REAL CIANBOX (stock, reservas y disponible) — solo uso interno ──
+// 1) conector en vivo (Apps Script) si esta configurado en este navegador  2) si no, pestaña STOCK CIANBOX
+const STK_GID="1463267053";
+let STK={rows:[],map:{},when:"",live:false,err:""},STK_BUSY=false;
+function stkLink(){try{return localStorage.getItem("ws_live")||""}catch(e){return""}}
+function stkKey(n){return looseKey(movKey(n)).split(" ").sort().join(" ")} // el orden de las palabras no importa
+function stkFind(name){
+  return STK.map[stkKey(name)]||null; // con y sin cargador son articulos distintos: no se mezclan
+}
+function stkSet(rows,when,live,err){
+  const map={};
+  rows.forEach(r=>{const k=stkKey(r.n);const m=map[k]||(map[k]={s:0,r:0,d:0,o:[],n:[]});m.s+=r.s;m.r+=r.r;m.d+=r.d;if(r.o)m.o.push(r.o);m.n.push(r.n)});
+  STK={rows,map,when,live,err:err||""};
+}
+async function loadStock(){
+  if(!INTERNO)return;
+  let err="";const link=stkLink();
+  if(link){
+    try{
+      const r=await Promise.race([fetch(link,{cache:"no-store"}),new Promise((_,x)=>setTimeout(()=>x(new Error("no respondio a tiempo")),45000))]);
+      const j=await r.json();if(!j.ok)throw new Error(j.error||"respuesta invalida");
+      stkSet(j.items.map(i=>({n:String(i.n),s:+i.s||0,r:+i.r||0,d:+i.d||0,o:String(i.o||"")})),String(j.t||""),true);return;
+    }catch(e){err="No se pudo leer en vivo ("+e.message+"). Se muestra la ultima copia de la planilla."}
+  }
+  const csv=await fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${STK_GID}`,3);
+  const rows=csv?csvRows(csv):[];
+  if(!rows.length||!/^ART/i.test(cl(rows[0][0]))){STK.err=err||"No se pudo leer la pestaña STOCK CIANBOX.";return}
+  stkSet(rows.slice(1).filter(r=>cl(r[0])).map(r=>({n:cl(r[0]),s:numAR(r[1]),r:numAR(r[2]),d:numAR(r[3]),o:cl(r[5])})),cl((rows[1]||[])[7]),false,err);
+}
+function applyStock(){
+  if(!INTERNO||!STK.rows.length)return;
+  ALL.forEach(p=>{const m=stkFind(p.name);if(m){p.cb=m;p.stocks["COSTOS"]=m.d}else{delete p.cb;delete p.stocks["COSTOS"]}});
+}
+async function refreshStock(manual){
+  if(STK_BUSY||!INTERNO||!ALL.length)return;STK_BUSY=true;
+  if(manual)document.getElementById("skInfo").textContent="Leyendo stock...";
+  const before=JSON.stringify(STK.rows);
+  try{await loadStock()}catch(e){STK.err="No se pudo leer el stock: "+e.message}
+  applyStock();updStats();renderStockCb();
+  // No redibujar Precios si no cambio nada o si hay un detalle abierto
+  const abierto=[...document.querySelectorAll(".mvp")].some(x=>x.style.display==="block");
+  if(JSON.stringify(STK.rows)!==before&&!abierto)render();
+  STK_BUSY=false;
+}
+function cfgLive(){const d=document.getElementById("skCfg");d.style.display=d.style.display==="none"?"":"none";document.getElementById("skUrl").value=stkLink()}
+async function saveLive(){
+  const v=document.getElementById("skUrl").value.trim(),m=document.getElementById("skMsg");
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec\?k=.+/.test(v)){m.textContent="El link tiene que empezar con https://script.google.com/macros/s/ y terminar en /exec?k=tu-clave";return}
+  try{localStorage.setItem("ws_live",v)}catch(e){m.textContent="Tu navegador no deja guardar el link.";return}
+  m.textContent="Probando...";await refreshStock(true);m.textContent=STK.live?"Conectado: stock en vivo.":(STK.err||"No se pudo conectar.");
+}
+function dropLive(){try{localStorage.removeItem("ws_live")}catch(e){}document.getElementById("skUrl").value="";document.getElementById("skMsg").textContent="Conexion quitada.";refreshStock(true)}
+function renderStockCb(){
+  const el=document.getElementById("skList");if(!el)return;
+  if(!INTERNO){el.innerHTML='<div class="es">Esta solapa es de uso interno. Activá el modo Interno (botón de arriba).</div>';return}
+  const R=STK.rows,sum=(k,f)=>R.filter(f).reduce((a,x)=>a+x[k],0),con=x=>x.s>0;
+  const set=(i,v)=>document.getElementById(i).textContent=R.length?fN(v):"—";
+  set("skD",sum("d",con));set("skS",sum("s",con));set("skR",sum("r",con));set("skF",R.reduce((a,x)=>a+Math.max(0,-x.d),0));
+  document.getElementById("skInfo").textContent=(STK.err?STK.err+" ":"")+(R.length?(STK.live?"En vivo desde Cianbox · ":"Copia de la planilla · ")+STK.when:"");
+  const w=(document.getElementById("skSrch").value||"").toLowerCase().split(/\s+/).filter(Boolean),f=document.getElementById("skF2").value;
+  const pm={};ALL.forEach(p=>{if(p.cb)p.cb.n.forEach(n=>{if(!pm[n]||"COSTOS"in p.prices)pm[n]=p})});
+  const L=R.filter(x=>w.every(y=>(x.n+" "+x.o).toLowerCase().includes(y))&&(f==="all"||(f==="disp"&&x.d>0)||(f==="res"&&x.r>0)||(f==="falta"&&x.d<0)));
+  document.getElementById("skCnt").textContent=L.length+" equipos";
+  if(!L.length){el.innerHTML='<div class="es">Sin resultados</div>';return}
+  el.innerHTML='<div class="vip-wrap"><table class="vip-table"><thead><tr><th style="text-align:left;min-width:220px">Producto</th><th>Disponible</th><th>Stock</th><th>Reservado</th><th>Costo</th><th>VIP</th></tr></thead><tbody>'
+   +L.map(x=>{const p=pm[x.n],c=p&&p.prices["COSTOS"],v=p&&p.prices["VIP"],ds='<span style="color:var(--muted)">—</span>';
+     return'<tr><td style="text-align:left;font-weight:600">'+escH(x.n)+(x.o?'<div style="font-size:11px;font-weight:400;color:var(--muted)">Reservado en '+escH(x.o)+'</div>':'')+'</td>'
+     +'<td style="font-weight:800;font-size:15px;color:'+(x.d>0?"var(--green)":x.d<0?"var(--red)":"var(--orange)")+'">'+x.d+'</td><td>'+x.s+'</td><td>'+(x.r||ds)+'</td>'
+     +'<td>'+(c?'<span class="badge badge-gray">'+fmtRaw(c)+'</span>':ds)+'</td><td>'+(v?'<span class="badge badge-blue">'+fmtRaw(v)+'</span>':ds)+'</td></tr>'}).join("")+'</tbody></table></div>';
+}
+
 async function loadAll(){
   const btn=document.getElementById("btnR");
   btn.classList.add("loading");btn.textContent="↺ Cargando...";
@@ -1120,7 +1218,8 @@ async function loadAll(){
     fetch(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=1210657174`,{cache:"no-cache"}).then(r=>r.ok?r.text():null).catch(()=>null),
     fetchHistAll(),
     INTERNO?fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${MOV_GID}`,4):Promise.resolve(null),
-    fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${COMPRAS_GID}`,3)
+    fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${COMPRAS_GID}`,3),
+    loadStock().catch(e=>{STK.err="No se pudo leer el stock: "+e.message})
   ]);
   if(entCsv){ENTRANDO=parseEntrando(entCsv);buildEntrandoMap();}
   try{INCOMING=compCsv?parseCompras(compCsv):[]}catch(e){INCOMING=[];console.error("COMPRAS",e)}
@@ -1142,6 +1241,7 @@ async function loadAll(){
   wsP.forEach(p=>addToMap(p,"COSTOS"));
   provR.forEach(r=>{r.pr.forEach(p=>addToMap(p,r.s.n))});
   ALL=Object.values(map);
+  try{applyStock();renderStockCb()}catch(e){console.error("STOCK",e)}
   try{buildIncomingMap();updCaminoTab()}catch(e){console.error("COMPRAS map",e)}
   updStats();buildTabs(res);render();buildVIPChips();
   const now=new Date();
@@ -1168,7 +1268,11 @@ function updStats(){
   document.getElementById("sT").textContent=ALL.length;
   document.getElementById("sW").textContent=ww;
   document.getElementById("sPr").textContent=pv.size;
-  document.getElementById("sSt").textContent=ts>0?ts:"—";
+  if(INTERNO&&STK.rows.length){
+    const cs=STK.rows.filter(x=>x.s>0);
+    document.getElementById("sSt").textContent=fN(cs.reduce((a,x)=>a+x.d,0));
+    document.getElementById("sStS").textContent="disponibles de "+fN(cs.reduce((a,x)=>a+x.s,0))+(STK.live?" · en vivo":" · planilla");
+  }else{document.getElementById("sSt").textContent=ts>0?ts:"—"}
 }
 
 function buildTabs(res){
@@ -1190,7 +1294,8 @@ function render(){
     if(sr){const words=sr.split(/\s+/).filter(Boolean);if(!words.every(w=>p.name.toLowerCase().includes(w)))return false}
     if(br&&!p.name.includes(br))return false;
     const hw="COSTOS"in p.prices;
-    if(st==="yes"&&!hw)return false;if(st==="no"&&hw)return false;
+    const hs=(INTERNO&&STK.rows.length)?!!(p.cb&&p.cb.d>0):hw;
+    if(st==="yes"&&!hs)return false;if(st==="no"&&hs)return false;
     const b=best(p);
     if(wn==="ws"&&!b.isWS)return false;if(wn==="other"&&b.isWS)return false;
     if(PRV!=="ALL"&&!(PRV in p.prices))return false;
@@ -1203,11 +1308,11 @@ function render(){
   document.getElementById("pList").innerHTML=strip+f.map(p=>{
     const b=best(p);
     const lbl=b.isWS?"&#129001; COSTOS":"&#128308; "+b.pr;
-    const wsSt=p.stocks&&p.stocks["COSTOS"]?"STOCK: "+p.stocks["COSTOS"]:"";
+    const wsSt=p.cb?"Disponible: "+p.cb.d+" u. (stock "+p.cb.s+(p.cb.r?", reservado "+p.cb.r:"")+")":(p.stocks&&p.stocks["COSTOS"]?"STOCK: "+p.stocks["COSTOS"]:"");
     const chips=Object.entries(p.prices).sort(([,a],[,b])=>a-b).map(([pv,pr])=>{
       const iw=b.all.includes(pv);const iws=pv==="COSTOS";
       const cls=iw?"ch win":(iws?"ch wsc":"ch");
-      const stk=(iws&&wsSt)?'<span style="opacity:.6;font-size:10px;margin-left:3px">'+wsSt+"</span>":"";
+      const stk=(iws&&wsSt&&!p.cb)?'<span style="opacity:.6;font-size:10px;margin-left:3px">'+wsSt+"</span>":"";
       const url=sheetUrl(pv);
       const linkIcon=(!iws&&url)?'<a href="'+url+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="margin-left:4px;text-decoration:none;opacity:.55">&#128279;</a>':"";
       return'<span class="'+cls+'"><span class="cn">'+pv+'</span><span class="cp">'+fmtRaw(pr)+"</span>"+stk+linkIcon+"</span>"
@@ -1652,6 +1757,7 @@ function sec(s,el){
   document.getElementById("sCompras").style.display=s==="compras"?"":"none";
   document.getElementById("sCamino").style.display=s==="camino"?"":"none";
   document.getElementById("sStockBajo").style.display=s==="stockbajo"?"":"none";
+  document.getElementById("sStockCb").style.display=s==="stockcb"?"":"none";
   document.getElementById("sHistorial").style.display=s==="historial"?"":"none";
   if(s==="vip")renderVIPTab();
   if(s==="oportunidades")renderOp();
@@ -1662,6 +1768,7 @@ function sec(s,el){
   if(s==="camino")renderCamino();
   if(s==="historial")renderHistorialTab();
   if(s==="stockbajo")renderStockBajo();
+  if(s==="stockcb"){renderStockCb();refreshStock()}
 }
 loadAll();
 
@@ -2310,7 +2417,7 @@ function renderCompras(){
       const mgBadge='<span style="font-weight:800;color:var(--green);background:#dcfce7;padding:3px 9px;border-radius:6px">+'+mg.toFixed(1)+'%</span>';
       html+='<tr>'
         +'<td style="text-align:left"><span class="prod-link" onclick="selProducto(this.dataset.n)" data-n="'+p.name.replace(/"/g,'&quot;')+'">'+p.name+'</span></td>'
-        +'<td style="font-weight:700;color:'+(stk>0?'var(--green)':'var(--muted)')+'">'+( stk>0?stk+' u.':'Sin dato')+'</td>'
+        +'<td style="font-weight:700;color:'+(stk>0?'var(--green)':'var(--muted)')+'">'+( stk>0?stk+' u.':(p.cb?stk+' u.':'Sin dato'))+'</td>'
         +'<td><span class="badge badge-gray">'+fmtRaw(wsCost)+'</span></td>'
         +'<td><span class="badge badge-blue">'+fmtRaw(ggPrice)+'</span></td>'
         +'<td style="text-align:center">'+mgBadge+'</td>'
