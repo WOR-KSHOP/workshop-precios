@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v17</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v18</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -1164,8 +1164,23 @@ async function loadStock(force){
     if(!r.ok||j.error||!Array.isArray(j.items))throw new Error(j.error||("HTTP "+r.status));
     if(!j.items.length)throw new Error("llego vacio");
     const rows=j.items.map(i=>({n:String(i.nombre||"").trim()+(i.variante?" "+String(i.variante).trim():""),s:+i.unidades||0,r:+i.reservado||0,d:+i.disponible||0,o:""}));
-    stkSet(rows,"actualizado "+cbHora(j.updated_at)+" hs",true,j.stale?"Cianbox no respondio ahora: se muestra la ultima copia guardada.":"");
-    STK.src="cianbox";return;
+    // Faltantes (pedido sin stock) y N° de pedido que reserva: Cianbox no los manda por API, se toman de la pestaña STOCK CIANBOX
+    let extra="",fx=false;
+    try{
+      const csv=await fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${STK_GID}`,2);
+      const sr=csv?csvRows(csv):[];
+      if(sr.length&&/^ART/i.test(cl(sr[0][0]))){
+        const have={};rows.forEach(r=>{have[stkKey(r.n)]=r});
+        sr.slice(1).filter(r=>cl(r[0])).forEach(r=>{
+          const x={n:cl(r[0]),s:numAR(r[1]),r:numAR(r[2]),d:numAR(r[3]),o:cl(r[5])},h=have[stkKey(x.n)];
+          if(h){if(x.o&&h.r>0)h.o=x.o}
+          else if(x.d<0){rows.push(x)}
+        });
+        fx=true;extra=" · faltantes y N° de pedido: hoja "+cl((sr[1]||[])[7]).replace(/^Al\s*/i,"");
+      }
+    }catch(e){}
+    stkSet(rows,"actualizado "+cbHora(j.updated_at)+" hs"+extra,true,j.stale?"Cianbox no respondio ahora: se muestra la ultima copia guardada.":"");
+    STK.src="cianbox";STK.fx=fx;return;
   }catch(e){err="No se pudo leer Cianbox ("+e.message+"). "}
   const link=stkLink();
   if(link){
@@ -1210,7 +1225,7 @@ function renderStockCb(){
   const R=STK.rows,sum=(k,f)=>R.filter(f).reduce((a,x)=>a+x[k],0),con=x=>x.s>0;
   const set=(i,v)=>document.getElementById(i).textContent=R.length?fN(v):"—";
   set("skD",sum("d",con));set("skS",sum("s",con));set("skR",sum("r",con));set("skF",R.reduce((a,x)=>a+Math.max(0,-x.d),0));
-  if(STK.src==="cianbox"&&R.length)document.getElementById("skF").textContent="—"; // Cianbox solo manda lo que tiene stock: no informa faltantes
+  if(STK.src==="cianbox"&&!STK.fx&&R.length)document.getElementById("skF").textContent="—"; // sin la hoja, Cianbox solo manda lo que tiene stock: no informa faltantes
   document.getElementById("skInfo").textContent=(STK.err?STK.err+" ":"")+(R.length?(STK.src==="cianbox"?"Cianbox (se renueva cada 10 min) · ":STK.live?"En vivo desde Cianbox · ":"Copia de la planilla · ")+STK.when:"");
   const w=(document.getElementById("skSrch").value||"").toLowerCase().split(/\s+/).filter(Boolean),f=document.getElementById("skF2").value;
   const pm={};ALL.forEach(p=>{if(p.cb)p.cb.n.forEach(n=>{if(!pm[n]||"COSTOS"in p.prices)pm[n]=p})});
