@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v19</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v20</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -1173,7 +1173,9 @@ async function loadStock(force,patient){ // patient: espera hasta 45 s a Cianbox
         const have={};rows.forEach(r=>{have[stkKey(r.n)]=r});
         sr.slice(1).filter(r=>cl(r[0])).forEach(r=>{
           const x={n:cl(r[0]),s:numAR(r[1]),r:numAR(r[2]),d:numAR(r[3]),o:cl(r[5])},h=have[stkKey(x.n)];
-          if(h){if(x.o&&h.r>0)h.o=x.o}
+          if(h){if(x.o&&h.r>0){ // el N° de pedido es de la hoja: si sus unidades ya no coinciden con lo reservado en Cianbox, se avisa
+            const sum=[...x.o.matchAll(/\((\d+)\)/g)].reduce((a,m)=>a+(+m[1]),0),hh=(cl((sr[1]||[])[7]).match(/\d{1,2}:\d{2}/)||[""])[0];
+            h.o=sum===h.r?x.o:x.o+" (según la hoja de las "+(hh||"?")+", ya cambió)"}}
           else if(x.d<0){rows.push(x)}
         });
         fx=true;extra=" · faltantes y N° de pedido: hoja "+cl((sr[1]||[])[7]).replace(/^Al\s*/i,"");
