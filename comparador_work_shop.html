@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v24</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v25</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -444,8 +444,10 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
       <select id="skF2" onchange="renderStockCb()"><option value="all">Todos</option><option value="disp">Con disponible</option><option value="res">Con reservas</option><option value="falta">Faltantes</option></select>
       <span class="cb" id="skCnt">-</span>
       <button class="btnR" onclick="refreshStock(true)">&#8635; Leer stock ahora</button>
+      <button class="btnR" style="background:var(--orange);color:#fff;border-color:var(--orange)" onclick="addAllFalt()">&#128722; Pedir todos los faltantes</button>
       <button class="btnR" onclick="cfgLive()">&#9889; Conexi&oacute;n en vivo</button>
     </div>
+    <div id="skMsg2" style="font-size:12px;margin-bottom:10px"></div>
     <div id="skCfg" style="display:none;margin-bottom:12px" class="pc">
       <label for="skUrl" style="font-size:13px;font-weight:600">Link del conector (termina en /exec?k=tu-clave)</label>
       <input id="skUrl" type="password" autocomplete="off" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;margin:6px 0">
@@ -536,7 +538,9 @@ const PED_GID="890878891";
 let CC_DATA=[],PED_DATA=[];
 let ALL=[],MAR=0,PRV="ALL",ERR=[];
 let ENTRANDO=[],ENTRANDO_MAP={};
-let PEDIDO=[];
+let PEDIDO=[];try{PEDIDO=JSON.parse(localStorage.getItem("ws_pedido")||"[]").filter(x=>x&&x.name&&x.prov&&x.qty>0)}catch(e){PEDIDO=[]}
+let PED_PRICES=true;
+window.addEventListener("load",function(){try{updCart()}catch(e){}});
 let HIST={}; // {gamaAltaKey → [{fecha, prod, prov, precio, tipo}]}
 
 function csvR(l){const r=[];let c="",q=false;for(let i=0;i<l.length;i++){if(l[i]==='"'){q=!q}else if(l[i]===","&&!q){r.push(c);c=""}else c+=l[i]}r.push(c);return r}
@@ -994,6 +998,7 @@ function movNorm(n){
   n=n.replace(/(\d+)\s*GB\s+(\d+)\s*(?:GB\s*)?RAM(?:\s*GB)?/g,"$2/$1GB");
   n=n.replace(/(\d+)\s*GB\s+(\d+)\s*GB\b/g,"$2/$1GB");
   n=n.replace(/(\d+)\s*GB\s+(\d+)\s*RAM/g,"$2/$1GB");
+  n=n.replace(/\b(\d{2,4})\s+(\d{1,2})\s*RAM\b/g,function(m,a,b){return(+a>=32&&+b<=24)?b+"/"+a+"GB":m}); // "512 12 RAM" = 12/512GB
   return n;
 }
 function movKey(n){return mkKey(movNorm(n))}
@@ -1300,6 +1305,52 @@ async function saveLive(){
   m.textContent="Probando...";await refreshStock(true);m.textContent=STK.live?"Conectado: stock en vivo.":(STK.err||"No se pudo conectar.");
 }
 function dropLive(){try{localStorage.removeItem("ws_live")}catch(e){}document.getElementById("skUrl").value="";document.getElementById("skMsg").textContent="Conexion quitada.";refreshStock(true)}
+let SK_L=[];
+function provOpts(x){ // proveedores que tienen este equipo, del mas barato al mas caro (Guille Games solo para iPhone)
+  const out={},ip=/IPHONE/i.test(x.n);
+  ALL.forEach(p=>{
+    if(!p.cb||p.cb.n.indexOf(x.n)<0)return;
+    Object.entries(p.prices).forEach(([pv,pr])=>{
+      if(pv==="COSTOS"||pv==="VIP"||(pv==="GUILLE GAMES"&&!ip))return;
+      if(p.stocks&&p.stocks[pv]===0)return; // el proveedor declara sin stock
+      if(!out[pv]||pr<out[pv].price)out[pv]={prov:pv,price:pr,name:cleanPN(p.name)};
+    });
+  });
+  const r=Object.values(out).sort((a,b)=>a.price-b.price);
+  if(!r.length&&!ip)r.soloGG=ALL.some(p=>p.cb&&p.cb.n.indexOf(x.n)>-1&&p.prices["GUILLE GAMES"]!==undefined);
+  return r;
+}
+function enCaminoDe(x){ // unidades ya pedidas (hoja COMPRAS) para este equipo
+  const seen={};let n=0;
+  ALL.forEach(p=>{if(p.cb&&p.cb.n.indexOf(x.n)>-1){const k=mkKey(p.name);if(!seen[k]){seen[k]=1;n+=incomingUnits(p.name)}}});
+  return n;
+}
+function faltInfo(x){const base=Math.max(0,-x.d),ent=enCaminoDe(x),need=Math.max(0,base-ent),o=provOpts(x);return{base,ent,need,o}}
+function comprarCell(x){
+  const i=SK_L.indexOf(x),fi=faltInfo(x);
+  if(!fi.o.length)return'<span style="color:var(--muted)">'+(fi.o.soloGG?'Solo lo lista Guille Games (competencia)':'Sin proveedor en las listas')+'</span>';
+  const b=fi.o[0],en=PEDIDO.find(y=>y.name===b.name&&y.prov===b.prov);
+  let h='<div>🥇 <b>'+escH(b.prov)+'</b> '+fmtRaw(b.price)+(fi.o[1]?' <span style="color:var(--muted)">· 2.º '+escH(fi.o[1].prov)+' '+fmtRaw(fi.o[1].price)+'</span>':'')+'</div>';
+  if(fi.ent)h+='<div style="color:var(--muted)">Faltan '+fi.base+' · en camino '+fi.ent+(fi.need?' → pedir '+fi.need:' → ya cubierto')+'</div>';
+  if(fi.need>0)h+='<div style="display:flex;gap:6px;margin-top:3px"><button class="sp-add" onclick="addFalt('+i+')">'+(en?'✓ En pedido ('+en.qty+')':'🛒 Agregar '+fi.need+' u.')+'</button><button class="sp-add" style="background:none;color:var(--text);border:1px solid var(--border)" onclick="otroProv('+i+')">Otro proveedor</button></div>';
+  return h;
+}
+function addFalt(i){const x=SK_L[i];if(!x)return;const fi=faltInfo(x);if(!fi.o.length||fi.need<=0)return;setPed(fi.o[0].name,fi.o[0].prov,fi.o[0].price,fi.need);renderStockCb()}
+function otroProv(i){const x=SK_L[i];if(!x)return;const fi=faltInfo(x);if(fi.o.length)selProducto(fi.o[0].name)}
+function addAllFalt(){
+  let eq=0,u=0;const sinP=[],cub=[];
+  STK.rows.filter(x=>x.d<0).forEach(x=>{
+    const fi=faltInfo(x);
+    if(!fi.o.length){sinP.push(x.n+(fi.o.soloGG?' (solo Guille Games)':''));return}
+    if(fi.need<=0){cub.push(x.n);return}
+    setPed(fi.o[0].name,fi.o[0].prov,fi.o[0].price,fi.need);eq++;u+=fi.need;
+  });
+  const m=document.getElementById("skMsg2");
+  if(m)m.innerHTML='🛒 Pasé <b>'+eq+' equipos ('+u+' u.)</b> al pedido, cada uno con el proveedor más barato.'
+    +(cub.length?' Ya cubiertos por lo que viene en camino: '+cub.length+'.':'')
+    +(sinP.length?'<br>⚠️ Sin proveedor en las listas ('+sinP.length+'): '+sinP.map(escH).join(' · '):'');
+  renderStockCb();if(eq)verPed();
+}
 function renderStockCb(){
   const el=document.getElementById("skList");if(!el)return;
   if(!INTERNO){el.innerHTML='<div class="es">Esta solapa es de uso interno. Activá el modo Interno (botón de arriba).</div>';return}
@@ -1313,11 +1364,12 @@ function renderStockCb(){
   const L=R.filter(x=>w.every(y=>(x.n+" "+x.o).toLowerCase().includes(y))&&(f==="all"||(f==="disp"&&x.d>0)||(f==="res"&&x.r>0)||(f==="falta"&&x.d<0)));
   document.getElementById("skCnt").textContent=L.length+" equipos";
   if(!L.length){el.innerHTML='<div class="es">Sin resultados</div>';return}
-  el.innerHTML='<div class="vip-wrap"><table class="vip-table"><thead><tr><th style="text-align:left;min-width:220px">Producto</th><th>Disponible</th><th>Stock</th><th>Reservado</th><th>Costo</th><th>VIP</th></tr></thead><tbody>'
+  SK_L=L;
+  el.innerHTML='<div class="vip-wrap"><table class="vip-table"><thead><tr><th style="text-align:left;min-width:220px">Producto</th><th>Disponible</th><th>Stock</th><th>Reservado</th><th>Costo</th><th>VIP</th>'+(f==="falta"||L.some(x=>x.d<0)?'<th style="min-width:210px">Comprar a</th>':'')+'</tr></thead><tbody>'
    +L.map(x=>{const p=pm[x.n],c=p&&p.prices["COSTOS"],v=p&&p.prices["VIP"],ds='<span style="color:var(--muted)">—</span>';
      return'<tr><td style="text-align:left;font-weight:600">'+escH(x.n)+(x.o?'<div style="font-size:11px;font-weight:400;color:var(--muted)">Reservado: '+escH(x.o)+'</div>':'')+'</td>'
      +'<td style="font-weight:800;font-size:15px;color:'+(x.d>0?"var(--green)":x.d<0?"var(--red)":"var(--orange)")+'">'+x.d+'</td><td>'+x.s+'</td><td>'+(x.r||ds)+'</td>'
-     +'<td>'+(c?'<span class="badge badge-gray">'+fmtRaw(c)+'</span>':ds)+'</td><td>'+(v?'<span class="badge badge-blue">'+fmtRaw(v)+'</span>':ds)+'</td></tr>'}).join("")+'</tbody></table></div>';
+     +'<td>'+(c?'<span class="badge badge-gray">'+fmtRaw(c)+'</span>':ds)+'</td><td>'+(v?'<span class="badge badge-blue">'+fmtRaw(v)+'</span>':ds)+'</td>'+(f==="falta"||L.some(y=>y.d<0)?'<td style="text-align:left;font-size:12px">'+(x.d<0?comprarCell(x):'')+'</td>':'')+'</tr>'}).join("")+'</tbody></table></div>';
 }
 
 async function loadAll(){
@@ -2299,7 +2351,7 @@ function selProducto(name){
   const p=ALL.find(x=>x.name===name);
   if(!p)return;
   const provs=Object.entries(p.prices)
-    .filter(([pv])=>pv!=="COSTOS"&&pv!=="VIP")
+    .filter(([pv])=>pv!=="COSTOS"&&pv!=="VIP"&&(pv!=="GUILLE GAMES"||/IPHONE/i.test(name))) // Guille Games es competencia: solo se le compra iPhone
     .sort(([,a],[,b])=>a-b);
   if(!provs.length)return;
   let html='<div class="sp-title">'+name+'</div><div>';
@@ -2333,6 +2385,7 @@ function addPed(btn){
   setTimeout(()=>{btn.textContent='Agregar';btn.style.background='';selProducto(name);},900);
 }
 function updCart(){
+  try{localStorage.setItem("ws_pedido",JSON.stringify(PEDIDO))}catch(e){}
   const n=PEDIDO.reduce((s,x)=>s+x.qty,0);
   const fab=document.getElementById('cart-fab');
   const lbl=document.getElementById('cart-lbl');
@@ -2340,30 +2393,57 @@ function updCart(){
 }
 function closeSP(){document.getElementById('sp-modal').style.display='none';}
 function closePM(){document.getElementById('ped-modal').style.display='none';}
+function cleanPN(n){return String(n||"").replace(/\s+\d+\s*U\.?\s*$/i,"").trim()}
+function setPed(name,prov,price,qty){ // fija la cantidad (no suma): apretar dos veces no duplica el pedido
+  const i=PEDIDO.findIndex(x=>x.name===name&&x.prov===prov);
+  if(qty<=0){if(i>=0)PEDIDO.splice(i,1)}else if(i>=0){PEDIDO[i].qty=qty;PEDIDO[i].price=price}else PEDIDO.push({name,prov,price,qty});
+  updCart();
+}
+function pedProvs(){const o=[];PEDIDO.forEach(x=>{if(o.indexOf(x.prov)<0)o.push(x.prov)});return o}
+function pedTxt(prov){
+  const items=PEDIDO.filter(x=>x.prov===prov);
+  const hoy=new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
+  let t='*Pedido Work Shop* · '+hoy+'\n\nHola! Te paso el pedido:\n\n',tot=0,u=0;
+  items.forEach(x=>{tot+=x.price*x.qty;u+=x.qty;t+='📱 '+x.name+' x'+x.qty+(PED_PRICES?' — '+fmtRaw(x.price)+' c/u':'')+'\n'});
+  t+='\n*Total: '+u+' u.'+(PED_PRICES?' — '+fmtRaw(tot):'')+'*';
+  return t;
+}
 function verPed(){
   if(!PEDIDO.length)return;
-  const byProv={};
-  PEDIDO.forEach(x=>{if(!byProv[x.prov])byProv[x.prov]=[];byProv[x.prov].push(x);});
-  const hoy=new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
-  let txt='*PEDIDO Work Shop*\n_'+hoy+'_\n\n';
-  let tot=0;
-  Object.entries(byProv).forEach(([prov,items])=>{
-    const sub=items.reduce((s,x)=>s+x.price*x.qty,0);tot+=sub;
-    txt+='📦 *'+prov+'*\n';
-    items.forEach(x=>{txt+='• '+x.name+' x'+x.qty+' — u$'+x.price+'\n';});
-    txt+='Subtotal: u$'+sub.toFixed(0)+'\n\n';
-  });
-  txt+='*TOTAL GENERAL: u$'+tot.toFixed(0)+'*';
-  document.getElementById('ped-txt').value=txt;
+  renderPed();
   document.getElementById('ped-modal').style.display='flex';
 }
-function copyPed(){
-  const ta=document.getElementById('ped-txt');ta.select();
-  try{document.execCommand('copy')}catch(e){navigator.clipboard&&navigator.clipboard.writeText(ta.value)}
-  const btn=document.getElementById('ped-copy');
-  btn.textContent='✓ Copiado!';btn.style.background='#16a34a';
-  setTimeout(()=>{btn.textContent='📋 Copiar';btn.style.background='';},1800);
+function renderPed(){
+  const body=document.getElementById('ped-body');if(!body)return;
+  if(!PEDIDO.length){closePM();return}
+  const provs=pedProvs();let totAll=0,uAll=0;
+  let html='<label style="font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center"><input type="checkbox" '+(PED_PRICES?'checked':'')+' onchange="PED_PRICES=this.checked;renderPed()"> Incluir precios en el mensaje</label>';
+  provs.forEach(function(pv,k){
+    const idxs=[];PEDIDO.forEach(function(x,i){if(x.prov===pv)idxs.push(i)});
+    const tot=idxs.reduce((s,i)=>s+PEDIDO[i].price*PEDIDO[i].qty,0),u=idxs.reduce((s,i)=>s+PEDIDO[i].qty,0);totAll+=tot;uAll+=u;
+    html+='<div style="border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">'
+      +'<div style="display:flex;justify-content:space-between;font-weight:700"><span>📦 '+escH(pv)+'</span><span style="color:var(--muted);font-weight:600">'+u+' u. · '+fmtRaw(tot)+'</span></div>';
+    idxs.forEach(function(i){const x=PEDIDO[i];
+      html+='<div style="display:flex;gap:6px;align-items:center;font-size:12px"><span style="flex:1;min-width:0">'+escH(x.name)+'</span>'
+        +'<span style="color:var(--muted)">'+fmtRaw(x.price)+'</span>'
+        +'<input type="number" min="1" max="9999" value="'+x.qty+'" style="width:58px;padding:3px 5px;border:1px solid var(--border);border-radius:6px" onchange="pedQty('+i+',this.value)">'
+        +'<button onclick="pedDel('+i+')" title="Quitar" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:15px">✕</button></div>'});
+    html+='<textarea id="pt_'+k+'" rows="'+(pedTxt(pv).split("\n").length+1)+'" style="font-family:monospace;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--bg2,var(--bg));color:var(--text);resize:vertical;line-height:1.5">'+escH(pedTxt(pv))+'</textarea>'
+      +'<div style="display:flex;gap:8px"><button id="pc_'+k+'" onclick="copyPedProv('+k+')" style="flex:1;padding:9px;background:var(--orange);color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">📋 Copiar</button>'
+      +'<button onclick="waPedProv('+k+')" style="flex:1;padding:9px;background:#16a34a;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">💬 Abrir WhatsApp</button></div></div>';
+  });
+  html+='<div style="font-weight:700;text-align:right">Total general: '+uAll+' u. · '+fmtRaw(totAll)+'</div>';
+  body.innerHTML=html;
 }
+function pedQty(i,v){const q=parseInt(v,10);if(!PEDIDO[i])return;if(!(q>0)){PEDIDO.splice(i,1)}else PEDIDO[i].qty=q;updCart();renderPed()}
+function pedDel(i){PEDIDO.splice(i,1);updCart();renderPed()}
+function copyPedProv(k){
+  const ta=document.getElementById('pt_'+k);if(!ta)return;
+  const done=function(){const b=document.getElementById('pc_'+k);if(b){b.textContent='✓ Copiado!';setTimeout(function(){b.textContent='📋 Copiar'},1800)}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(done,function(){ta.select();try{document.execCommand('copy')}catch(e){}done()});
+  else{ta.select();try{document.execCommand('copy')}catch(e){}done()}
+}
+function waPedProv(k){const ta=document.getElementById('pt_'+k);if(ta)window.open('https://wa.me/?text='+encodeURIComponent(ta.value),'_blank')}
 function limpiarPed(){
   if(!confirm('¿Limpiar todo el pedido?'))return;
   PEDIDO=[];updCart();closePM();
@@ -2378,13 +2458,12 @@ function limpiarPed(){
 </div>
 <!-- Modal resumen pedido -->
 <div id="ped-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center" onclick="if(event.target===this)closePM()">
-  <div style="background:var(--bg);border-radius:14px;padding:22px;max-width:500px;width:92%;max-height:85vh;display:flex;flex-direction:column;gap:12px">
-    <div style="font-weight:700;font-size:16px">🛒 Resumen de pedido</div>
-    <textarea id="ped-txt" style="flex:1;min-height:280px;font-family:monospace;font-size:12px;padding:10px;border:1px solid var(--border);border-radius:7px;background:var(--bg2,var(--bg));color:var(--text);resize:vertical;line-height:1.5"></textarea>
+  <div style="background:var(--bg);border-radius:14px;padding:18px;max-width:560px;width:94%;max-height:90vh;display:flex;flex-direction:column;gap:10px">
+    <div style="font-weight:700;font-size:16px">🛒 Pedido por proveedor</div>
+    <div id="ped-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px"></div>
     <div style="display:flex;gap:8px">
-      <button id="ped-copy" onclick="copyPed()" style="flex:1;padding:10px;background:var(--orange);color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">📋 Copiar</button>
-      <button onclick="limpiarPed()" style="padding:10px 14px;border:1px solid var(--border);border-radius:7px;background:none;cursor:pointer;color:var(--muted);font-size:13px">🗑 Limpiar</button>
-      <button onclick="closePM()" style="padding:10px 14px;border:1px solid var(--border);border-radius:7px;background:none;cursor:pointer;color:var(--text);font-size:13px">Cerrar</button>
+      <button onclick="limpiarPed()" style="padding:10px 14px;border:1px solid var(--border);border-radius:7px;background:none;cursor:pointer;color:var(--muted);font-size:13px">🗑 Vaciar pedido</button>
+      <button onclick="closePM()" style="flex:1;padding:10px 14px;border:1px solid var(--border);border-radius:7px;background:none;cursor:pointer;color:var(--text);font-size:13px">Cerrar</button>
     </div>
   </div>
 </div>
