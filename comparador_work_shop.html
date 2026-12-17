@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v15</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v16</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -808,7 +808,7 @@ function parseCompras(csv){
   if(hi<0)return[];
   const H=rows[hi].map(function(c){return c.trim().toUpperCase()});
   const ix=function(n){return H.indexOf(n)};
-  const iF=ix("FECHA"),iC=ix("CANTIDAD"),iA=ix("ARTICULO"),iP=ix("PROVEEDOR"),iK=ix("COSTO"),iPed=ix("PEDIDO"),iL=ix("CUANDO LLEGA"),iR=ix("RECIBIDO");
+  const iF=ix("FECHA"),iC=ix("CANTIDAD"),iA=ix("ARTICULO"),iP=ix("PROVEEDOR")>=0?ix("PROVEEDOR"):ix("ARTICULO")+1,iK=ix("COSTO"),iPed=ix("PEDIDO"),iL=ix("CUANDO LLEGA"),iR=ix("RECIBIDO");
   const SI=/^(SI|SÍ|S|X|OK|RECIBIDO)\b/i;
   const out=[];
   for(let r=hi+1;r<rows.length;r++){
@@ -863,8 +863,8 @@ function caminoBadges(list){
     else if(st==="hoy"){cls+=" hoy";lbl="LLEGA HOY"}
     else if(st==="venc"){cls+=" venc";icon="&#9888;&#65039;";lbl="DEMORADO"}
     const parts=[];
+    if(e.prov)parts.push("<b>"+escH(e.prov)+"</b>");
     if(g.cant)parts.push(g.cant+" u.");
-    if(e.prov)parts.push(escH(e.prov));
     if(e.llega&&e.estado!=="pend")parts.push(escH(e.llega));
     if(g.costos.length){const mn=Math.min.apply(null,g.costos),mx=Math.max.apply(null,g.costos);parts.push(mn===mx?fmtU(mn):fmtU(mn)+"–"+fmtU(mx))}
     const tip="Pedido: "+g.arts.join(" | ")+(e.fechaTxt?" · cargado "+e.fechaTxt:"");
