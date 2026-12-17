@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v18</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v19</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -1154,12 +1154,12 @@ function stkSet(rows,when,live,err){
   rows.forEach(r=>{const k=stkKey(r.n);const m=map[k]||(map[k]={s:0,r:0,d:0,o:[],n:[]});m.s+=r.s;m.r+=r.r;m.d+=r.d;if(r.o)m.o.push(r.o);m.n.push(r.n)});
   STK={rows,map,when,live,err:err||"",src:live?"live":"hoja"};
 }
-async function loadStock(force){
+async function loadStock(force,patient){ // patient: espera hasta 45 s a Cianbox (si no, 7 s y sigue con la hoja)
   if(!INTERNO)return;
   let err="";
   // 1) Cianbox (via Supabase)
   try{
-    const r=await Promise.race([fetch(CB_URL+(force?"?refresh=1":""),{cache:"no-store"}),new Promise((_,x)=>setTimeout(()=>x(new Error("no respondio a tiempo")),12000))]);
+    const r=await Promise.race([fetch(CB_URL+(force?"?refresh=1":""),{cache:"no-store"}),new Promise((_,x)=>setTimeout(()=>x(new Error("no respondio a tiempo")),patient?45000:7000))]);
     const j=await r.json();
     if(!r.ok||j.error||!Array.isArray(j.items))throw new Error(j.error||("HTTP "+r.status));
     if(!j.items.length)throw new Error("llego vacio");
@@ -1202,9 +1202,9 @@ function applyStock(){
 }
 async function refreshStock(manual){
   if(STK_BUSY||!INTERNO||!ALL.length)return;STK_BUSY=true;
-  if(manual)document.getElementById("skInfo").textContent="Leyendo stock...";
+  if(manual||STK.src!=="cianbox")document.getElementById("skInfo").textContent="Leyendo stock de Cianbox...";
   const before=JSON.stringify(STK.rows);
-  try{await loadStock(!!manual)}catch(e){STK.err="No se pudo leer el stock: "+e.message}
+  try{await loadStock(!!manual,true)}catch(e){STK.err="No se pudo leer el stock: "+e.message}
   applyStock();updStats();renderStockCb();
   // No redibujar Precios si no cambio nada o si hay un detalle abierto
   const abierto=[...document.querySelectorAll(".mvp")].some(x=>x.style.display==="block");
@@ -1279,6 +1279,8 @@ async function loadAll(){
   document.getElementById("hMeta").textContent=ALL.length+" prod · "+now.getHours()+":"+String(now.getMinutes()).padStart(2,"0");
   btn.classList.remove("loading");btn.textContent="↺ Actualizar";
   if(!window.__bgH){window.__bgH=1;setTimeout(bgHist,1500)}
+  // Si Cianbox no alcanzo a contestar en la carga, se reintenta en segundo plano con mas paciencia (la funcion deja lista una copia)
+  if(INTERNO&&STK.src!=="cianbox")setTimeout(()=>refreshStock(false),400);
   if(ERR.length){document.getElementById("eb").style.display="block";document.getElementById("eb").innerHTML="⚠️ No se pudieron leer: "+ERR.map(e=>e.split(":")[0]).join(", ")}
 }
 
