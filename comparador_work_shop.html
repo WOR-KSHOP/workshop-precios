@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v20</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v22</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -997,6 +997,45 @@ function movNorm(n){
   return n;
 }
 function movKey(n){return mkKey(movNorm(n))}
+const MOV_URL="https://fabtiutuhftxxjkmlbyh.supabase.co/functions/v1/cianbox-movimientos";
+let MOV_SRC="hoja",MOV_AVISO="";
+try{const mm=/[#&]mov=([\w-]+)/.exec(location.hash||"");if(mm){localStorage.setItem("ws_mov",mm[1]);history.replaceState(null,"",location.pathname+location.search+"#interno")}}catch(e){}
+function movTok(){try{return localStorage.getItem("ws_mov")||""}catch(e){return""}}
+async function loadMovApi(){ // ventas y compras desde Cianbox (via Supabase). null si no hay clave o falla
+  const tk=movTok();if(!tk)return null;
+  try{
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),90000);
+    const r=await fetch(MOV_URL+"?k="+encodeURIComponent(tk),{signal:ctl.signal});clearTimeout(to);
+    const j=await r.json();
+    if(!r.ok||!j.items){MOV_AVISO=(j&&(j.error||j.aviso))||("error "+r.status);return null}
+    if(j.pendiente&&!(j.items||[]).length){MOV_AVISO="Cianbox esta cargando el historial, vuelve a intentar en unos minutos";return null}
+    MOV_AVISO=j.pendiente?"cargando el historial de Cianbox (puede tardar unos minutos)":(j.aviso?"aviso: "+String(j.aviso).slice(0,80):"");
+    return j;
+  }catch(e){MOV_AVISO=e.name==="AbortError"?"Cianbox tardo demasiado":String(e.message||e);return null}
+}
+function movFuente(){return MOV_SRC==="cianbox"?"datos de Cianbox"+(MOV_AVISO?" ("+MOV_AVISO+")":""):"hoja MOVIMIENTOS"+(movTok()&&MOV_AVISO?" (Cianbox no respondio: "+MOV_AVISO.slice(0,60)+")":"")}
+const MOV_DESDE="2026-10-19";
+function buildMovApi(j){
+  MOV={};MOVMIN=MOV_DESDE;MOVMAX="";
+  (j.items||[]).forEach(x=>{
+    const esV=x.k==="V";if(!x.p||!x.f)return;
+    const p=Math.abs(+x.pu||0);
+    if(p>3000||/^(ars|\$|pes)|peso/i.test(x.m||""))return; // pesos
+    if(!MOVMAX||x.f>MOVMAX)MOVMAX=x.f;
+    const k=movKey(x.p);
+    if(!MOV[k])MOV[k]={v:[],c:[],st:null,stf:"",n:x.p};
+    (esV?MOV[k].v:MOV[k].c).push({f:x.f,e:x.e||"(sin nombre)",u:+x.q||0,p:p});
+  });
+  if(!MOVMAX)MOVMAX=MOV_DESDE;
+  // stock actual de Cianbox para los equipos que no estan en el catalogo de precios
+  try{(STK.rows||[]).forEach(r=>{const d=MOV[movKey(r.n)];if(d&&d.st===null){d.st=r.d;d.stf=new Date().toISOString().slice(0,10)}})}catch(e){}
+}
+async function loadMovSrc(){
+  const a=await loadMovApi();
+  if(a)return{api:a};
+  const c=await fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${MOV_GID}`,4);
+  return{csv:c};
+}
 function numAR(s){
   s=(s||"").replace(/["\s]/g,"");if(!s)return 0;
   if(s.indexOf(",")>-1)s=s.replace(/\./g,"").replace(",",".");
@@ -1111,7 +1150,7 @@ function toggleMov(btn){
     const dh=diasHab(MOVMIN,MOVMAX);
     const box='style="display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 4px"';
     const cx=(t,v,sub)=>'<div style="flex:1;min-width:130px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px"><div style="font-size:10px;color:var(--muted);text-transform:uppercase">'+t+'</div><div style="font-size:15px;font-weight:700">'+v+'</div>'+(sub?'<div style="font-size:11px;color:var(--muted)">'+sub+'</div>':"")+'</div>';
-    h='<div class="sm">Periodo informado: <b>'+fFull(MOVMIN)+' al '+fFull(MOVMAX)+'</b> · '+dh+' dias habiles (lunes a viernes)</div>'
+    h='<div class="sm">Periodo informado: <b>'+fFull(MOVMIN)+' al '+fFull(MOVMAX)+'</b> · '+dh+' dias habiles (lunes a viernes) · '+movFuente()+'</div>'
      +'<div '+box+'>'
      +cx("Total ventas",tu+" u.",fmtU(tm)+(tu?" · prom. "+fmtRaw(pv):""))
      +cx("Total compras",cu+" u.",fmtU(cm)+(cu?" · costo prom. "+fmtRaw(pc):""))
@@ -1147,7 +1186,14 @@ let STK={rows:[],map:{},when:"",live:false,err:""},STK_BUSY=false;
 function stkLink(){try{return localStorage.getItem("ws_live")||""}catch(e){return""}}
 function stkKey(n){return looseKey(movKey(n)).split(" ").sort().join(" ")} // el orden de las palabras no importa
 function stkFind(name){
-  return STK.map[stkKey(name)]||null; // con y sin cargador son articulos distintos: no se mezclan
+  // con y sin cargador son articulos distintos: SCARG nunca se mezcla con otro.
+  // Cianbox solo aclara "S/CARG" en el que NO lo trae, asi que un nombre sin aclarar equivale a "con cargador" (y al reves)
+  const k=stkKey(name);
+  if(STK.map[k])return STK.map[k];
+  const w=k.split(" ");
+  if(w.indexOf("SCARG")>-1)return null;
+  if(w.indexOf("CCARG")>-1){const k2=w.filter(x=>x!=="CCARG").join(" ");return STK.map[k2]||null}
+  return STK.map[w.concat("CCARG").sort().join(" ")]||null;
 }
 function stkSet(rows,when,live,err){
   const map={};
@@ -1250,14 +1296,14 @@ async function loadAll(){
     Promise.all(SH.map(fetchS)),
     fetch(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=1210657174`,{cache:"no-cache"}).then(r=>r.ok?r.text():null).catch(()=>null),
     fetchHistAll(),
-    INTERNO?fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${MOV_GID}`,4):Promise.resolve(null),
+    INTERNO?loadMovSrc():Promise.resolve(null),
     fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${COMPRAS_GID}`,3),
     loadStock().catch(e=>{STK.err="No se pudo leer el stock: "+e.message})
   ]);
   if(entCsv){ENTRANDO=parseEntrando(entCsv);buildEntrandoMap();}
   try{INCOMING=compCsv?parseCompras(compCsv):[]}catch(e){INCOMING=[];console.error("COMPRAS",e)}
   if(histCsv&&histCsv.length)parseHistorial(histCsv);
-  if(movCsv)buildMov(movCsv);
+  if(movCsv&&movCsv.api){buildMovApi(movCsv.api);MOV_SRC="cianbox"}else if(movCsv&&movCsv.csv){buildMov(movCsv.csv);MOV_SRC="hoja"}
   const wsR=res.find(r=>r.s.co);const wsP=wsR?wsR.pr:[];
   const provR=res.filter(r=>!r.s.co);
   res.forEach(r=>{if(!r.ok)ERR.push(r.s.n+": "+r.err)});
@@ -2535,7 +2581,7 @@ function stockBajoItems(){
     const ws=p.stocks&&p.stocks["COSTOS"]!=null?p.stocks["COSTOS"]:null;
     add(p.name,ws!==null?ws:(d.st!==null?d.st:0),p);
   });
-  Object.keys(MOV).forEach(k=>{const d=MOV[k];if(d.n)add(d.n,d.st!==null?d.st:0,null)});
+  Object.keys(MOV).forEach(k=>{const d=MOV[k];if(d.n&&(d.st!==null||STK.src==="cianbox"))add(d.n,d.st!==null?d.st:0,null)});
   return out;
 }
 function renderStockBajo(){
@@ -2554,7 +2600,7 @@ function renderStockBajo(){
   document.getElementById("sbCero").textContent=all.filter(x=>x.stk<=0).length;
   document.getElementById("sbMin").textContent=all.reduce((s,x)=>s+x.minBuy,0);
   document.getElementById("sbSug").textContent=all.reduce((s,x)=>s+x.sug,0);
-  document.getElementById("sbPer").innerHTML="Base de ventas: <b>"+fFull(MOVMIN)+" al "+fFull(MOVMAX)+"</b> ("+diasHab(MOVMIN,MOVMAX)+" días hábiles). Demanda semanal = ventas por día hábil × 5. Un equipo aparece cuando <b>stock + mercadería entrando</b> es menor a esa demanda.";
+  document.getElementById("sbPer").innerHTML="Base de ventas ("+movFuente()+"): <b>"+fFull(MOVMIN)+" al "+fFull(MOVMAX)+"</b> ("+diasHab(MOVMIN,MOVMAX)+" días hábiles). Demanda semanal = ventas por día hábil × 5. Un equipo aparece cuando <b>stock + mercadería entrando</b> es menor a esa demanda.";
   document.getElementById("sbCnt").textContent=f.length+" equipos";
   if(!f.length){el.innerHTML='<div class="es"><div style="font-size:36px;margin-bottom:12px">&#9989;</div>'+(all.length?"Sin resultados para esa búsqueda":"Ningún equipo por debajo del promedio semanal")+'</div>';return}
   let h='<div class="vip-wrap"><table class="vip-table"><thead><tr><th style="text-align:left;min-width:240px">Producto</th><th>Stock</th><th>Entrando</th><th>Ventas/día</th><th>Demanda semanal</th><th>Cobertura</th><th>Comprar mín. 1 sem.</th><th>Sugerido (+20%)</th><th>Mejor costo</th></tr></thead><tbody>';
