@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v22</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v23</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -814,7 +814,7 @@ function parseCompras(csv){
   for(let r=hi+1;r<rows.length;r++){
     const R=rows[r];const g=function(i){return i>=0&&R[i]!=null?String(R[i]).trim():""};
     const art=g(iA);if(!art)continue;
-    if(SI.test(g(iR)))continue;                       // ya llego: esta en el stock, no es "en camino"
+    if(SI.test(g(iR))||[iL,iPed,iR].some(function(i){return/^(RECIBID|LLEG[OÓ]\b|ENTREGAD)/i.test(g(i))}))continue; // ya llego (se marque donde se marque): esta en el stock, no es "en camino"
     const cant=parseInt(g(iC).replace(/\D/g,""),10)||0;
     const fecha=parseFechaDMY(g(iF));
     const llega=g(iL);
@@ -1200,6 +1200,16 @@ function stkSet(rows,when,live,err){
   rows.forEach(r=>{const k=stkKey(r.n);const m=map[k]||(map[k]={s:0,r:0,d:0,o:[],n:[]});m.s+=r.s;m.r+=r.r;m.d+=r.d;if(r.o)m.o.push(r.o);m.n.push(r.n)});
   STK={rows,map,when,live,err:err||"",src:live?"live":"hoja"};
 }
+async function loadReservas(){ // pedidos pendientes con cliente. null si no hay clave interna o falla
+  const tk=movTok();if(!tk)return null;
+  try{
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),9000);
+    const r=await fetch(MOV_URL+"?solo=reservas&k="+encodeURIComponent(tk),{signal:ctl.signal,cache:"no-store"});clearTimeout(to);
+    const j=await r.json();
+    if(!r.ok||!Array.isArray(j.reservas))return null;
+    return j.reservas.map(x=>({n:String(x.n||""),c:String(x.c||"").trim(),p:String(x.p||""),r:+x.r||0})).filter(x=>x.r>0&&x.p);
+  }catch(e){return null}
+}
 async function loadStock(force,patient){ // patient: espera hasta 45 s a Cianbox (si no, 7 s y sigue con la hoja)
   if(!INTERNO)return;
   let err="";
@@ -1225,6 +1235,21 @@ async function loadStock(force,patient){ // patient: espera hasta 45 s a Cianbox
           else if(x.d<0){rows.push(x)}
         });
         fx=true;extra=" · faltantes y N° de pedido: hoja "+cl((sr[1]||[])[7]).replace(/^Al\s*/i,"");
+      }
+    }catch(e){}
+    // Reservas con nombre de cliente y N° de pedido (Cianbox, protegido con la clave interna)
+    let resOk=false;
+    try{
+      const rs=await loadReservas();
+      if(rs){
+        const by={};rs.forEach(x=>{const k=stkKey(x.p);(by[k]=by[k]||[]).push(x)});
+        rows.forEach(r=>{
+          const l=by[stkKey(r.n)];if(!l)return;
+          const tot=l.reduce((a,x)=>a+x.r,0);
+          r.o=l.sort((a,b)=>b.r-a.r).map(x=>(x.c?x.c+" · ":"")+"N° "+x.n+" ("+x.r+")").join("; ")+(r.r>0&&tot!==r.r?" (los pedidos suman "+tot+", Cianbox reserva "+r.r+")":"");
+        });
+        rows.forEach(r=>{if(r.r>0&&!by[stkKey(r.n)]&&r.d>=0)r.o=""}); // reserva sin pedido visible: no mostrar un N° viejo de la hoja
+        resOk=true;extra=extra.replace(/ · faltantes y N° de pedido: hoja.*/,"")+" · reservas: Cianbox";
       }
     }catch(e){}
     stkSet(rows,"actualizado "+cbHora(j.updated_at)+" hs"+extra,true,j.stale?"Cianbox no respondio ahora: se muestra la ultima copia guardada.":"");
@@ -1282,7 +1307,7 @@ function renderStockCb(){
   if(!L.length){el.innerHTML='<div class="es">Sin resultados</div>';return}
   el.innerHTML='<div class="vip-wrap"><table class="vip-table"><thead><tr><th style="text-align:left;min-width:220px">Producto</th><th>Disponible</th><th>Stock</th><th>Reservado</th><th>Costo</th><th>VIP</th></tr></thead><tbody>'
    +L.map(x=>{const p=pm[x.n],c=p&&p.prices["COSTOS"],v=p&&p.prices["VIP"],ds='<span style="color:var(--muted)">—</span>';
-     return'<tr><td style="text-align:left;font-weight:600">'+escH(x.n)+(x.o?'<div style="font-size:11px;font-weight:400;color:var(--muted)">Reservado en '+escH(x.o)+'</div>':'')+'</td>'
+     return'<tr><td style="text-align:left;font-weight:600">'+escH(x.n)+(x.o?'<div style="font-size:11px;font-weight:400;color:var(--muted)">Reservado: '+escH(x.o)+'</div>':'')+'</td>'
      +'<td style="font-weight:800;font-size:15px;color:'+(x.d>0?"var(--green)":x.d<0?"var(--red)":"var(--orange)")+'">'+x.d+'</td><td>'+x.s+'</td><td>'+(x.r||ds)+'</td>'
      +'<td>'+(c?'<span class="badge badge-gray">'+fmtRaw(c)+'</span>':ds)+'</td><td>'+(v?'<span class="badge badge-blue">'+fmtRaw(v)+'</span>':ds)+'</td></tr>'}).join("")+'</tbody></table></div>';
 }
@@ -1389,7 +1414,7 @@ function render(){
   document.getElementById("pList").innerHTML=strip+f.map(p=>{
     const b=best(p);
     const lbl=b.isWS?"&#129001; COSTOS":"&#128308; "+b.pr;
-    const wsSt=p.cb?"Disponible: "+p.cb.d+" u. (stock "+p.cb.s+(p.cb.r?", reservado "+p.cb.r:"")+")":(p.stocks&&p.stocks["COSTOS"]?"STOCK: "+p.stocks["COSTOS"]:"");
+    const wsSt=p.cb?"Disponible: "+p.cb.d+" u. (stock "+p.cb.s+(p.cb.r?", reservado "+p.cb.r:"")+")"+(p.cb.r&&p.cb.o.length?" · Reservado a: "+p.cb.o.join("; "):""):(p.stocks&&p.stocks["COSTOS"]?"STOCK: "+p.stocks["COSTOS"]:"");
     const chips=Object.entries(p.prices).sort(([,a],[,b])=>a-b).map(([pv,pr])=>{
       const iw=b.all.includes(pv);const iws=pv==="COSTOS";
       const cls=iw?"ch win":(iws?"ch wsc":"ch");
