@@ -173,7 +173,7 @@ select{padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-si
 </head>
 <body>
 <div class="hdr">
-  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v16</span></div>
+  <div class="logo">Work <span>Shop</span> <span style="font-size:10px;opacity:.5;font-weight:400">v17</span></div>
   <div class="meta" id="hMeta">Cargando...</div>
   <span><button class="btnR" id="btnI" onclick="toggleInterno()" style="margin-right:8px">&#128274; Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></span>
 </div>
@@ -1140,6 +1140,9 @@ function toggleMov(btn){
 // ── STOCK REAL CIANBOX (stock, reservas y disponible) — solo uso interno ──
 // 1) conector en vivo (Apps Script) si esta configurado en este navegador  2) si no, pestaña STOCK CIANBOX
 const STK_GID="1463267053";
+// Stock real: la funcion de Supabase lee Cianbox (la clave vive en Supabase, nunca aca) y guarda 10 min de copia
+const CB_URL="https://fabtiutuhftxxjkmlbyh.supabase.co/functions/v1/cianbox-stock";
+function cbHora(iso){const d=new Date(iso);return isNaN(d)?"":String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
 let STK={rows:[],map:{},when:"",live:false,err:""},STK_BUSY=false;
 function stkLink(){try{return localStorage.getItem("ws_live")||""}catch(e){return""}}
 function stkKey(n){return looseKey(movKey(n)).split(" ").sort().join(" ")} // el orden de las palabras no importa
@@ -1149,21 +1152,33 @@ function stkFind(name){
 function stkSet(rows,when,live,err){
   const map={};
   rows.forEach(r=>{const k=stkKey(r.n);const m=map[k]||(map[k]={s:0,r:0,d:0,o:[],n:[]});m.s+=r.s;m.r+=r.r;m.d+=r.d;if(r.o)m.o.push(r.o);m.n.push(r.n)});
-  STK={rows,map,when,live,err:err||""};
+  STK={rows,map,when,live,err:err||"",src:live?"live":"hoja"};
 }
-async function loadStock(){
+async function loadStock(force){
   if(!INTERNO)return;
-  let err="";const link=stkLink();
+  let err="";
+  // 1) Cianbox (via Supabase)
+  try{
+    const r=await Promise.race([fetch(CB_URL+(force?"?refresh=1":""),{cache:"no-store"}),new Promise((_,x)=>setTimeout(()=>x(new Error("no respondio a tiempo")),12000))]);
+    const j=await r.json();
+    if(!r.ok||j.error||!Array.isArray(j.items))throw new Error(j.error||("HTTP "+r.status));
+    if(!j.items.length)throw new Error("llego vacio");
+    const rows=j.items.map(i=>({n:String(i.nombre||"").trim()+(i.variante?" "+String(i.variante).trim():""),s:+i.unidades||0,r:+i.reservado||0,d:+i.disponible||0,o:""}));
+    stkSet(rows,"actualizado "+cbHora(j.updated_at)+" hs",true,j.stale?"Cianbox no respondio ahora: se muestra la ultima copia guardada.":"");
+    STK.src="cianbox";return;
+  }catch(e){err="No se pudo leer Cianbox ("+e.message+"). "}
+  const link=stkLink();
   if(link){
     try{
       const r=await Promise.race([fetch(link,{cache:"no-store"}),new Promise((_,x)=>setTimeout(()=>x(new Error("no respondio a tiempo")),45000))]);
       const j=await r.json();if(!j.ok)throw new Error(j.error||"respuesta invalida");
       stkSet(j.items.map(i=>({n:String(i.n),s:+i.s||0,r:+i.r||0,d:+i.d||0,o:String(i.o||"")})),String(j.t||""),true);return;
-    }catch(e){err="No se pudo leer en vivo ("+e.message+"). Se muestra la ultima copia de la planilla."}
+    }catch(e){err+="No se pudo leer en vivo ("+e.message+"). Se muestra la ultima copia de la planilla."}
   }
   const csv=await fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${STK_GID}`,3);
   const rows=csv?csvRows(csv):[];
   if(!rows.length||!/^ART/i.test(cl(rows[0][0]))){STK.err=err||"No se pudo leer la pestaña STOCK CIANBOX.";return}
+  err=err?err+"Se muestra la ultima copia de la planilla.":"";
   stkSet(rows.slice(1).filter(r=>cl(r[0])).map(r=>({n:cl(r[0]),s:numAR(r[1]),r:numAR(r[2]),d:numAR(r[3]),o:cl(r[5])})),cl((rows[1]||[])[7]),false,err);
 }
 function applyStock(){
@@ -1174,7 +1189,7 @@ async function refreshStock(manual){
   if(STK_BUSY||!INTERNO||!ALL.length)return;STK_BUSY=true;
   if(manual)document.getElementById("skInfo").textContent="Leyendo stock...";
   const before=JSON.stringify(STK.rows);
-  try{await loadStock()}catch(e){STK.err="No se pudo leer el stock: "+e.message}
+  try{await loadStock(!!manual)}catch(e){STK.err="No se pudo leer el stock: "+e.message}
   applyStock();updStats();renderStockCb();
   // No redibujar Precios si no cambio nada o si hay un detalle abierto
   const abierto=[...document.querySelectorAll(".mvp")].some(x=>x.style.display==="block");
@@ -1195,7 +1210,8 @@ function renderStockCb(){
   const R=STK.rows,sum=(k,f)=>R.filter(f).reduce((a,x)=>a+x[k],0),con=x=>x.s>0;
   const set=(i,v)=>document.getElementById(i).textContent=R.length?fN(v):"—";
   set("skD",sum("d",con));set("skS",sum("s",con));set("skR",sum("r",con));set("skF",R.reduce((a,x)=>a+Math.max(0,-x.d),0));
-  document.getElementById("skInfo").textContent=(STK.err?STK.err+" ":"")+(R.length?(STK.live?"En vivo desde Cianbox · ":"Copia de la planilla · ")+STK.when:"");
+  if(STK.src==="cianbox"&&R.length)document.getElementById("skF").textContent="—"; // Cianbox solo manda lo que tiene stock: no informa faltantes
+  document.getElementById("skInfo").textContent=(STK.err?STK.err+" ":"")+(R.length?(STK.src==="cianbox"?"Cianbox (se renueva cada 10 min) · ":STK.live?"En vivo desde Cianbox · ":"Copia de la planilla · ")+STK.when:"");
   const w=(document.getElementById("skSrch").value||"").toLowerCase().split(/\s+/).filter(Boolean),f=document.getElementById("skF2").value;
   const pm={};ALL.forEach(p=>{if(p.cb)p.cb.n.forEach(n=>{if(!pm[n]||"COSTOS"in p.prices)pm[n]=p})});
   const L=R.filter(x=>w.every(y=>(x.n+" "+x.o).toLowerCase().includes(y))&&(f==="all"||(f==="disp"&&x.d>0)||(f==="res"&&x.r>0)||(f==="falta"&&x.d<0)));
