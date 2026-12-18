@@ -297,7 +297,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .ch .cd{font-size:10px;font-weight:600;color:var(--muted);margin-left:2px}
 .ch.win .cd{color:var(--green)}.ch.lose .cd{color:var(--red)}
 .cards{display:flex;flex-direction:column;gap:10px}
-.pc .pn .prod-link{cursor:pointer}
+.pc .pn .prod-link{cursor:pointer;color:inherit;text-decoration:none;font-weight:inherit;border:0;padding:0}
 .pc .pn .prod-link:hover{text-decoration:underline}
 .pc .rep>div:first-child{display:inline;margin-left:2px}.pc .rep{margin-top:8px;padding:7px 10px;border-radius:6px;background:#f6f7f9;font-size:12px;line-height:1.45}
 .vtog{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin:0 0 10px auto;float:right}
@@ -308,7 +308,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v33</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v34</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -1769,11 +1769,14 @@ const IC_NO='<span class="ic no"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17
 // ── TARJETAS (mismo diseño que Oportunidades): cada precio lleva el nombre del proveedor ──
 let VIP_VIEW="cards";try{VIP_VIEW=localStorage.getItem("ws_vipview")||"cards"}catch(e){}
 function setVipView(v){VIP_VIEW=v;try{localStorage.setItem("ws_vipview",v)}catch(e){}renderVIPTab()}
-function ccChip(name,price,cls,sub){return'<span class="ch '+(cls||"")+'"><span class="cn">'+escH(name)+'</span><span class="cp">'+price+'</span>'+(sub?'<span class="cd">'+sub+'</span>':'')+'</span>'}
+function ccChip(name,price,cls,sub){
+  let url=null;try{if(cls!=="wsc"&&name!=="COSTOS"&&name!=="VIP")url=sheetUrl(name)}catch(e){}
+  const li=url?'<a href="'+url+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="margin-left:4px;text-decoration:none;opacity:.55">&#128279;</a>':"";
+  return'<span class="ch '+(cls||"")+'"><span class="cn">'+escH(name)+'</span><span class="cp">'+price+'</span>'+(sub?'<span class="cd">'+sub+'</span>':'')+li+'</span>'}
 function ccName(name,entr){const n=name.replace(/"/g,"&quot;");return'<span class="prod-link" onclick="selProducto(this.dataset.n)" data-n="'+n+'">'+name+'</span>'+(entr?" "+entr:"")}
 function ccCard(o){
   return'<div class="pc"><div class="ct"><div><div class="pn">'+o.name+'</div>'+(o.meta?'<div class="pm">'+o.meta+'</div>':'')+'</div>'
-    +'<div class="bb">'+(o.top?'<div class="bp" style="color:'+(o.tc||"var(--muted)")+'">'+o.top+'</div>':'')+'<div class="bpr">'+o.big+'</div>'+(o.sub?'<div class="pm" style="margin:0">'+o.sub+'</div>':'')+'</div></div>'
+    +'<div class="bb">'+(o.top?'<div class="bp" style="color:'+(o.tc||"var(--muted)")+'">'+o.top+'</div>':'')+'<div class="bpr">'+o.big+'</div></div></div>'
     +(o.chips?'<div class="cr">'+o.chips+'</div>':'')+(o.extra?o.extra:'')+'</div>';
 }
 function ccCart(p,q){return INTERNO&&p?cartBar(p,q,'card'):''}
@@ -1785,25 +1788,25 @@ function vipRivalCards(list,sinVip){
     const costo=p.prices["COSTOS"],vipP=p.prices["VIP"];
     const riv=SELECTED_RIVALES.filter(r=>r in p.prices).map(r=>[r,p.prices[r]]).sort((a,b)=>a[1]-b[1]);
     const low=riv.length?riv[0][1]:null;
-    const chips=riv.map(([r,pr])=>ccChip(r,fmtRaw(pr),pr===low?"win":"")).join("");
+    let chips=(costo?ccChip("COSTOS",fmtRaw(costo),"wsc"):"")+(vipP?ccChip("VIP",fmtRaw(vipP),"wsc"):"");
+    chips+=riv.map(([r,pr])=>ccChip(r,fmtRaw(pr),pr===low?"win":"")).join("");
     const stk=p.stocks&&p.stocks["COSTOS"];
-    const meta=(costo?"Tu costo: "+fmtRaw(costo)+(stk?" · "+stk+" u.":""):"Sin stock propio")+(vipP?" · VIP: "+fmtRaw(vipP):"");
-    return ccCard({name:ccName(p.name,getEntrandoHtml(p.name)),meta:meta,top:sinVip?"Sin VIP propio":"",tc:"var(--orange)",big:low!==null?fmtRaw(low):"—",sub:low!==null?"mejor rival: "+escH(riv[0][0]):"",chips:chips,extra:ccCart(prodByName(p.name),defQty(p))});
+    const meta=riv.length+" proveedor"+(riv.length!==1?"es":"")+" · Mejor precio: "+(riv.length?escH(riv[0][0]):"—")+(costo?" · Tu costo: "+fmtRaw(costo)+(stk?" ("+stk+" u.)":""):"");
+    return ccCard({name:ccName(p.name,getEntrandoHtml(p.name)),meta:meta,top:sinVip?"&#128308; Sin VIP propio":"",tc:"var(--red)",big:low!==null?fmtRaw(low):"—",chips:chips,extra:ccCart(prodByName(p.name),defQty(p))});
   }).join("")+'</div>';
 }
 function vipOwnCards(f){
   return'<div class="cards">'+f.map(p=>{
     const vip=p.vip,costo=p.prices["COSTOS"],mg=costo?((vip-costo)/costo*100):null,stk=p.stocks&&p.stocks["COSTOS"];
     const riv=p.rivalesConPrecio.map(r=>[r,p.prices[r]]).sort((a,b)=>a[1]-b[1]);
-    const chips=riv.map(([r,rp])=>{
-      const wins=vip<=rp,diff=((vip-rp)/rp*100);
-      return ccChip(r,fmtRaw(rp),wins?"win":"lose",wins?(diff<0?"✓ ganamos "+Math.abs(diff).toFixed(1)+"%":"✓ igual"):"✗ nos gana "+Math.abs(diff).toFixed(1)+"%");
-    }).join("");
+    let chips=(costo?ccChip("COSTOS",fmtRaw(costo),"wsc"):"")+ccChip("VIP",fmtRaw(vip),"wsc");
+    chips+=riv.map(([r,rp])=>ccChip(r,fmtRaw(rp),rp<vip?"lose":"")).join("");
     const nP=p.pierdeContra.length,nT=p.rivalesConPrecio.length;
-    const top=nT===0?"Sin rivales con precio":(nP===0?"✓ Ganamos en todos":"✗ Nos superan "+nP+" de "+nT);
+    const top=nT===0?"Sin rivales con precio":(nP===0?"&#9989; Ganamos en todos":"&#9888;&#65039; Nos superan "+nP+" de "+nT);
     const tc=nT===0?"var(--muted)":(nP===0?"var(--green)":"var(--red)");
-    const meta=(costo?"Costo "+fmtRaw(costo)+(stk?" · "+stk+" u.":"")+" · margen +"+mg.toFixed(1)+"%":"Sin costo propio")+(Object.keys(HIST).length?ccTr(getTrendHtml(p.name,null)):"");
-    return ccCard({name:ccName(p.name,getEntrandoHtml(p.name)),meta:meta,top:top,tc:tc,big:fmtRaw(vip),sub:"nuestro VIP",chips:chips,extra:ccCart(prodByName(p.name),defQty(p))});
+    let mej="";if(riv.length){const d=((vip-riv[0][1])/riv[0][1]*100);mej=" · Mejor rival: "+escH(riv[0][0])+" "+fmtRaw(riv[0][1])+" ("+(d>0?"+":"")+d.toFixed(1)+"%)"}
+    const meta=(costo?"Tu costo: "+fmtRaw(costo)+(stk?" ("+stk+" u.)":"")+" · Margen: +"+mg.toFixed(1)+"%":"Sin costo propio")+mej+(Object.keys(HIST).length?ccTr(getTrendHtml(p.name,null)):"");
+    return ccCard({name:ccName(p.name,getEntrandoHtml(p.name)),meta:meta,top:top,tc:tc,big:fmtRaw(vip),chips:chips,extra:ccCart(prodByName(p.name),defQty(p))});
   }).join("")+'</div>';
 }
 function renderVIPTab0(){
@@ -2954,7 +2957,7 @@ function renderStockBajo(){
       chips=e.map(([pv,pr],i)=>ccChip(pv,fmtRaw(pr),i===0?"win":"")).join("");
     }
     const meta="Stock <b style=\"color:"+(x.stk>0?"var(--text)":"var(--red)")+"\">"+x.stk+"</b> · Entrando "+(x.ent||0)+" · Demanda "+x.rate.toFixed(1)+"/día · "+Math.round(x.dem)+" por semana · Comprar mín. <b>"+x.minBuy+" u.</b>";
-    h+=ccCard({name:x.name,meta:meta,top:(x.stk<=0?"Sin stock":"Cobertura "+x.cob.toFixed(1)+" días"),tc:cc,big:"Sugerido "+x.sug+" u.",sub:"(+20%)",chips:chips,extra:(x.p?cartBar(x.p,x.sug,'card'):'<div class="pm" style="margin-top:8px">Sin proveedor en las listas</div>')});
+    h+=ccCard({name:x.name,meta:meta,top:(x.stk<=0?"Sin stock":"Cobertura "+x.cob.toFixed(1)+" días"),tc:cc,big:"Sugerido "+x.sug+" u.",chips:chips,extra:(x.p?cartBar(x.p,x.sug,'card'):'<div class="pm" style="margin-top:8px">Sin proveedor en las listas</div>')});
   });
   el.innerHTML=h+'</div>';
 }
