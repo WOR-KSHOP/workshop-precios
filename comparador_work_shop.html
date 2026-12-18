@@ -291,12 +291,24 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
   .btnR{padding:6px 10px;font-size:12px}
 }
 @media print{.side,.hdr{display:none!important}.app{display:block}}
+
+/* v33: tarjetas con proveedor en cada precio */
+.ch.lose{background:#fdecea;border-color:#f3b4ad}.ch.lose .cn{color:var(--red)}
+.ch .cd{font-size:10px;font-weight:600;color:var(--muted);margin-left:2px}
+.ch.win .cd{color:var(--green)}.ch.lose .cd{color:var(--red)}
+.cards{display:flex;flex-direction:column;gap:10px}
+.pc .pn .prod-link{cursor:pointer}
+.pc .pn .prod-link:hover{text-decoration:underline}
+.pc .rep>div:first-child{display:inline;margin-left:2px}.pc .rep{margin-top:8px;padding:7px 10px;border-radius:6px;background:#f6f7f9;font-size:12px;line-height:1.45}
+.vtog{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin:0 0 10px auto;float:right}
+.vtog button{border:0;background:#fff;color:var(--muted);padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit}
+.vtog button.on{background:#0f1318;color:#fff}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v32</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v33</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -1753,7 +1765,48 @@ const PROV_PAL=["#3f9e86","#d4655b","#e09a45","#8670c2","#3a9ab0","#c06d97","#7e
 function provColor(n){let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return PROV_PAL[h%PROV_PAL.length]}
 const IC_OK='<span class="ic ok"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
 const IC_NO='<span class="ic no"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span>';
-function renderVIPTab(){
+
+// ── TARJETAS (mismo diseño que Oportunidades): cada precio lleva el nombre del proveedor ──
+let VIP_VIEW="cards";try{VIP_VIEW=localStorage.getItem("ws_vipview")||"cards"}catch(e){}
+function setVipView(v){VIP_VIEW=v;try{localStorage.setItem("ws_vipview",v)}catch(e){}renderVIPTab()}
+function ccChip(name,price,cls,sub){return'<span class="ch '+(cls||"")+'"><span class="cn">'+escH(name)+'</span><span class="cp">'+price+'</span>'+(sub?'<span class="cd">'+sub+'</span>':'')+'</span>'}
+function ccName(name,entr){const n=name.replace(/"/g,"&quot;");return'<span class="prod-link" onclick="selProducto(this.dataset.n)" data-n="'+n+'">'+name+'</span>'+(entr?" "+entr:"")}
+function ccCard(o){
+  return'<div class="pc"><div class="ct"><div><div class="pn">'+o.name+'</div>'+(o.meta?'<div class="pm">'+o.meta+'</div>':'')+'</div>'
+    +'<div class="bb">'+(o.top?'<div class="bp" style="color:'+(o.tc||"var(--muted)")+'">'+o.top+'</div>':'')+'<div class="bpr">'+o.big+'</div>'+(o.sub?'<div class="pm" style="margin:0">'+o.sub+'</div>':'')+'</div></div>'
+    +(o.chips?'<div class="cr">'+o.chips+'</div>':'')+(o.extra?o.extra:'')+'</div>';
+}
+function ccCart(p,q){return INTERNO&&p?cartBar(p,q,'card'):''}
+function ccTr(h){const t=(h||"").replace(/<[^>]*>/g,"").replace(/&[a-z#0-9]+;/gi,"").trim();return t&&t!=="—"&&t!=="-"?" · "+h:""}
+function movRepTxt(r){const c=movReponerCell(r||null);return c.replace(/^<td[^>]*>/,"").replace(/<\/td>$/,"")}
+function vipToggleHtml(){return'<div class="vtog"><button class="'+(VIP_VIEW==="cards"?"on":"")+'" onclick="setVipView(\'cards\')">Tarjetas</button><button class="'+(VIP_VIEW==="tabla"?"on":"")+'" onclick="setVipView(\'tabla\')">Tabla</button></div><div style="clear:both"></div>'}
+function vipRivalCards(list,sinVip){
+  return'<div class="cards">'+list.map(p=>{
+    const costo=p.prices["COSTOS"],vipP=p.prices["VIP"];
+    const riv=SELECTED_RIVALES.filter(r=>r in p.prices).map(r=>[r,p.prices[r]]).sort((a,b)=>a[1]-b[1]);
+    const low=riv.length?riv[0][1]:null;
+    const chips=riv.map(([r,pr])=>ccChip(r,fmtRaw(pr),pr===low?"win":"")).join("");
+    const stk=p.stocks&&p.stocks["COSTOS"];
+    const meta=(costo?"Tu costo: "+fmtRaw(costo)+(stk?" · "+stk+" u.":""):"Sin stock propio")+(vipP?" · VIP: "+fmtRaw(vipP):"");
+    return ccCard({name:ccName(p.name,getEntrandoHtml(p.name)),meta:meta,top:sinVip?"Sin VIP propio":"",tc:"var(--orange)",big:low!==null?fmtRaw(low):"—",sub:low!==null?"mejor rival: "+escH(riv[0][0]):"",chips:chips,extra:ccCart(prodByName(p.name),defQty(p))});
+  }).join("")+'</div>';
+}
+function vipOwnCards(f){
+  return'<div class="cards">'+f.map(p=>{
+    const vip=p.vip,costo=p.prices["COSTOS"],mg=costo?((vip-costo)/costo*100):null,stk=p.stocks&&p.stocks["COSTOS"];
+    const riv=p.rivalesConPrecio.map(r=>[r,p.prices[r]]).sort((a,b)=>a[1]-b[1]);
+    const chips=riv.map(([r,rp])=>{
+      const wins=vip<=rp,diff=((vip-rp)/rp*100);
+      return ccChip(r,fmtRaw(rp),wins?"win":"lose",wins?(diff<0?"✓ ganamos "+Math.abs(diff).toFixed(1)+"%":"✓ igual"):"✗ nos gana "+Math.abs(diff).toFixed(1)+"%");
+    }).join("");
+    const nP=p.pierdeContra.length,nT=p.rivalesConPrecio.length;
+    const top=nT===0?"Sin rivales con precio":(nP===0?"✓ Ganamos en todos":"✗ Nos superan "+nP+" de "+nT);
+    const tc=nT===0?"var(--muted)":(nP===0?"var(--green)":"var(--red)");
+    const meta=(costo?"Costo "+fmtRaw(costo)+(stk?" · "+stk+" u.":"")+" · margen +"+mg.toFixed(1)+"%":"Sin costo propio")+(Object.keys(HIST).length?ccTr(getTrendHtml(p.name,null)):"");
+    return ccCard({name:ccName(p.name,getEntrandoHtml(p.name)),meta:meta,top:top,tc:tc,big:fmtRaw(vip),sub:"nuestro VIP",chips:chips,extra:ccCart(prodByName(p.name),defQty(p))});
+  }).join("")+'</div>';
+}
+function renderVIPTab0(){
   const sr=(document.getElementById("vipSrch").value||"").toLowerCase().trim();
   const filtro=document.getElementById("vipF").value;
   const br=(document.getElementById("vipBF").value||"").toUpperCase();
@@ -1774,6 +1827,7 @@ function renderVIPTab(){
       document.getElementById("vipList").innerHTML='<div class="es"><div style="font-size:36px;margin-bottom:12px">&#128269;</div>Sin resultados</div>';
       return;
     }
+    if(VIP_VIEW==="cards"){document.getElementById("vipList").innerHTML=vipRivalCards(f,true);return}
     let html='<div class="vip-wrap ptbl"><table class="vip-table"><thead><tr>';
     html+='<th style="text-align:left">Producto (sin VIP propio)</th>';
     if(SHOW_COSTOS)html+='<th class="th-costos">COSTOS</th>';
@@ -1838,6 +1892,7 @@ function renderVIPTab(){
     if(rivals.length){
       document.getElementById("vipCnt").textContent=rivals.length+" en rivales (sin VIP propio)";
       let html='<div style="background:var(--ol);border:1px solid #fed7aa;border-radius:var(--r);padding:10px 14px;margin-bottom:12px;font-size:13px;color:var(--orange)">⚠️ No tenés <strong>VIP propio</strong> para esta búsqueda. Mostrando lo que tienen los rivales:</div>';
+      if(VIP_VIEW==="cards"){document.getElementById("vipList").innerHTML=html+vipRivalCards(rivals,true);return}
       html+='<div class="vip-wrap ptbl"><table class="vip-table"><thead><tr>';
       html+='<th style="text-align:left">Producto (sin VIP propio)</th>';
       if(SHOW_COSTOS)html+='<th class="th-costos">COSTOS</th>';
@@ -1866,6 +1921,7 @@ function renderVIPTab(){
     return;
   }
 
+  if(VIP_VIEW==="cards"){document.getElementById("vipList").innerHTML=vipOwnCards(f);return}
   let html='<div class="vip-wrap ptbl"><table class="vip-table"><thead><tr>';
   html+='<th style="text-align:left">Producto</th>';
   if(SHOW_COSTOS)html+='<th class="th-costos">COSTOS</th>';
@@ -1910,6 +1966,12 @@ function renderVIPTab(){
   document.getElementById("vipList").innerHTML=html;
 }
 
+
+function renderVIPTab(){
+  renderVIPTab0();
+  const el=document.getElementById("vipList");
+  if(el&&el.querySelector(".pc,.vip-wrap"))el.innerHTML=vipToggleHtml()+el.innerHTML;
+}
 // OPORTUNIDADES
 function getBrand(name){
   const n=name.toUpperCase();
@@ -2284,42 +2346,15 @@ function renderAppleTab(){
   document.getElementById("apMgStat").textContent="+"+(AP_MG*100).toFixed(0)+"%";
   document.getElementById("apCnt").textContent=finalRows.length+" prod.";
   if(!finalRows.length){document.getElementById("apList").innerHTML='<div class="ls"><div class="lt">Sin productos de gama alta</div></div>';return;}
-  let html='<table style="width:100%;border-collapse:collapse;font-size:13px">'
-    +'<thead><tr style="background:var(--surface);text-align:left">'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border)">Producto</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border)">Mejor proveedor</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right">Costo</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:center">Variación</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right">Venta +'+Math.round(AP_MG*100)+'%</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right">Marg. real</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:right">VIP</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:center">Stock</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border)">Otros proveedores</th>'
-    +'<th style="padding:8px 10px;border-bottom:1px solid var(--border);text-align:center">Carrito</th>'
-    +'</tr></thead><tbody>';
-  finalRows.forEach((r,i)=>{
-    const bg=i%2===0?"var(--bg)":"var(--surface)";
-    let rowAccent=r.vip?(r.sale<=r.vip?"border-left:3px solid var(--green)":"border-left:3px solid var(--red)"):"border-left:3px solid var(--border)";
-    const vipTxt=r.vip?"u$"+r.vip:'<span style="color:var(--muted)">—</span>';
-    const vipComp=r.vip?(r.sale<=r.vip?'<span style="color:var(--green);font-size:11px"> ✓</span>':'<span style="color:var(--red);font-size:11px"> ▲+'+(r.sale-r.vip)+'</span>'):"";
-    const stk=r.stock!==null?r.stock+'u':'<span style="color:var(--muted)">—</span>';
-    const others=r.allPrices.slice(1,4).map(([pv,pr])=>'<span style="font-size:11px;color:var(--muted)">'+pv+' u$'+pr+'</span>').join(' · ');
-    const esc=r.name.replace(/"/g,'&quot;');
+  let html='<div class="cards">';
+  finalRows.forEach(r=>{
+    const pr=prodByName(r.name);
     const trendHtml=getTrendHtml(r.name,r.bestCost);
-    html+='<tr style="background:'+bg+';'+rowAccent+'">'
-      +'<td style="padding:7px 10px;font-weight:600"><span class="prod-link" style="cursor:pointer;color:var(--blue)" onclick="selProducto(this.dataset.n)" data-n="'+esc+'">'+r.name+'</span></td>'
-      +'<td style="padding:7px 10px;color:var(--orange);font-weight:600">'+r.bestProv+'</td>'
-      +'<td style="padding:7px 10px;text-align:right;color:var(--muted)">u$'+r.bestCost+'</td>'
-      +'<td style="padding:7px 10px;text-align:center">'+trendHtml+'</td>'
-      +'<td style="padding:7px 10px;text-align:right;font-weight:700;font-size:15px;color:var(--green)">u$'+r.sale+'</td>'
-      +'<td style="padding:7px 10px;text-align:right;color:var(--blue);font-size:12px">'+r.realMg.toFixed(1)+'%</td>'
-      +'<td style="padding:7px 10px;text-align:right">'+vipTxt+vipComp+'</td>'
-      +'<td style="padding:7px 10px;text-align:center">'+stk+'</td>'
-      +'<td style="padding:7px 10px">'+others+'</td>'
-      +'<td style="padding:7px 10px;text-align:center">'+(INTERNO&&prodByName(r.name)?cartBar(prodByName(r.name),1,'cell'):'<button onclick="selProducto(\''+esc+'\')" style="background:var(--orange);color:#fff;border:none;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px">🛒</button>')+'</td>'
-      +'</tr>';
+    const chips=r.allPrices.map(([pv,pc],i)=>ccChip(pv,"u$"+pc,i===0?"win":"")).join("")+(r.vip?ccChip("VIP","u$"+r.vip,"wsc",r.sale<=r.vip?"✓ vendemos abajo":"▲ +"+(r.sale-r.vip)):"");
+    const meta="Mejor costo: <b>"+escH(r.bestProv)+"</b> u$"+r.bestCost+" · marg. real "+r.realMg.toFixed(1)+"%"+(r.stock!==null?" · stock "+r.stock+" u.":"")+ccTr(trendHtml);
+    html+=ccCard({name:ccName(r.name,""),meta:meta,top:"Venta +"+Math.round(AP_MG*100)+"%",tc:"var(--green)",big:"u$"+r.sale,chips:chips,extra:(INTERNO&&pr?cartBar(pr,1,'card'):'<button onclick="selProducto(\''+r.name.replace(/'/g,"\\'").replace(/"/g,'&quot;')+'\')" style="margin-top:8px;background:var(--orange);color:#fff;border:none;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12px">&#128722; Ver / pedir</button>')});
   });
-  html+='</tbody></table>';
+  html+='</div>';
   document.getElementById("apList").innerHTML=html;
 }
 function copyAppleList(){
@@ -2827,65 +2862,29 @@ function renderCompras(){
   // ── CON STOCK ──
   if(fCon.length){
     html+='<div style="font-size:13px;font-weight:700;color:var(--text);margin:16px 0 10px">&#9989; Con stock WS — podemos vender ('+fCon.length+')</div>';
-    html+='<div class="vip-wrap" style="margin-bottom:20px"><table class="vip-table"><thead><tr>'
-      +'<th style="text-align:left;min-width:240px">Producto</th>'
-      +'<th>Stock</th>'
-      +'<th>Nuestro costo</th>'
-      +'<th>Precio GG (venta)</th>'
-      +'<th>Margen</th>'+(showRep?'<th>Reponer prox. semana</th>':'')+(INTERNO?'<th>&#128722; Pedido</th>':'')
-      +'</tr></thead><tbody>';
+    html+='<div class="cards" style="margin-bottom:20px">';
     fCon.forEach(({p,ggPrice,wsCost,mg,stk})=>{
-      const mgBadge='<span style="font-weight:800;color:var(--green);background:#dcfce7;padding:3px 9px;border-radius:6px">+'+mg.toFixed(1)+'%</span>';
-      html+='<tr>'
-        +'<td style="text-align:left"><span class="prod-link" onclick="selProducto(this.dataset.n)" data-n="'+p.name.replace(/"/g,'&quot;')+'">'+p.name+'</span></td>'
-        +'<td style="font-weight:700;color:'+(stk>0?'var(--green)':'var(--muted)')+'">'+( stk>0?stk+' u.':((p.cb||(INTERNO&&STK.rows&&STK.rows.length))?stk+' u.':'Sin dato'))+'</td>'
-        +'<td><span class="badge badge-gray">'+fmtRaw(wsCost)+'</span></td>'
-        +'<td><span class="badge badge-blue">'+fmtRaw(ggPrice)+'</span></td>'
-        +'<td style="text-align:center">'+mgBadge+'</td>'
-        +(showRep?movReponerCell(movReponer(p.name,stk)):'')
-        +(INTERNO?'<td style="text-align:center">'+cartBar(p,defQty(p),'cell')+'</td>':'')
-        +'</tr>';
+      const stkTxt=stk>0?stk+" u.":((p.cb||(INTERNO&&STK.rows&&STK.rows.length))?stk+" u.":"Sin dato");
+      const chips=ccChip("Nuestro costo",fmtRaw(wsCost),"wsc")+ccChip("Precio GG (venta)",fmtRaw(ggPrice),"");
+      const rep=showRep?'<div class="rep">&#128260; '+movRepTxt(movReponer(p.name,stk))+'</div>':'';
+      html+=ccCard({name:ccName(p.name,""),meta:"Stock WS: <b>"+stkTxt+"</b>",top:"Margen",tc:"var(--green)",big:"+"+mg.toFixed(1)+"%",chips:chips,extra:rep+(INTERNO?cartBar(p,defQty(p),'card'):'')});
     });
-    html+='</tbody></table></div>';
+    html+='</div>';
   }
 
   // ── SIN STOCK ──
   if(fSin.length){
     html+='<div style="font-size:13px;font-weight:700;color:var(--text);margin:16px 0 10px">&#128230; Sin stock WS — comprar y revender ('+fSin.length+')</div>';
-    html+='<div class="vip-wrap"><table class="vip-table"><thead><tr>'
-      +'<th style="text-align:left;min-width:240px">Producto</th>'
-      +'<th>Comprar a</th>'
-      +'<th>Costo</th>'
-      +'<th>Precio GG (venta)</th>'
-      +'<th>Margen</th>'+(showRep?'<th>Reponer prox. semana</th>':'')
-      +'<th>&#128722;</th>'
-      +'</tr></thead><tbody>';
-    fSin.forEach(({p,ggPrice,bestProv,bestCost,mg,allCandidates},idx)=>{
+    html+='<div class="cards">';
+    fSin.forEach(({p,ggPrice,bestProv,bestCost,mg,allCandidates})=>{
       const esc=p.name.replace(/'/g,"\\'");
       const entrH=getEntrandoHtml(p.name);
-      const rk='r'+idx;
-      let provCell;
-      if(allCandidates&&allCandidates.length>1){
-        const opts=allCandidates.map(([pv,pr])=>{
-          const pmg=((ggPrice-pr)/pr*100).toFixed(1);
-          return'<option value="'+pr+'" '+(pv===bestProv?'selected':'')+'>'+pv+' — '+fmtRaw(pr)+' (+'+pmg+'%)</option>';
-        }).join('');
-        provCell='<select data-gg="'+ggPrice+'" onchange="updComprasRow(this,\''+rk+'\')" style="font-size:12px;padding:3px 7px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--blue);font-weight:700;cursor:pointer;max-width:220px">'+opts+'</select>';
-      }else{
-        provCell='<span style="font-weight:700;color:var(--blue)">'+bestProv+'</span>';
-      }
-      const mgBadge='<span style="font-weight:800;color:var(--green);background:#dcfce7;padding:3px 9px;border-radius:6px">+'+mg.toFixed(1)+'%</span>';
-      html+='<tr>'
-        +'<td style="text-align:left"><span class="prod-link" onclick="selProducto(this.dataset.n)" data-n="'+p.name.replace(/"/g,'&quot;')+'">'+p.name+'</span>'+(entrH?" "+entrH:"")+'</td>'
-        +'<td>'+provCell+'</td>'
-        +'<td id="ccost_'+rk+'"><span class="badge badge-gray">'+fmtRaw(bestCost)+'</span></td>'
-        +'<td><span class="badge badge-blue">'+fmtRaw(ggPrice)+'</span></td>'
-        +'<td id="cmg_'+rk+'" style="text-align:center">'+mgBadge+'</td>'
-        +(showRep?movReponerCell(movReponer(p.name,0)):'')
-        +'<td style="text-align:center">'+(INTERNO?cartBar(p,defQty(p),'cell'):'<button onclick="selProducto(\''+esc+'\')" style="background:var(--orange);color:#fff;border:none;border-radius:6px;padding:5px 11px;cursor:pointer;font-size:13px">&#128722;</button>')+'</td>'
-        +'</tr>';
+      const cands=(allCandidates&&allCandidates.length?allCandidates:[[bestProv,bestCost]]).slice().sort((x,y)=>x[1]-y[1]);
+      const chips=cands.map(([pv,pr],i)=>ccChip(pv,fmtRaw(pr),i===0?"win":"","+"+(((ggPrice-pr)/pr)*100).toFixed(1)+"%")).join("")+ccChip("Precio GG (venta)",fmtRaw(ggPrice),"wsc");
+      const rep=showRep?'<div class="rep">&#128260; '+movRepTxt(movReponer(p.name,0))+'</div>':'';
+      html+=ccCard({name:ccName(p.name,entrH),meta:"Sin stock WS · comprar a <b>"+escH(bestProv)+"</b> "+fmtRaw(bestCost),top:"Margen",tc:"var(--green)",big:"+"+mg.toFixed(1)+"%",chips:chips,extra:rep+(INTERNO?cartBar(p,defQty(p),'card'):'<button onclick="selProducto(\''+esc+'\')" style="margin-top:8px;background:var(--orange);color:#fff;border:none;border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12px">&#128722; Ver / pedir</button>')});
     });
-    html+='</tbody></table></div>';
+    html+='</div>';
   }
 
   if(!html)html='<div class="es"><div style="font-size:36px;margin-bottom:12px">&#128269;</div>Sin productos con ese margen</div>';
@@ -2945,21 +2944,19 @@ function renderStockBajo(){
   document.getElementById("sbPer").innerHTML="Base de ventas ("+movFuente()+"): <b>"+fFull(MOVMIN)+" al "+fFull(MOVMAX)+"</b> ("+diasHab(MOVMIN,MOVMAX)+" días hábiles). Demanda semanal = ventas por día hábil × 5. Un equipo aparece cuando <b>stock + mercadería entrando</b> es menor a esa demanda.";
   document.getElementById("sbCnt").textContent=f.length+" equipos";
   if(!f.length){el.innerHTML='<div class="es"><div style="font-size:36px;margin-bottom:12px">&#9989;</div>'+(all.length?"Sin resultados para esa búsqueda":"Ningún equipo por debajo del promedio semanal")+'</div>';return}
-  let h='<div class="vip-wrap"><table class="vip-table"><thead><tr><th style="text-align:left;min-width:240px">Producto</th><th>Stock</th><th>Entrando</th><th>Demanda<br>día · semana</th><th>Cobertura</th><th>Comprar<br>mín. 1 sem.</th><th>Sugerido<br>(+20%)</th><th>Mejor costo</th><th>&#128722; Pedido</th></tr></thead><tbody>';
   SB_VIS=f;
+  let h='<div class="cards">';
   f.forEach(x=>{
     const cc=x.stk<=0?"var(--red)":(x.cob<2?"var(--red)":(x.cob<5?"var(--orange)":"var(--green)"));
-    h+='<tr><td style="text-align:left;font-weight:600">'+x.name+'</td>'
-     +'<td style="font-weight:700;color:'+(x.stk>0?"var(--text)":"var(--red)")+'">'+x.stk+'</td>'
-     +'<td>'+(x.ent?x.ent:'<span style="color:var(--muted)">—</span>')+'</td>'
-     +'<td style="white-space:nowrap">'+x.rate.toFixed(1)+' <span style="color:var(--muted)">·</span> '+Math.round(x.dem)+'</td>'
-     +'<td style="font-weight:700;color:'+cc+'">'+(x.stk<=0?"Sin stock":x.cob.toFixed(1)+" días")+'</td>'
-     +'<td><span style="font-weight:800;color:var(--orange)">'+x.minBuy+' u.</span></td>'
-     +'<td><span style="font-weight:700;color:var(--blue)">'+x.sug+' u.</span></td>'
-     +'<td>'+(x.costo!==null?'<span class="badge badge-gray">'+fmtRaw(x.costo)+'</span><div style="font-size:10px;color:var(--muted)">'+x.prov+'</div>':'<span style="color:var(--muted)">—</span>')+'</td>'
-     +'<td style="text-align:center">'+(x.p?cartBar(x.p,x.sug,'cell'):'<span style="color:var(--muted);font-size:11px">Sin proveedor</span>')+'</td></tr>';
+    let chips="";
+    if(x.p){
+      const e=Object.entries(x.p.prices).filter(([pv])=>pv!=="COSTOS"&&pv!=="VIP").sort(([,a_],[,b_])=>a_-b_);
+      chips=e.map(([pv,pr],i)=>ccChip(pv,fmtRaw(pr),i===0?"win":"")).join("");
+    }
+    const meta="Stock <b style=\"color:"+(x.stk>0?"var(--text)":"var(--red)")+"\">"+x.stk+"</b> · Entrando "+(x.ent||0)+" · Demanda "+x.rate.toFixed(1)+"/día · "+Math.round(x.dem)+" por semana · Comprar mín. <b>"+x.minBuy+" u.</b>";
+    h+=ccCard({name:x.name,meta:meta,top:(x.stk<=0?"Sin stock":"Cobertura "+x.cob.toFixed(1)+" días"),tc:cc,big:"Sugerido "+x.sug+" u.",sub:"(+20%)",chips:chips,extra:(x.p?cartBar(x.p,x.sug,'card'):'<div class="pm" style="margin-top:8px">Sin proveedor en las listas</div>')});
   });
-  el.innerHTML=h+'</tbody></table></div>';
+  el.innerHTML=h+'</div>';
 }
 function exportStockBajoCSV(){
   if(!INTERNO||!Object.keys(MOV).length)return;
