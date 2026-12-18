@@ -296,7 +296,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v31</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v32</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -324,6 +324,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
   <div class="hr"><div class="meta" id="hMeta">Cargando...</div>
     <button class="btnR" id="btnI" onclick="toggleInterno()">Interno</button><button class="btnR" id="btnR" onclick="loadAll()">&#8635; Actualizar</button></div>
 </header>
+<div id="movBanner" style="display:none;margin:12px 28px 0;padding:11px 14px;border:1px solid #f0c987;background:#fff7e6;color:#7a4b00;border-radius:10px;font-size:13px;line-height:1.5"></div>
 <div class="main">
 
   <!-- PRECIOS -->
@@ -1239,6 +1240,18 @@ function buildMovApi(j){
   // stock actual de Cianbox para los equipos que no estan en el catalogo de precios
   try{(STK.rows||[]).forEach(r=>{const d=MOV[movKey(r.n)];if(d&&d.st===null){d.st=r.d;d.stf=new Date().toISOString().slice(0,10)}})}catch(e){}
 }
+function movConectar(){const i=document.getElementById("movTokIn");const v=((i&&i.value)||"").trim();if(!/^[\w-]{8,}$/.test(v)){if(i)i.style.borderColor="#c0392b";return}try{localStorage.setItem("ws_mov",v)}catch(e){}loadAll()}
+function updMovBanner(){
+  const b=document.getElementById("movBanner");if(!b)return;
+  if(!INTERNO||MOV_SRC==="cianbox"){b.style.display="none";b.innerHTML="";return}
+  const hasTk=!!movTok(),hasta=MOVMAX?fDM(MOVMAX):"";
+  let h="<b>&#9888;&#65039; Ventas y compras le&iacute;das de la hoja MOVIMIENTOS"+(hasta?" (hasta el "+hasta+")":"")+", no de Cianbox.</b> ";
+  if(!hasTk)h+="Este navegador no tiene la clave de Cianbox (se guarda por navegador). Pegala ac&aacute; una sola vez: ";
+  else h+="Cianbox no respondi&oacute;"+(MOV_AVISO?" ("+escH(MOV_AVISO.slice(0,80))+")":"")+". Pod&eacute;s reintentar o pegar la clave de nuevo: ";
+  h+='<input id="movTokIn" type="password" placeholder="clave de Cianbox" style="padding:5px 8px;border:1px solid #d9b36b;border-radius:6px;font-size:13px;min-width:210px;margin:0 4px 0 2px"> <button onclick="movConectar()" style="padding:5px 12px;border:0;border-radius:6px;background:#2f5bea;color:#fff;font-size:13px;cursor:pointer">Conectar Cianbox</button>';
+  if(hasTk)h+=' <button onclick="loadAll()" style="padding:5px 12px;border:1px solid #d9b36b;border-radius:6px;background:#fff;color:#7a4b00;font-size:13px;cursor:pointer">Reintentar</button>';
+  b.innerHTML=h;b.style.display="block";
+}
 async function loadMovSrc(){
   const a=await loadMovApi();
   if(a)return{api:a};
@@ -1593,6 +1606,7 @@ async function loadAll(){
   try{INCOMING=compCsv?parseCompras(compCsv):[]}catch(e){INCOMING=[];console.error("COMPRAS",e)}
   if(histCsv&&histCsv.length)parseHistorial(histCsv);
   if(movCsv&&movCsv.api){buildMovApi(movCsv.api);MOV_SRC="cianbox"}else if(movCsv&&movCsv.csv){buildMov(movCsv.csv);MOV_SRC="hoja"}
+  try{updMovBanner()}catch(e){}
   const wsR=res.find(r=>r.s.co);const wsP=wsR?wsR.pr:[];
   const provR=res.filter(r=>!r.s.co);
   res.forEach(r=>{if(!r.ok)ERR.push(r.s.n+": "+r.err)});
