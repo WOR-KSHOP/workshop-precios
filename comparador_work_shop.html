@@ -241,6 +241,21 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .main{padding:22px 24px 56px}
 .vip-table th,.hist-table th{padding:11px 10px}
 .vip-table td,.hist-table td{padding:10px 10px}
+/* tabla estilo "pricing": columnas de color por proveedor */
+.ptbl{border:0;border-radius:18px;background:#fff;box-shadow:0 12px 34px rgba(15,19,24,.10),0 2px 6px rgba(15,19,24,.05)}
+.ptbl .vip-table{border-collapse:separate;border-spacing:0;background:#fff}
+.ptbl .vip-table th{color:#fff;background:#6b7280;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:16px 12px;border-bottom:0;border-radius:14px 14px 0 0;text-align:center;border-left:3px solid #fff}
+.ptbl .vip-table th:first-child{text-align:left;border-left:0;border-radius:18px 14px 0 0;padding-left:22px;background:#4b5563}
+.ptbl .vip-table th.th-costos{background:#5b6573;color:#fff}
+.ptbl .vip-table th.th-vip{background:#3b82c4;color:#fff}
+.ptbl .vip-table td{text-align:center;padding:13px 12px;border-bottom:1px solid #e8eaee;background:#fff}
+.ptbl .vip-table td:first-child{text-align:left;padding-left:22px}
+.ptbl .vip-table tr:nth-child(even) td{background:#fff}
+.ptbl .vip-table tr:hover td{background:#f6f9ff}
+.ptbl .vip-table tr:last-child td{border-bottom:0}
+.ic{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:50%;margin-right:7px;vertical-align:middle;flex:none}
+.ic svg{width:12px;height:12px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ic.ok{background:#3b82c4}.ic.no{background:#8b929c}
 @media(max-width:900px){
   .app{display:block}
   .side{position:sticky;top:0;z-index:120;height:auto;flex-direction:column}
@@ -269,7 +284,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v28</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v29</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -1639,6 +1654,10 @@ function toggleSinVIP(){
   sel.value=(sel.value==="sinvip")?"all":"sinvip";
   renderVIPTab();
 }
+const PROV_PAL=["#3f9e86","#d4655b","#e09a45","#8670c2","#3a9ab0","#c06d97","#7e9c3c","#b58838"];
+function provColor(n){let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))>>>0;return PROV_PAL[h%PROV_PAL.length]}
+const IC_OK='<span class="ic ok"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></span>';
+const IC_NO='<span class="ic no"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></span>';
 function renderVIPTab(){
   const sr=(document.getElementById("vipSrch").value||"").toLowerCase().trim();
   const filtro=document.getElementById("vipF").value;
@@ -1660,12 +1679,12 @@ function renderVIPTab(){
       document.getElementById("vipList").innerHTML='<div class="es"><div style="font-size:36px;margin-bottom:12px">&#128269;</div>Sin resultados</div>';
       return;
     }
-    let html='<div class="vip-wrap"><table class="vip-table"><thead><tr>';
+    let html='<div class="vip-wrap ptbl"><table class="vip-table"><thead><tr>';
     html+='<th style="text-align:left">Producto (sin VIP propio)</th>';
     if(SHOW_COSTOS)html+='<th class="th-costos">COSTOS</th>';
     if(SHOW_VIP_COL)html+='<th class="th-vip">VIP</th>';
     if(Object.keys(HIST).length)html+='<th style="text-align:center">Tendencia</th>';
-    SELECTED_RIVALES.forEach(r=>{html+='<th>'+r+'</th>'});
+    SELECTED_RIVALES.forEach(r=>{html+='<th style="background:'+provColor(r)+'">'+r+'</th>'});
     html+='</tr></thead><tbody>';
     f.forEach(p=>{
       const costo=p.prices["COSTOS"];const vipP=p.prices["VIP"];
@@ -1724,12 +1743,12 @@ function renderVIPTab(){
     if(rivals.length){
       document.getElementById("vipCnt").textContent=rivals.length+" en rivales (sin VIP propio)";
       let html='<div style="background:var(--ol);border:1px solid #fed7aa;border-radius:var(--r);padding:10px 14px;margin-bottom:12px;font-size:13px;color:var(--orange)">⚠️ No tenés <strong>VIP propio</strong> para esta búsqueda. Mostrando lo que tienen los rivales:</div>';
-      html+='<div class="vip-wrap"><table class="vip-table"><thead><tr>';
+      html+='<div class="vip-wrap ptbl"><table class="vip-table"><thead><tr>';
       html+='<th style="text-align:left">Producto (sin VIP propio)</th>';
       if(SHOW_COSTOS)html+='<th class="th-costos">COSTOS</th>';
       if(SHOW_VIP_COL)html+='<th class="th-vip">VIP</th>';
       if(Object.keys(HIST).length)html+='<th style="text-align:center">Tendencia</th>';
-      SELECTED_RIVALES.forEach(r=>{html+='<th>'+r+'</th>'});
+      SELECTED_RIVALES.forEach(r=>{html+='<th style="background:'+provColor(r)+'">'+r+'</th>'});
       html+='</tr></thead><tbody>';
       rivals.forEach(p=>{
         const costo=p.prices["COSTOS"];const vipPR=p.prices["VIP"];const entrR=getEntrandoHtml(p.name);
@@ -1752,12 +1771,12 @@ function renderVIPTab(){
     return;
   }
 
-  let html='<div class="vip-wrap"><table class="vip-table"><thead><tr>';
+  let html='<div class="vip-wrap ptbl"><table class="vip-table"><thead><tr>';
   html+='<th style="text-align:left">Producto</th>';
   if(SHOW_COSTOS)html+='<th class="th-costos">COSTOS</th>';
   html+='<th class="th-vip">VIP</th>';
   if(Object.keys(HIST).length)html+='<th style="text-align:center">Tendencia</th>';
-  SELECTED_RIVALES.forEach(r=>{html+='<th>'+r+'</th>'});
+  SELECTED_RIVALES.forEach(r=>{html+='<th style="background:'+provColor(r)+'">'+r+'</th>'});
   html+='</tr></thead><tbody>';
 
   f.forEach(p=>{
@@ -1783,7 +1802,7 @@ function renderVIPTab(){
         const rp=p.prices[r];const wins=vip<=rp;
         const diff=((vip-rp)/rp*100);
         const cls=wins?"badge-green":"badge-red";
-        html+='<td><span class="badge '+cls+'">'+fmtRaw(rp)+'</span>';
+        html+='<td><span style="white-space:nowrap">'+(wins?IC_OK:IC_NO)+'<span class="badge '+cls+'">'+fmtRaw(rp)+'</span></span>';
         if(!wins)html+='<span class="diff" style="color:var(--red)">nos gana '+Math.abs(diff).toFixed(1)+'%</span>';
         else if(diff<0)html+='<span class="diff" style="color:var(--green)">ganamos '+Math.abs(diff).toFixed(1)+'%</span>';
         html+='</td>';
