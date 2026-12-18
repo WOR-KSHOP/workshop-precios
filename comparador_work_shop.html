@@ -296,7 +296,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v30</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v31</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -989,6 +989,70 @@ function buildIncomingMap(){
     targets.forEach(function(t){(INCOMING_MAP[t]=INCOMING_MAP[t]||[]).push(e)});
   });
 }
+
+// ── CRUCE COMPRAS (hoja, "en camino") ↔ COMPRAS de Cianbox (lo ya ingresado) ─────────────
+// Cianbox registra la compra cuando la mercaderia se carga (= ya esta en stock). Un pedido de la hoja se da por recibido
+// si hay una compra de Cianbox del mismo proveedor y producto con fecha >= a la de llegada prevista. Si solo hay compras
+// anteriores a esa fecha, NO se descuenta (puede ser otro pedido): se muestra un aviso para que lo confirmes.
+let INCOMING_RECV=[];
+const PROV_ALIAS={"FIVES":["BELGRANO","FIVEMSS"],"LUCHO PILAR":["PILAR","VILLANUEVA"],"GONZALO PLAY":["GONZALO"]};
+function provTok(s){return String(s||"").toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[^A-Z0-9]+/).filter(Boolean)}
+function provMatch(prov,ent){
+  const et=new Set(provTok(ent));
+  if(provTok(prov).some(t=>t.length>=3&&et.has(t)))return true;
+  return (PROV_ALIAS[prov]||[]).some(t=>et.has(t));
+}
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function reconcileIncoming(){
+  INCOMING_RECV=[];
+  if(MOV_SRC!=="cianbox"||!INCOMING.length||!Object.keys(MOV).length)return;
+  // notas de credito (cantidad negativa) restan de la compra anterior del mismo proveedor
+  Object.values(MOV).forEach(d=>{
+    d.c.forEach(it=>{it.r=it.u>0?it.u:0});
+    d.c.filter(x=>x.u<0).forEach(n=>{
+      let q=-n.u;
+      d.c.filter(x=>x.u>0&&x.e===n.e&&x.f<=n.f).sort((a,b)=>b.f.localeCompare(a.f)).forEach(x=>{const t=Math.min(q,x.r);x.r-=t;q-=t});
+    });
+  });
+  const CK={};ALL.forEach(p=>{CK[mkKey(p.name)]=p});
+  const looseK=k=>k.replace(/\b(CCARG|SCARG)\b/g," ").replace(/REDMI A7 PRO/,"REDMI A7").replace(/\bREDMI (NOTE)\b/,"$1").replace(/MEM (\d+)\/(\d+)/,"MEM $2").replace(/\s+/g," ").trim();
+  const LOOSE={};Object.keys(MOV).forEach(k=>{(LOOSE[looseK(k)]=LOOSE[looseK(k)]||[]).push(k)});
+  const keysOf=e=>{
+    const set=new Set();
+    Object.keys(INCOMING_MAP).forEach(t=>{if(INCOMING_MAP[t].indexOf(e)>-1&&CK[t])set.add(movKey(CK[t].name))});
+    set.add(movKey(e.norm));
+    const strict=[...set].filter(k=>MOV[k]);
+    const lo=new Set();
+    set.forEach(k=>(LOOSE[looseK(k)]||[]).forEach(m=>{if(strict.indexOf(m)<0)lo.add(m)}));
+    return {strict:strict,loose:[...lo]};
+  };
+  const order=INCOMING.map((e,i)=>({e,i})).sort((a,b)=>((a.e.fecha||0)-(b.e.fecha||0))||a.i-b.i).map(x=>x.e);
+  order.forEach(e=>{
+    e.recv=0;e.hint=null;e.parcial=0;
+    const lo=e.eta?ymd(e.eta.min):(e.fecha?ymd(e.fecha):null),od=e.fecha?ymd(e.fecha):null;
+    if(!lo||!(e.cant>0))return;
+    const cands=[],ks=keysOf(e);
+    ks.strict.forEach(k=>MOV[k].c.forEach(it=>{if(it.r>0&&provMatch(e.prov,it.e))cands.push({it:it,loose:false})}));
+    ks.loose.forEach(k=>MOV[k].c.forEach(it=>{if(it.r>0&&provMatch(e.prov,it.e))cands.push({it:it,loose:true})}));
+    cands.sort((a,b)=>a.it.f.localeCompare(b.it.f));
+    let got=0,hint=0,hf="",hl="";
+    cands.forEach(c=>{
+      const it=c.it;
+      if(it.f<lo){if(!c.loose&&od&&it.f>=od&&e.eta){hint+=it.r;hf=hf||it.f;hl=it.f}return}
+      if(c.loose&&it.r!==e.cant-got)return; // nombre parecido (no identico): solo si la cantidad coincide exacto
+      const t=Math.min(e.cant-got,it.r);if(t>0){got+=t;it.r-=t;e.recvF=it.f}
+    });
+    e.recv=got;
+    if(got<e.cant&&hint>0)e.hint={u:hint,d1:hf,d2:hl};
+  });
+  const keep=[];
+  INCOMING.forEach(e=>{
+    if(e.recv>=e.cant){INCOMING_RECV.push(e)}
+    else{if(e.recv>0){e.cantOrig=e.cant;e.parcial=e.recv;e.cant=e.cant-e.recv}keep.push(e)}
+  });
+  INCOMING=keep;
+}
+function fDM(f){return f?f.slice(8,10)+"/"+f.slice(5,7):""}
 function fmtU(n){return"u$"+String(Math.round(n*100)/100).replace(/\.00$/,"")}
 function caminoBadges(list){
   const groups={};
@@ -1008,7 +1072,7 @@ function caminoBadges(list){
     if(g.cant)parts.push(g.cant+" u.");
     if(e.llega&&e.estado!=="pend")parts.push(escH(e.llega));
     if(g.costos.length){const mn=Math.min.apply(null,g.costos),mx=Math.max.apply(null,g.costos);parts.push(mn===mx?fmtU(mn):fmtU(mn)+"–"+fmtU(mx))}
-    const tip="Pedido: "+g.arts.join(" | ")+(e.fechaTxt?" · cargado "+e.fechaTxt:"");
+    const tip="Pedido: "+g.arts.join(" | ")+(e.fechaTxt?" · cargado "+e.fechaTxt:"")+(e.parcial?" · ya ingresaron "+e.parcial+" u. (Cianbox)":"")+(e.hint?" · ¿ya llegó? Cianbox registró "+e.hint.u+" u. del proveedor el "+fDM(e.hint.d1)+(e.hint.d2!==e.hint.d1?" al "+fDM(e.hint.d2):""):"");
     return'<span class="'+cls+'" title="'+escH(tip)+'">'+icon+" "+lbl+(parts.length?" · "+parts.join(" · "):"")+"</span>";
   }).join(" ");
 }
@@ -1080,9 +1144,12 @@ function renderCamino(){
     html+='<div style="font-size:13px;font-weight:700;color:var(--text);margin:16px 0 10px">'+titles[gi]+" — "+rows.length+" pedidos · "+tot+" u.</div>";
     html+='<div class="vip-wrap" style="margin-bottom:20px"><table class="vip-table"><thead><tr><th style="text-align:left">Llega</th><th style="text-align:left;min-width:240px">Articulo</th><th style="text-align:left">Proveedor</th><th>Cant.</th><th>Costo</th><th>Cargado</th><th>En listas</th></tr></thead><tbody>'
       +rows.map(function(e){
-        return"<tr><td style=\"text-align:left;white-space:nowrap\">"+(escH(e.llega)||"—")+'</td><td style="text-align:left"><b>'+escH(e.norm)+"</b>"+(e.norm.replace(/\s+/g,"")!==e.art.toUpperCase().replace(/\s+/g,"")?'<div style="font-size:10px;color:var(--muted)">'+escH(e.art)+"</div>":"")+'</td><td style="text-align:left">'+escH(e.prov)+'</td><td style="text-align:center;font-weight:700">'+e.cant+'</td><td style="text-align:center">'+(e.costo?fmtU(e.costo):"—")+'</td><td style="text-align:center">'+escH(e.fechaTxt)+'</td><td style="text-align:center">'+(e.matched?'<span class="badge badge-green">&#10003;</span>':'<span class="badge badge-gray">no listado</span>')+"</td></tr>";
+        return"<tr><td style=\"text-align:left;white-space:nowrap\">"+(escH(e.llega)||"—")+'</td><td style="text-align:left"><b>'+escH(e.norm)+"</b>"+(e.norm.replace(/\s+/g,"")!==e.art.toUpperCase().replace(/\s+/g,"")?'<div style="font-size:10px;color:var(--muted)">'+escH(e.art)+"</div>":"")+(e.parcial?'<div style="font-size:11px;color:var(--green);font-weight:600">&#10003; ya ingresaron '+e.parcial+' u. (Cianbox, '+fDM(e.recvF)+') · faltan '+e.cant+' de '+e.cantOrig+'</div>':"")+(e.hint?'<div style="font-size:11px;color:var(--orange);font-weight:600">&#9888;&#65039; Cianbox registró '+e.hint.u+' u. de este proveedor el '+fDM(e.hint.d1)+(e.hint.d2!==e.hint.d1?' al '+fDM(e.hint.d2):'')+': si ya llegó, marcá RECIBIDO en la hoja</div>':"")+'</td><td style="text-align:left">'+escH(e.prov)+'</td><td style="text-align:center;font-weight:700">'+e.cant+'</td><td style="text-align:center">'+(e.costo?fmtU(e.costo):"—")+'</td><td style="text-align:center">'+escH(e.fechaTxt)+'</td><td style="text-align:center">'+(e.matched?'<span class="badge badge-green">&#10003;</span>':'<span class="badge badge-gray">no listado</span>')+"</td></tr>";
       }).join("")+"</tbody></table></div>";
   });
+  if(INCOMING_RECV.length){
+    html='<div class="sm" style="margin:0 0 6px">&#10003; <b>'+INCOMING_RECV.length+' pedidos ('+INCOMING_RECV.reduce((a,e)=>a+(e.cant||0),0)+' u.) ya ingresaron según Cianbox</b> y no se cuentan como en camino: <span style="opacity:.85">'+INCOMING_RECV.map(e=>escH(e.prov)+" "+e.cant+"× "+escH(e.norm.replace(/^(SAMSUNG GALAXY|SAMSUNG|MOTOROLA|XIAOMI)\s+/,""))).join(" · ")+'</span></div>'+html;
+  }
   out.innerHTML=html;
 }
 
@@ -1543,7 +1610,7 @@ async function loadAll(){
   provR.forEach(r=>{r.pr.forEach(p=>addToMap(p,r.s.n))});
   ALL=Object.values(map);
   try{applyStock();renderStockCb()}catch(e){console.error("STOCK",e)}
-  try{buildIncomingMap();updCaminoTab()}catch(e){console.error("COMPRAS map",e)}
+  try{buildIncomingMap();reconcileIncoming();if(INCOMING_RECV.length)buildIncomingMap();updCaminoTab()}catch(e){console.error("COMPRAS map",e)}
   updStats();buildTabs(res);render();buildVIPChips();
   const now=new Date();
   document.getElementById("hMeta").textContent=ALL.length+" prod · "+now.getHours()+":"+String(now.getMinutes()).padStart(2,"0");
