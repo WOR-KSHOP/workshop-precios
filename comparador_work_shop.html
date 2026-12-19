@@ -362,12 +362,32 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .in-ub{background:var(--bg);border-radius:4px;height:8px;overflow:hidden}.in-ub i{display:block;height:100%;background:var(--ink,#0f172a)}
 .in-uc{text-align:right;font-weight:700}
 .in-btn{border:1px solid var(--border);background:var(--surface);border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer;text-transform:none;letter-spacing:0}
+
+/* ── Comparar lista pegada ── */
+.cm-in{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px}
+.cm-in textarea{width:100%;min-height:150px;max-height:360px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:10px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box;background:#fbfcfd;color:var(--text)}
+.cm-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.cm-row input[type=text]{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;min-width:200px;flex:0 1 260px}
+.cm-btn{padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;color:var(--text)}
+.cm-btn.pri{background:var(--accent,#2f5bea);border-color:var(--accent,#2f5bea);color:#fff}
+.cm-k{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.cm-k div{flex:1 1 110px;background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px 10px;cursor:pointer}
+.cm-k div.on{border-color:var(--accent,#2f5bea);background:var(--accent-l,#eaf0fe)}
+.cm-k b{display:block;font-size:20px;line-height:1.1}.cm-k span{font-size:11px;color:var(--muted)}
+.cm-c{background:#fff;border:1px solid var(--border);border-left:4px solid var(--border);border-radius:8px;padding:9px 12px;margin-bottom:8px}
+.cm-c.mejor{border-left-color:var(--green)}.cm-c.igual{border-left-color:var(--yellow)}.cm-c.caro{border-left-color:var(--red)}.cm-c.sin,.cm-c.sinref{border-left-color:#9aa3af}.cm-c.usado{border-left-color:#7d3c98}
+.cm-h{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
+.cm-n{font-weight:700;font-size:13.5px}.cm-p{font-weight:800;font-size:15px}
+.cm-v{font-size:12px;font-weight:700;margin-top:3px}.cm-v.mejor{color:var(--green)}.cm-v.igual{color:var(--yellow)}.cm-v.caro{color:var(--red)}.cm-v.sin,.cm-v.sinref{color:var(--muted)}.cm-v.usado{color:#7d3c98}
+.cm-s{font-size:11px;color:var(--muted);margin-top:2px}
+.cm-ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.cm-wa{width:100%;min-height:140px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--border);border-radius:8px;padding:10px;box-sizing:border-box;margin-top:8px;background:#fbfcfd}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v47</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v48</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -596,6 +616,21 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
     <div class="cons-chips" id="consChips"></div>
     <div class="cons-pills" id="consPills"></div>
     <div id="consBody"></div>
+  </div>
+
+  <div id="sComparar" style="display:none">
+    <div class="cons-hd"><div class="cons-ttl">Comparar lista</div><div class="cons-d">Peg&aacute; una lista de un proveedor u ofertas en texto y se compara con tus costos, el VIP y el resto de proveedores</div></div>
+    <div class="cm-in">
+      <div class="cm-row">
+        <input type="text" id="cmpNom" list="cmpNomL" placeholder="Qui&eacute;n la manda (ej: SERVICELL)" autocomplete="off">
+        <datalist id="cmpNomL"></datalist>
+        <button class="cm-btn pri" onclick="cmpRun()">Comparar</button>
+        <button class="cm-btn" onclick="cmpClear()">Limpiar</button>
+        <span class="cons-d" id="cmpInfo"></span>
+      </div>
+      <textarea id="cmpTxt" placeholder="Peg&aacute; ac&aacute; la lista tal cual te la mandan, por ejemplo:&#10;■ MOTOROLA&#10;G06 4GB/128GB $142 USD (AZUL/VERDE) CON NFC *NACIONAL*&#10;■ SAMSUNG&#10;A17 4GB/128GB $190 USD (NEGRO/CELESTE)"></textarea>
+    </div>
+    <div id="cmpOut"></div>
   </div>
 
   <!-- PRICING -->
@@ -2340,6 +2375,7 @@ function sec(s,el){
   document.getElementById("sStockCb").style.display=s==="stockcb"?"":"none";
   document.getElementById("sHistorial").style.display=s==="historial"?"":"none";
   document.getElementById("sCons").style.display=s==="cons"?"":"none";
+  document.getElementById("sComparar").style.display=s==="comparar"?"":"none";
   document.getElementById("sPricing").style.display=s==="pricing"?"":"none";
   document.getElementById("sInicio").style.display=s==="inicio"?"":"none";
   CUR_SEC=s;
@@ -2354,6 +2390,7 @@ function sec(s,el){
   if(s==="historial")renderHistorialTab();
   if(s==="stockbajo")renderStockBajo();
   if(s==="cons")renderCons();
+  if(s==="comparar")cmpInit();
   if(s==="pricing")renderPricing();
   if(s==="stockcb"){renderStockCb();refreshStock()}
   try{segPaint(s)}catch(e){console.error("segPaint",e)}
@@ -2362,7 +2399,7 @@ function sec(s,el){
 var CUR_SEC="precios";
 // ── Solapas unificadas: una entrada del menu con varias vistas ──
 const VG={
-  precios:{stab:"tabPrecios",views:[["precios","Todos los precios"],["apple","Gama alta"]]},
+  precios:{stab:"tabPrecios",views:[["precios","Todos los precios"],["apple","Gama alta"],["comparar","Comparar lista",1]]},
   pricing:{stab:"tabPricing",views:[["pricing","Analisis y rotacion",1],["vip","VIP vs Rivales"]]},
   stock:{stab:"tabStock",views:[["stockbajo","Stock bajo",1],["stockcb","Stock real",1],["camino","En camino"]]},
   comprar:{stab:"tabComprar",views:[["oportunidades","Oportunidades"],["compras","Compras rentables"]]}
@@ -2388,7 +2425,7 @@ function segPaint(s){
   bar.style.display="";
 }
 // ── Contador de uso de solapas (por navegador) ──
-const USE_LBL={inicio:"Inicio",precios:"Todos los precios",apple:"Gama alta",pricing:"Pricing: analisis",vip:"Pricing: VIP vs Rivales",historial:"Historial",stockbajo:"Stock: bajo",stockcb:"Stock: real",camino:"Stock: en camino",oportunidades:"Comprar: oportunidades",compras:"Comprar: compras rentables",cons:"Consultas",cuentas:"Cuentas corrientes",pedidos:"Pedidos por salir"};
+const USE_LBL={inicio:"Inicio",precios:"Todos los precios",apple:"Gama alta",pricing:"Pricing: analisis",vip:"Pricing: VIP vs Rivales",historial:"Historial",stockbajo:"Stock: bajo",stockcb:"Stock: real",camino:"Stock: en camino",oportunidades:"Comprar: oportunidades",compras:"Comprar: compras rentables",cons:"Consultas",comparar:"Precios: comparar lista",cuentas:"Cuentas corrientes",pedidos:"Pedidos por salir"};
 function useGet(){try{const u=JSON.parse(localStorage.getItem("ws_use")||"null");if(u&&u.c)return u}catch(e){}return{since:new Date().toISOString().slice(0,10),c:{}}}
 function useCount(s){const u=useGet();u.c[s]=(u.c[s]||0)+1;try{localStorage.setItem("ws_use",JSON.stringify(u))}catch(e){}}
 function useReset(){try{localStorage.removeItem("ws_use")}catch(e){}renderInicio()}
@@ -2434,6 +2471,177 @@ function renderInicio(){
   root.innerHTML=h;
   const per=document.getElementById("inPer");if(per)per.textContent=INTERNO&&Object.keys(MOV).length?"Ventas hasta el "+fFull(MOVMAX)+" · "+movFuente():"";
 }
+
+// ══ Comparar lista pegada en texto (proveedor / ofertas puntuales) ══
+var CMP={rows:[],nom:"",f:"todos"};
+const CMP_MARCAS=/^(SAMSUNG|MOTOROLA|XIAOMI|NOKIA|IPHONE|APPLE|INFINIX|TCL|ZTE|HONOR|REALME|JOYSTICK|TABLET|PLAYSTATION|GALAXY|MOTO|REDMI|POCO|LG|SONY|NOBLEX|PIXEL)\b/;
+const CMP_HDR=/^(MOTOROLA|SAMSUNG|NOKIA|XIAOMI|JOYSTICK|TABLET|TABLETS|APPLE|IPHONE|INFINIX|TCL|ZTE|HONOR|REALME|PLAYSTATION|CONSOLAS|OTROS|ACCESORIOS)\b/;
+function cmpBase(k){return k.replace(/\b(CCARG|SCARG|OPEN BOX|NEW)\b/g," ").replace(/\b[45]G\b/g," ").replace(/\s+/g," ").trim()}
+function cmpParse(txt){
+  const out=[];let brand="",used=false,hdrTxt="";
+  String(txt||"").split(/\r?\n/).forEach(raw=>{
+    let l=raw.replace(/[\u200b\u00a0\u2060]/g," ").replace(/^[\s■▪▫●•◾◼◆◇▶►\-–—*#>]+/,"").trim();
+    if(!l)return;
+    const pm=l.match(/\$\s*([\d.,]+)/);
+    if(!pm){
+      const hd=l.replace(/[*_~]/g,"").trim().toUpperCase();
+      const mb=hd.match(CMP_HDR);
+      if(mb&&hd.length<=48&&hd.split(/\s+/).length<=6){brand=mb[1]==="TABLETS"?"TABLET":(mb[1]==="APPLE"?"IPHONE":mb[1]);used=/TEST|GRADO|USAD|REACOND|OPEN BOX|SEMI/.test(hd);hdrTxt=hd}
+      return;
+    }
+    const price=toN(pm[1]);if(!price)return;
+    const full=l.toUpperCase();
+    let cur=/\bARS\b|PESOS|\bAR\$/.test(full)?"ARS":"USD";
+    if(cur==="USD"&&price>5000)cur="ARS"; // un celular no vale mas de u$5000: es un precio en pesos
+    let head=l.slice(0,pm.index).replace(/[*_~]/g,"").replace(/\([^)]*\)/g," ").replace(/[-–—:|]+\s*$/,"").replace(/\s+/g," ").trim().toUpperCase();
+    if(head.length<2)return;
+    const flags=[];
+    if(/NACIONAL/.test(full))flags.push("Nacional");
+    if(/\bNFC\b/.test(full))flags.push("NFC");
+    if(/C\/\s*CARGADOR/.test(full))flags.push("C/cargador");
+    if(/S\/\s*CARGADOR/.test(full))flags.push("S/cargador");
+    const col=(l.slice(0,pm.index)+" "+l.slice(pm.index+pm[0].length)).match(/\(([^)]{2,60})\)/);
+    // arma el nombre como lo escribe el catalogo: MARCA + modelo + memoria
+    let nm=head.replace(/\b([A-Z]\d{1,3})(FE|PLUS|ULTRA|PRO|MAX)\b/g,"$1 $2").replace(/\bNOTE(\d)/,"NOTE $1");
+    const first=(nm.match(/^[A-Z0-9]+/)||[""])[0];
+    if(brand&&first!==brand&&!(CMP_MARCAS.test(nm)&&!/^(POCO|REDMI|GALAXY|MOTO)\b/.test(nm)))nm=brand+" "+nm;
+    else if(brand==="XIAOMI"&&!/^XIAOMI\b/.test(nm))nm="XIAOMI "+nm;
+    nm=nn(nm);
+    out.push({raw:raw.trim(),nm,price,cur,used,brand,flags,color:col?col[1].trim():"",sec:hdrTxt});
+  });
+  return out;
+}
+function cmpIdx(){
+  if(window.__cmpI&&window.__cmpI.n===ALL.length&&window.__cmpI.a===ALL)return window.__cmpI;
+  const ex={},bs={};
+  ALL.forEach(p=>{const k=mkKey(p.name);ex[k]=p;const b=cmpBase(k);(bs[b]=bs[b]||[]).push({k,p})});
+  window.__cmpI={n:ALL.length,a:ALL,ex,bs};return window.__cmpI;
+}
+function cmpMatch(r){
+  const I=cmpIdx(),k=mkKey(nn(r.nm));
+  if(I.ex[k])return{p:I.ex[k],t:"exacto",k};
+  const b=cmpBase(k),c=I.bs[b];
+  const plano=x=>!/\b(CCARG|SCARG|OPEN BOX|NEW)\b/.test(x.k);
+  if(c&&c.length){
+    const pick=c.slice().sort((a,z)=>(plano(z)-plano(a))||(Object.keys(z.p.prices).length-Object.keys(a.p.prices).length))[0];
+    return{p:pick.p,t:"variante",k};
+  }
+  if(!/\bMEM\b/.test(k)){ // sin memoria (ej: PS5, joystick): busca por prefijo
+    const pre=Object.keys(I.ex).filter(x=>x.indexOf(k+" ")===0||x===k);
+    if(pre.length){
+      const pick=pre.map(x=>I.ex[x]).sort((a,z)=>Object.keys(z.prices).length-Object.keys(a.prices).length)[0];
+      return{p:pick,t:"aprox",k};
+    }
+  }
+  return null;
+}
+function cmpCompare(r,nomU){
+  const M=cmpMatch(r);const o=Object.assign({},r,{m:M,cls:"sin"});
+  if(r.cur!=="USD"){o.cls="ars";return o}
+  if(!M){o.cls=r.used?"usado":"sin";return o}
+  const pr=M.p.prices;const C=pr["COSTOS"]||null,V=pr["VIP"]||null,GG=pr["GUILLE GAMES"]||null;
+  let R=null,Rn="";
+  Object.entries(pr).forEach(([k,v])=>{if(k==="COSTOS"||k==="VIP"||k==="GUILLE GAMES"||k.toUpperCase()===nomU)return;if(R===null||v<R){R=v;Rn=k}});
+  const ant=nomU&&Object.keys(pr).find(k=>k.toUpperCase()===nomU);
+  Object.assign(o,{C,V,GG,R,Rn,ant:ant?pr[ant]:null});
+  o.dC=C?(r.price-C)/C:null;o.dR=R?(r.price-R)/R:null;
+  o.mg=V?(V-r.price)/V:null;
+  const refs=[];if(C)refs.push(C);if(R)refs.push(R);
+  if(r.used){o.cls="usado";return o}
+  if(!refs.length){o.cls="sinref";return o}
+  const ref=Math.min(...refs),d=(r.price-ref)/ref;o.ref=ref;o.d=d;
+  o.cls=d<-0.005?"mejor":(d<=0.01?"igual":"caro");
+  return o;
+}
+const CMP_CLS={mejor:["Conviene",'#16a34a'],igual:["Parejo",'#ca8a04'],caro:["Mas caro",'#dc2626'],sinref:["Sin referencia",'#6b7280'],sin:["Sin match",'#6b7280'],usado:["Usado",'#7d3c98'],ars:["En pesos",'#6b7280']};
+function cmpPct(x){return(x>=0?"+":"")+(x*100).toFixed(1).replace(".",",")+"%"}
+function cmpVeredicto(o){
+  if(o.cls==="sin")return"No esta en el catalogo: no hay con que compararlo";
+  if(o.cls==="ars")return"Viene en pesos: se mantiene aparte, no se compara con los u$S";
+  if(o.cls==="usado")return"Usado / grado A+: no se compara con equipos nuevos"+(o.m&&o.V?" (referencia nuevo VIP "+fmtRaw(o.V)+")":"");
+  if(o.cls==="sinref"){const t=[];if(o.V)t.push("VIP "+fmtRaw(o.V));if(o.GG)t.push("Guille Games "+fmtRaw(o.GG));return"Sin costo ni otro proveedor para comparar"+(t.length?" (solo tengo "+t.join(" · ")+")":"")}
+  const partes=[];
+  if(o.dC!==null)partes.push((o.dC<0?"bajo":"sobre")+" tu costo "+cmpPct(o.dC));
+  if(o.dR!==null)partes.push("vs "+o.Rn+" "+cmpPct(o.dR));
+  const t={mejor:"Conviene: ",igual:"Parejo: ",caro:"Mas caro: "}[o.cls];
+  return t+partes.join(" · ");
+}
+function cmpRun(){
+  const txt=document.getElementById("cmpTxt").value,nom=(document.getElementById("cmpNom").value||"").trim();
+  CMP.nom=nom;
+  try{localStorage.setItem("ws_cmp_txt",txt);localStorage.setItem("ws_cmp_nom",nom)}catch(e){}
+  const nomU=nom.toUpperCase();
+  const rows=cmpParse(txt);
+  CMP.rows=rows.map(r=>cmpCompare(r,nomU));
+  CMP.f="todos";
+  cmpPaint();
+}
+function cmpClear(){
+  document.getElementById("cmpTxt").value="";CMP.rows=[];CMP.f="todos";
+  try{localStorage.removeItem("ws_cmp_txt")}catch(e){}
+  document.getElementById("cmpOut").innerHTML="";document.getElementById("cmpInfo").textContent="";
+}
+function cmpInit(){
+  const dl=document.getElementById("cmpNomL");
+  if(dl&&!dl.children.length)dl.innerHTML=SH.filter(s=>!s.co&&s.n!=="VIP").map(s=>'<option value="'+escH(s.n)+'">').join("");
+  const t=document.getElementById("cmpTxt");
+  if(t&&!t.value){try{t.value=localStorage.getItem("ws_cmp_txt")||"";document.getElementById("cmpNom").value=localStorage.getItem("ws_cmp_nom")||""}catch(e){}}
+  if(!INTERNO){document.getElementById("cmpOut").innerHTML='<div class="cons-empty">Esta solapa es solo para uso interno.</div>';return}
+  if(!ALL.length){document.getElementById("cmpOut").innerHTML='<div class="cons-empty">Todavia estoy cargando el catalogo. Proba de nuevo en unos segundos.</div>';return}
+  if(t&&t.value&&!CMP.rows.length)cmpRun();else if(CMP.rows.length)cmpPaint();
+}
+function cmpSet(f){CMP.f=f;cmpPaint()}
+function cmpPaint(){
+  const rows=CMP.rows,out=document.getElementById("cmpOut");
+  if(!rows.length){out.innerHTML='<div class="cons-empty">No encontre lineas con precio. Cada producto tiene que traer un precio con $ (ej: <b>G06 4GB/128GB $142 USD</b>).</div>';document.getElementById("cmpInfo").textContent="";return}
+  const n=c=>rows.filter(r=>r.cls===c).length;
+  const conMatch=rows.filter(r=>r.m).length;
+  document.getElementById("cmpInfo").textContent=rows.length+" lineas leidas · "+conMatch+" encontradas en el catalogo";
+  const K=[["todos","Todos",rows.length,"var(--text)"],["mejor","Convienen",n("mejor"),"var(--green)"],["igual","Parejos",n("igual"),"var(--yellow)"],["caro","Mas caros",n("caro"),"var(--red)"],["sin","Sin match / sin ref.",n("sin")+n("sinref"),"var(--muted)"],["usado","Usados / pesos",n("usado")+n("ars"),"#7d3c98"]];
+  let h='<div class="cm-k">'+K.map(k=>'<div class="'+(CMP.f===k[0]?"on":"")+'" onclick="cmpSet(\''+k[0]+'\')"><b style="color:'+k[3]+'">'+k[2]+'</b><span>'+k[1]+'</span></div>').join("")+'</div>';
+  h+='<div class="cm-row"><button class="cm-btn pri" onclick="cmpWa()">Copiar resumen para WhatsApp</button><span class="cons-d" id="cmpCopied"></span></div>';
+  const vis=rows.filter(r=>CMP.f==="todos"||r.cls===CMP.f||(CMP.f==="sin"&&r.cls==="sinref")||(CMP.f==="usado"&&r.cls==="ars"));
+  h+=vis.map(o=>{
+    const cl=o.cls==="ars"?"sin":o.cls;
+    let chips="";
+    if(o.m){
+      if(o.C)chips+=ccChip("COSTOS",fmtRaw(o.C),"wsc",o.dC!==null?cmpPct(o.dC):"");
+      if(o.V)chips+=ccChip("VIP",fmtRaw(o.V),"wsc","");
+      if(o.R)chips+=ccChip(o.Rn,fmtRaw(o.R),o.R<o.price?"win":"",o.dR!==null?cmpPct(o.dR):"");
+      if(o.GG)chips+=ccChip("GUILLE GAMES (rival)",fmtRaw(o.GG),"","");
+      if(o.ant)chips+=ccChip("Antes "+escH(CMP.nom),fmtRaw(o.ant),"",cmpPct((o.price-o.ant)/o.ant));
+      if(!chips)chips='<span class="cm-s">El catalogo no tiene precios de este articulo</span>';
+    }
+    const cat=o.m?(o.m.t!=="exacto"?'<div class="cm-s">Match '+o.m.t+' &rarr; '+escH(o.m.p.name)+'</div>':''):'';
+    const fl=o.flags.concat(o.color?[o.color]:[]).join(" · ");
+    return'<div class="cm-c '+cl+'"><div class="cm-h"><span class="cm-n">&#128241; '+escH(o.nm)+(o.used?' <span class="stag" style="background:#f5eefa;color:#7d3c98;border-color:#e0c8ee">USADO</span>':'')+'</span><span class="cm-p">'+(o.cur==="USD"?fmtRaw(o.price):"$ "+fN(o.price)+" ARS")+'</span></div>'
+      +'<div class="cm-v '+cl+'">'+escH(cmpVeredicto(o))+(o.mg!==null&&o.mg!==undefined&&o.cls!=="usado"?" · margen VIP "+(o.mg*100).toFixed(1).replace(".",",")+"%":"")+'</div>'
+      +(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+cat+(chips?'<div class="cm-ch">'+chips+'</div>':'')+'</div>';
+  }).join("")||'<div class="cons-empty">Ninguna linea en este filtro.</div>';
+  out.innerHTML=h;
+}
+function cmpWaText(){
+  const rows=CMP.rows,f=new Date();
+  const dd=String(f.getDate()).padStart(2,"0")+"/"+String(f.getMonth()+1).padStart(2,"0");
+  const short=o=>o.nm.replace(/^(MOTOROLA|SAMSUNG|XIAOMI)\s+/,"").replace(/\bMEM\s+/,"");
+  const u=x=>"u$"+(Math.round(x*100)/100).toString().replace(".",",");
+  let t="*"+(CMP.nom||"LISTA")+" · comparativa "+dd+"* (u$S)\n";
+  const sec=(titulo,cls,fn)=>{const L=rows.filter(o=>cls.includes(o.cls));if(!L.length)return;t+="\n"+titulo+" ("+L.length+")\n"+L.map(fn).join("\n")+"\n"};
+  sec("🟢 *Convienen*",["mejor"],o=>"📱 "+short(o)+" — "+u(o.price)+(o.C?" | costo "+u(o.C)+" ("+cmpPct(o.dC)+")":"")+(o.R?" | "+o.Rn+" "+u(o.R)+" ("+cmpPct(o.dR)+")":"")+(o.mg!==null?" | margen VIP "+(o.mg*100).toFixed(0)+"%":""));
+  sec("🟡 *Parejos*",["igual"],o=>"📱 "+short(o)+" — "+u(o.price)+" | ref. "+u(o.ref));
+  sec("🔴 *Mas caros que lo que ya tengo*",["caro"],o=>"📱 "+short(o)+" — "+u(o.price)+(o.C?" | costo "+u(o.C):"")+(o.R?" | "+o.Rn+" "+u(o.R):"")+" ("+cmpPct(o.d)+")");
+  sec("⚪ *Sin referencia / no estan en el catalogo*",["sinref","sin"],o=>"📱 "+short(o)+" — "+u(o.price));
+  sec("🟣 *Usados*",["usado"],o=>"📱 "+short(o)+" — "+u(o.price));
+  const ars=rows.filter(o=>o.cls==="ars");if(ars.length)t+="\n*En pesos (aparte)*\n"+ars.map(o=>"📱 "+short(o)+" — $ "+fN(o.price)).join("\n")+"\n";
+  return t.trim();
+}
+function cmpWa(){
+  const t=cmpWaText();
+  const done=()=>{const e=document.getElementById("cmpCopied");if(e)e.textContent="Copiado ✔"};
+  const fb=()=>{const o=document.getElementById("cmpOut");let ta=document.getElementById("cmpWaTa");if(!ta){ta=document.createElement("textarea");ta.id="cmpWaTa";ta.className="cm-wa";o.insertBefore(ta,o.children[2]||null)}ta.value=t;ta.focus();ta.select();try{document.execCommand("copy");done()}catch(e){}};
+  try{navigator.clipboard.writeText(t).then(done,fb)}catch(e){fb()}
+}
+
 loadAll();
 
 // ── GAMA ALTA TAB ──────────────────────────────────────
