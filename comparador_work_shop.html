@@ -310,12 +310,38 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .mvl .vr{font-weight:600;white-space:nowrap}
 .mvl .none{color:var(--muted);font-style:italic}
 .mvx{margin-top:6px}
+.cons-hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}.cons-ttl{font-size:18px;font-weight:800}
+.cons-d{font-size:11px;color:var(--muted);font-weight:400}
+.cons-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.cons-bar select{padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;background:#fff;color:var(--text)}
+.cons-sug{background:#fff;border:1px solid var(--border);border-radius:8px;margin-bottom:10px;max-height:280px;overflow:auto}
+.cons-sug div{padding:8px 12px;border-bottom:1px solid #f0f1f4;cursor:pointer;font-size:13px}.cons-sug div:hover{background:var(--bl)}
+.cons-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
+.cons-chip{background:var(--bl);color:var(--blue);border-radius:999px;padding:4px 6px 4px 12px;font-size:12px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.cons-chip button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:16px;line-height:1;padding:0 4px}
+.cons-clr{border:1px solid var(--border);background:#fff;border-radius:999px;padding:4px 12px;font-size:12px;cursor:pointer;color:var(--muted);font-family:inherit}
+.cons-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.cons-pills button{border:1px solid var(--border);background:#fff;color:var(--muted);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+.cons-pills button.on{background:#0f1318;color:#fff;border-color:#0f1318}
+.cons-w{overflow-x:auto;background:#fff;border:1px solid var(--border);border-radius:10px}
+.cons-t{width:100%;border-collapse:collapse;font-size:13px}
+.cons-t th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;background:#fafbfc}
+.cons-t td{padding:8px 10px;border-bottom:1px solid #f0f1f4;vertical-align:top}
+.cons-t .r{text-align:right;white-space:nowrap}
+.cons-t tfoot td{background:#fafbfc;border-top:2px solid var(--border)}
+.cons-t tr.cons-best td{background:var(--gl)}
+.cons-sub td{padding:0 10px 8px!important;background:#fff}
+.cons-sub details summary{cursor:pointer;font-size:12px;color:var(--blue);padding:4px 0}
+.cons-sub .cons-w{margin:4px 0 6px;border-radius:8px}
+.cons-tag{background:var(--green);color:#fff;border-radius:4px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:4px}
+.cons-note{font-size:11px;color:var(--muted);margin:8px 2px 0;line-height:1.5}
+.cons-empty{background:#fff;border:1px dashed var(--border);border-radius:10px;padding:28px;text-align:center;color:var(--muted);font-size:13px}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v37</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v38</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -329,6 +355,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
     <div class="stab" data-l="En camino" onclick="sec('camino',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="nl">En camino</span><span id="tabCaminoN"></span></div>
     <div class="stab" data-l="Oportunidades" onclick="sec('oportunidades',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span class="nl">Oportunidades</span></div>
     <div class="stab" data-l="Compras rentables" onclick="sec('compras',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="nl">Compras rentables</span></div>
+    <div class="stab" id="tabCons" style="display:none" data-l="Consultas" onclick="sec('cons',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg><span class="nl">Consultas</span></div>
   </div>
   <div class="ngrp" data-n="Clientes"><div class="glab">Clientes</div>
     <div class="stab" data-l="Cuentas corrientes" onclick="sec('cuentas',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M9 8h6M9 12h6"/></svg><span class="nl">Cuentas corrientes</span></div>
@@ -526,6 +553,19 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
       <button class="bex" onclick="copyAppleList()" style="background:var(--green);color:#fff;border-color:var(--green)">📋 Copiar lista WhatsApp</button>
     </div>
     <div id="apList" style="margin-top:8px"></div>
+  </div>
+
+  <!-- CONSULTAS -->
+  <div id="sCons" style="display:none">
+    <div class="cons-hd"><div class="cons-ttl">Consultas</div><div class="cons-d" id="consPer"></div></div>
+    <div class="cons-bar">
+      <div class="sw" style="flex:1;min-width:240px"><span class="si">&#128269;</span><input type="text" id="consQ" placeholder="Buscar articulo para agregar (ej: A17, redmi 15, iphone 16)..." oninput="consSug()" autocomplete="off"></div>
+      <select id="consDays" onchange="consSet('days',this.value)"><option value="0">Todo el periodo</option><option value="7">Ultimos 7 dias</option><option value="15">Ultimos 15 dias</option><option value="30">Ultimos 30 dias</option><option value="60">Ultimos 60 dias</option></select>
+    </div>
+    <div class="cons-sug" id="consSug" style="display:none"></div>
+    <div class="cons-chips" id="consChips"></div>
+    <div class="cons-pills" id="consPills"></div>
+    <div id="consBody"></div>
   </div>
 
   <!-- COMPRAS -->
@@ -1215,7 +1255,7 @@ let MOV={},MOVMIN="",MOVMAX="";
 let INTERNO=false;
 try{if(location.hash.indexOf("interno")>-1)localStorage.setItem("ws_interno","1");if(location.hash.indexOf("publico")>-1)localStorage.removeItem("ws_interno");INTERNO=localStorage.getItem("ws_interno")==="1"}catch(e){}
 function toggleInterno(){try{if(INTERNO)localStorage.removeItem("ws_interno");else localStorage.setItem("ws_interno","1")}catch(e){alert("Tu navegador bloquea el modo interno");return}location.reload()}
-function paintInterno(){const tk=document.getElementById("tabSTK");if(tk)tk.style.display=INTERNO?"":"none";const tb=document.getElementById("tabSB");if(tb)tb.style.display=INTERNO?"":"none";const b=document.getElementById("btnI");if(b){b.textContent=INTERNO?"Interno: ON":"Interno";if(INTERNO){b.style.background="var(--gl)";b.style.color="var(--green)"}}}
+function paintInterno(){const tk=document.getElementById("tabSTK");if(tk)tk.style.display=INTERNO?"":"none";const tb=document.getElementById("tabSB");if(tb)tb.style.display=INTERNO?"":"none";const tcn=document.getElementById("tabCons");if(tcn)tcn.style.display=INTERNO?"":"none";const b=document.getElementById("btnI");if(b){b.textContent=INTERNO?"Interno: ON":"Interno";if(INTERNO){b.style.background="var(--gl)";b.style.color="var(--green)"}}}
 window.addEventListener("load",paintInterno);
 function movNorm(n){
   n=(n||"").toUpperCase().replace(/\s+\d+\s*U\.?\s*$/,"");
@@ -2224,6 +2264,7 @@ function sec(s,el){
   document.getElementById("sStockBajo").style.display=s==="stockbajo"?"":"none";
   document.getElementById("sStockCb").style.display=s==="stockcb"?"":"none";
   document.getElementById("sHistorial").style.display=s==="historial"?"":"none";
+  document.getElementById("sCons").style.display=s==="cons"?"":"none";
   if(s==="vip")renderVIPTab();
   if(s==="oportunidades")renderOp();
   if(s==="cuentas"&&!CC_DATA.length)loadCC();
@@ -2233,6 +2274,7 @@ function sec(s,el){
   if(s==="camino")renderCamino();
   if(s==="historial")renderHistorialTab();
   if(s==="stockbajo")renderStockBajo();
+  if(s==="cons")renderCons();
   if(s==="stockcb"){renderStockCb();refreshStock()}
 }
 loadAll();
@@ -3310,6 +3352,193 @@ function sbAddAll(){
   const o=window[fn];if(typeof o!=='function')return;
   window[fn]=function(){const r=o.apply(this,arguments);try{cbSyncAll()}catch(e){}try{movLinesAll()}catch(e){}return r};
 });
+// ── CONSULTAS (v38): comparar varios articulos, proveedores por margen, clientes, sin rotacion ──
+let CONS_SEL=[],CONS_VIEW="comp",CONS_DAYS=0,CONS_SCOPE="sel",CONS_SORT="mgp";
+try{CONS_SEL=JSON.parse(localStorage.getItem("ws_cons_sel")||"[]");if(!Array.isArray(CONS_SEL))CONS_SEL=[]}catch(e){CONS_SEL=[]}
+function consSave(){try{localStorage.setItem("ws_cons_sel",JSON.stringify(CONS_SEL))}catch(e){}}
+function consEnt(t){t=String(t||"").replace(/\s*\[[^\]]*\]/g,"").replace(/https?:\/\/\S+/g,"").replace(/\s+/g," ").trim();return t||"(sin nombre)"}
+function consM(n){return(n<0?"-":"")+fmtRaw(Math.abs(n))}
+function consP(x){return(x*100).toFixed(1).replace(/\.0$/,"")+"%"}
+function consCol(n){return n<0?"var(--red)":"var(--green)"}
+function consCut(){ // fecha minima del periodo elegido
+  if(!CONS_DAYS||!MOVMAX)return"";
+  const d=new Date(MOVMAX+"T12:00:00");d.setDate(d.getDate()-CONS_DAYS+1);return d.toISOString().slice(0,10);
+}
+function consPer(arr){const c=consCut();if(!c)return arr;return arr.filter(x=>!/^\d{4}-\d{2}-\d{2}/.test(x.f)||x.f.slice(0,10)>=c)}
+function consDH(){const c=consCut();return Math.max(1,diasHab(c&&c>MOVMIN?c:MOVMIN,MOVMAX))}
+let CONS_CAT=null;
+function consCatMap(){CONS_CAT={};ALL.forEach(p=>{const k=movKey(p.name);if(!CONS_CAT[k])CONS_CAT[k]=p})}
+function consStock(k){
+  const p=CONS_CAT&&CONS_CAT[k];
+  if(p&&p.stocks&&p.stocks["COSTOS"]!==""&&p.stocks["COSTOS"]!=null&&!isNaN(+p.stocks["COSTOS"]))return+p.stocks["COSTOS"];
+  const d=MOV[k];return d&&d.st!=null&&!isNaN(+d.st)?+d.st:null;
+}
+function consGrp(arr){ // agrupa por entidad limpia
+  const g={};
+  arr.forEach(x=>{
+    const n=consEnt(x.e),key=n.toLowerCase();
+    const a=g[key]||(g[key]={e:n,u:0,m:0,f:"",pl:0});
+    a.u+=x.u;a.m+=x.u*x.p;if(x.f>=a.f){a.f=x.f;a.pl=x.p}
+  });
+  return Object.values(g).filter(a=>a.u>0);
+}
+function consArt(k){
+  const d=MOV[k];if(!d)return null;
+  const V=consPer(d.v),C=consPer(d.c);
+  const vu=V.reduce((a,x)=>a+x.u,0),vm=V.reduce((a,x)=>a+x.u*x.p,0);
+  const cu=C.reduce((a,x)=>a+x.u,0),cm=C.reduce((a,x)=>a+x.u*x.p,0);
+  const pv=vu>0?vm/vu:null;
+  let pc=cu>0?cm/cu:null,fuera=false;
+  if(pc===null&&d.c.length){const l=d.c.slice().sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0).pop();pc=l.p;fuera=true}
+  const mg=(pv!==null&&pc!==null)?pv-pc:null;
+  const stk=consStock(k),rate=vu/consDH();
+  const prov=consGrp(C).sort((a,b)=>a.m/a.u-b.m/b.u);
+  return{k:k,n:d.n,V:V,C:C,vu:vu,vm:vm,pv:pv,cu:cu,pc:pc,fuera:fuera,mg:mg,mgp:(pv&&mg!==null)?mg/pv:null,stk:stk,rate:rate,cob:(rate>0&&stk!=null)?stk/rate:null,prov:prov};
+}
+function consKeys(){return CONS_SCOPE==="all"?Object.keys(MOV):CONS_SEL.filter(k=>MOV[k])}
+function consSet(prop,v){if(prop==="days")CONS_DAYS=+v;if(prop==="scope")CONS_SCOPE=v;if(prop==="sort")CONS_SORT=v;if(prop==="view")CONS_VIEW=v;renderCons()}
+function consAdd(k){if(CONS_SEL.indexOf(k)<0)CONS_SEL.push(k);consSave();renderCons(true)}
+function consDel(k){CONS_SEL=CONS_SEL.filter(x=>x!==k);consSave();renderCons(true)}
+function consClear(){CONS_SEL=[];consSave();renderCons(true)}
+function consMatches(q){
+  const w=(q||"").toLowerCase().split(/\s+/).filter(Boolean);
+  if(!w.length)return[];
+  return Object.keys(MOV).filter(k=>{const n=(MOV[k].n||"").toLowerCase();return w.every(x=>n.indexOf(x)>-1||k.toLowerCase().indexOf(x)>-1)&&CONS_SEL.indexOf(k)<0});
+}
+function consSug(){
+  const q=document.getElementById("consQ").value,el=document.getElementById("consSug");
+  const m=consMatches(q);
+  if(!q.trim()){el.innerHTML="";el.style.display="none";return}
+  el.style.display="";
+  if(!m.length){el.innerHTML='<div style="cursor:default;color:var(--muted)">Sin resultados (solo aparecen articulos con ventas o compras).</div>';return}
+  el.innerHTML='<div style="background:var(--bl);color:var(--blue);font-weight:700" onclick="consAddAll()">+ Agregar los '+Math.min(m.length,150)+' resultados</div>'
+    +m.slice(0,40).map(k=>'<div data-k="'+encodeURIComponent(k)+'" onclick="consAdd(decodeURIComponent(this.dataset.k))">'+escH(MOV[k].n)+'</div>').join("")
+    +(m.length>40?'<div style="cursor:default;color:var(--muted)">+'+(m.length-40)+' mas... afina la busqueda o usa "Agregar los resultados"</div>':"");
+}
+function consAddAll(){const q0=document.getElementById("consQ");const ms=consMatches(q0.value);q0.value="";ms.slice(0,150).forEach(k=>{if(CONS_SEL.indexOf(k)<0)CONS_SEL.push(k)});consSave();renderCons(true)}
+function consAddAll0(){consMatches(document.getElementById("consQ").value).slice(0,150).forEach(k=>{if(CONS_SEL.indexOf(k)<0)CONS_SEL.push(k)});consSave();renderCons(true)}
+function consTbl(h,rows,foot){return'<div class="cons-w"><table class="cons-t"><thead><tr>'+h+'</tr></thead><tbody>'+rows+'</tbody>'+(foot?'<tfoot>'+foot+'</tfoot>':'')+'</table></div>'}
+function consTh(a){return a.map(x=>'<th'+(x[1]?' class="r"':'')+'>'+x[0]+'</th>').join("")}
+function consVComp(keys){
+  const A=keys.map(consArt).filter(Boolean);
+  if(!A.length)return'<div class="cons-empty">Busca y agrega articulos arriba (puedes sumar todos los que quieras) para compararlos lado a lado.</div>';
+  let tv=0,tmg=0,tmu=0,tvm=0;
+  const rows=A.map(a=>{
+    if(a.mg!==null&&a.vu>0){tmg+=a.mg*a.vu;tmu+=a.vu;tvm+=a.vm}
+    tv+=a.vu;
+    const mj=a.prov[0];
+    const det=a.prov.length?'<tr class="cons-sub"><td colspan="9"><details><summary>Proveedores de este articulo ('+a.prov.length+')</summary>'
+      +consTbl(consTh([["Proveedor"],["Unid.",1],["Costo prom.",1],["Ultimo costo",1],["Margen vs. precio prom. de venta",1]]),
+        a.prov.map((p,i)=>{const c=p.m/p.u,mg=a.pv!==null?a.pv-c:null;
+          return'<tr'+(i===0?' class="cons-best"':'')+'><td>'+escH(p.e)+(i===0?' <span class="cons-tag">mas barato</span>':'')+'</td><td class="r">'+p.u+'</td><td class="r">'+fmtRaw(c)+'</td><td class="r">'+fmtRaw(p.pl)+' <span class="cons-d">'+fDM(p.f)+'</span></td><td class="r" style="color:'+(mg===null?'inherit':consCol(mg))+'">'+(mg===null?'—':consM(mg)+' ('+consP(mg/a.pv)+')')+'</td></tr>'}).join(""))
+      +'</details></td></tr>':'';
+    return'<tr><td><b>'+escH(a.n)+'</b><br><span class="cons-d">'+(a.rate>0?a.rate.toFixed(1)+' u./dia habil':'sin ventas en el periodo')+'</span></td>'
+      +'<td class="r">'+(a.vu||'—')+'</td>'
+      +'<td class="r">'+(a.pv!==null?fmtRaw(a.pv):'—')+'</td>'
+      +'<td class="r">'+(a.cu||'—')+'</td>'
+      +'<td class="r">'+(a.pc!==null?fmtRaw(a.pc)+(a.fuera?'<span class="cons-d" title="Sin compras en el periodo: ultimo costo conocido"> *</span>':''):'—')+'</td>'
+      +'<td class="r" style="color:'+(a.mg===null?'inherit':consCol(a.mg))+';font-weight:700">'+(a.mg!==null?consM(a.mg)+'<br><span class="cons-d" style="color:inherit">'+consP(a.mgp)+'</span>':'—')+'</td>'
+      +'<td class="r">'+(a.stk!=null?a.stk:'—')+'</td>'
+      +'<td class="r">'+(a.cob!==null?Math.round(a.cob)+' dias':'—')+'</td>'
+      +'<td>'+(mj?escH(mj.e)+'<br><span class="cons-d">'+fmtRaw(mj.m/mj.u)+' · '+mj.u+' u.</span>':'<span class="cons-d">sin compras</span>')+'</td></tr>'+det;
+  }).join("");
+  const foot='<tr><td><b>Total / promedio ('+A.length+' articulos)</b></td><td class="r"><b>'+tv+'</b></td><td></td><td></td><td></td><td class="r"><b>'+(tmu?consM(tmg)+'</b><br><span class="cons-d">'+consP(tmg/tvm)+' s/ventas</span>':'—</b>')+'</td><td></td><td></td><td></td></tr>';
+  return consTbl(consTh([["Articulo"],["Vendido",1],["Precio venta prom.",1],["Comprado",1],["Costo prom.",1],["Margen por unidad",1],["Stock",1],["Cobertura",1],["Proveedor mas barato"]]),rows,foot)
+    +'<div class="cons-note">Margen = precio promedio de venta − costo promedio de compra del periodo (en u$s, sin pesos). El margen total pondera por unidades vendidas. * = sin compras en el periodo, se usa el ultimo costo conocido. Cobertura = stock / ventas por dia habil.</div>';
+}
+function consVProv(keys){
+  const A=keys.map(consArt).filter(a=>a&&a.cu>0);
+  if(!A.length)return'<div class="cons-empty">No hay compras en el periodo para '+(CONS_SCOPE==="all"?"los articulos cargados":"los articulos elegidos")+'.</div>';
+  const P={};let sinV=0;
+  A.forEach(a=>{
+    if(a.pv===null){sinV+=a.cu;return}
+    a.prov.forEach(p=>{
+      const c=p.m/p.u,k=p.e.toLowerCase();
+      const x=P[k]||(P[k]={e:p.e,u:0,cm:0,vm:0,mg:0,art:[]});
+      x.u+=p.u;x.cm+=p.u*c;x.vm+=p.u*a.pv;x.mg+=p.u*(a.pv-c);
+      x.art.push({n:a.n,u:p.u,c:c,pv:a.pv,mg:a.pv-c});
+    });
+  });
+  const L=Object.values(P);
+  if(!L.length)return'<div class="cons-empty">Hay compras pero ninguno de esos articulos tuvo ventas en el periodo: no se puede calcular margen.</div>';
+  L.forEach(x=>{x.mgp=x.vm?x.mg/x.vm:0;x.mgu=x.mg/x.u});
+  const so={mgp:(a,b)=>b.mgp-a.mgp,mg:(a,b)=>b.mg-a.mg,mgu:(a,b)=>b.mgu-a.mgu,u:(a,b)=>b.u-a.u};
+  L.sort(so[CONS_SORT]||so.mgp);
+  const rows=L.map((x,i)=>{
+    const det='<tr class="cons-sub"><td colspan="7"><details><summary>Ver los '+x.art.length+' articulos</summary>'
+      +consTbl(consTh([["Articulo"],["Unid.",1],["Costo",1],["Precio venta prom.",1],["Margen",1]]),
+        x.art.sort((a,b)=>b.u*b.mg-a.u*a.mg).map(r=>'<tr><td>'+escH(r.n)+'</td><td class="r">'+r.u+'</td><td class="r">'+fmtRaw(r.c)+'</td><td class="r">'+fmtRaw(r.pv)+'</td><td class="r" style="color:'+consCol(r.mg)+'">'+consM(r.mg)+' ('+consP(r.mg/r.pv)+')</td></tr>').join(""))
+      +'</details></td></tr>';
+    return'<tr'+(i===0?' class="cons-best"':'')+'><td class="r">'+(i+1)+'</td><td><b>'+escH(x.e)+'</b>'+(x.mgp>0.25?' <span class="cons-tag" style="background:var(--orange)" title="Margen fuera de lo normal: revisa si la compra esta en pesos o mal cargada">&#9888; revisar</span>':'')+(x.u<10?' <span class="cons-d">(pocas unidades)</span>':'')+'</td><td class="r">'+x.art.length+'</td><td class="r">'+x.u+'</td>'
+      +'<td class="r" style="color:'+consCol(x.mgp)+';font-weight:700">'+consP(x.mgp)+'</td><td class="r" style="color:'+consCol(x.mg)+'">'+consM(x.mg)+'</td><td class="r">'+consM(x.mgu)+'</td></tr>'+det;
+  }).join("");
+  return'<div class="cons-bar"><span class="cons-d">Ordenar por</span><select onchange="consSet(\'sort\',this.value)"><option value="mgp"'+(CONS_SORT==="mgp"?" selected":"")+'>Margen %</option><option value="mg"'+(CONS_SORT==="mg"?" selected":"")+'>Margen total u$s</option><option value="mgu"'+(CONS_SORT==="mgu"?" selected":"")+'>Margen por unidad</option><option value="u"'+(CONS_SORT==="u"?" selected":"")+'>Unidades compradas</option></select></div>'
+    +consTbl(consTh([["#",1],["Proveedor"],["Articulos",1],["Unid. compradas",1],["Margen %",1],["Margen total",1],["Margen / unidad",1]]),rows)
+    +'<div class="cons-note">Para cada compra se calcula: precio promedio de venta del articulo (periodo) − costo pagado a ese proveedor. Asi se compara a cada proveedor con el mismo precio de venta.'+(sinV?' '+sinV+' u. compradas de articulos sin ventas en el periodo no entran en el calculo.':'')+'</div>';
+}
+function consVCli(keys){
+  const A=keys.map(consArt).filter(a=>a&&a.vu>0);
+  if(!A.length)return'<div class="cons-empty">No hay ventas en el periodo.</div>';
+  const Cx={};
+  A.forEach(a=>{
+    a.V.forEach(x=>{
+      const n=consEnt(x.e),k=n.toLowerCase();
+      const c=Cx[k]||(Cx[k]={e:n,u:0,m:0,mg:0,um:0,art:{}});
+      c.u+=x.u;c.m+=x.u*x.p;
+      if(a.pc!==null){c.mg+=x.u*(x.p-a.pc);c.um+=x.u*x.p}
+      const r=c.art[a.n]||(c.art[a.n]={n:a.n,u:0,m:0});r.u+=x.u;r.m+=x.u*x.p;
+    });
+  });
+  const L=Object.values(Cx).sort((a,b)=>b.m-a.m).slice(0,60);
+  const rows=L.map(c=>{
+    const arts=Object.values(c.art).sort((a,b)=>b.m-a.m);
+    return'<tr><td><b>'+escH(c.e)+'</b></td><td class="r">'+c.u+'</td><td class="r">'+fmtU(c.m)+'</td><td class="r">'+fmtRaw(c.m/c.u)+'</td><td class="r" style="color:'+(c.um?consCol(c.mg):'inherit')+'">'+(c.um?consM(c.mg)+' <span class="cons-d" style="color:inherit">('+consP(c.mg/c.um)+')</span>':'—')+'</td></tr>'
+      +'<tr class="cons-sub"><td colspan="5"><details><summary>Que compro ('+arts.length+')</summary>'+consTbl(consTh([["Articulo"],["Unid.",1],["Monto",1]]),arts.map(r=>'<tr><td>'+escH(r.n)+'</td><td class="r">'+r.u+'</td><td class="r">'+fmtU(r.m)+'</td></tr>').join(""))+'</details></td></tr>';
+  }).join("");
+  return consTbl(consTh([["Cliente"],["Unidades",1],["Monto",1],["Precio prom.",1],["Margen estimado",1]]),rows)
+    +'<div class="cons-note">Top 60 por monto. Margen estimado = precio al que le vendiste − costo promedio de compra del articulo en el periodo.</div>';
+}
+function consVRot(keys){
+  const days=CONS_DAYS||30;
+  const c=(function(){const d=new Date(MOVMAX+"T12:00:00");d.setDate(d.getDate()-days+1);return d.toISOString().slice(0,10)})();
+  const L=[];let tot=0;
+  keys.forEach(k=>{
+    const d=MOV[k],stk=consStock(k);if(!d||!(stk>0))return;
+    const vend=d.v.filter(x=>!/^\d{4}-/.test(x.f)||x.f.slice(0,10)>=c).reduce((a,x)=>a+x.u,0);
+    if(vend>0)return;
+    const lv=d.v.map(x=>x.f).sort().pop()||"",lc=d.c.slice().sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0).pop();
+    const val=lc?stk*lc.p:null;if(val)tot+=val;
+    L.push({n:d.n,stk:stk,lv:lv,costo:lc?lc.p:null,val:val});
+  });
+  if(!L.length)return'<div class="cons-empty">Ningun articulo con stock quedo sin ventas en los ultimos '+days+' dias.</div>';
+  L.sort((a,b)=>(b.val||0)-(a.val||0));
+  return'<div class="cons-note" style="margin:0 0 8px"><b>'+L.length+' articulos</b> con stock y <b>sin ventas en los ultimos '+days+' dias</b> ('+(CONS_DAYS?'segun el periodo elegido':'periodo "Todo" = se usan 30 dias')+'). Plata parada estimada: <b>'+fmtU(tot)+'</b>.</div>'
+    +consTbl(consTh([["Articulo"],["Stock",1],["Ultima venta",1],["Ultimo costo",1],["Plata parada",1]]),L.slice(0,80).map(r=>'<tr><td>'+escH(r.n)+'</td><td class="r">'+r.stk+'</td><td class="r">'+(r.lv?fFull(r.lv):'nunca en el periodo')+'</td><td class="r">'+(r.costo!==null?fmtRaw(r.costo):'—')+'</td><td class="r">'+(r.val?fmtU(r.val):'—')+'</td></tr>').join(""));
+}
+function renderCons(keepFocus){
+  const el=document.getElementById("sCons");if(!el)return;
+  if(!INTERNO){document.getElementById("consBody").innerHTML='<div class="cons-empty">Esta solapa es solo para uso interno.</div>';return}
+  if(!Object.keys(MOV).length){document.getElementById("consBody").innerHTML='<div class="cons-empty">Todavia no hay datos de ventas y compras cargados. Espera a que termine de cargar o toca Actualizar.</div>';return}
+  consCatMap();
+  document.getElementById("consPer").innerHTML='Datos: <b>'+fFull(MOVMIN)+' al '+fFull(MOVMAX)+'</b> · '+movFuente();
+  document.getElementById("consDays").value=String(CONS_DAYS);
+  const chips=document.getElementById("consChips");
+  chips.innerHTML=CONS_SEL.filter(k=>MOV[k]).map(k=>'<span class="cons-chip">'+escH(MOV[k].n)+'<button data-k="'+encodeURIComponent(k)+'" onclick="consDel(decodeURIComponent(this.dataset.k))" title="Quitar">&times;</button></span>').join("")
+    +(CONS_SEL.length?'<button class="cons-clr" onclick="consClear()">Vaciar ('+CONS_SEL.length+')</button>':'<span class="cons-d">Ningun articulo elegido todavia</span>');
+  const V=[["comp","Comparar articulos"],["prov","Proveedores y margen"],["cli","Clientes"],["rot","Sin rotacion"]];
+  document.getElementById("consPills").innerHTML=V.map(v=>'<button class="'+(CONS_VIEW===v[0]?'on':'')+'" onclick="consSet(\'view\',\''+v[0]+'\')">'+v[1]+'</button>').join("");
+  const sc=CONS_VIEW==="comp"?"":'<div class="cons-bar"><span class="cons-d">Analizar</span><select onchange="consSet(\'scope\',this.value)"><option value="sel"'+(CONS_SCOPE==="sel"?" selected":"")+'>Solo mis articulos elegidos ('+CONS_SEL.filter(k=>MOV[k]).length+')</option><option value="all"'+(CONS_SCOPE==="all"?" selected":"")+'>Todos los articulos</option></select></div>';
+  const keys=CONS_VIEW==="comp"?CONS_SEL.filter(k=>MOV[k]):consKeys();
+  let body;
+  if(CONS_VIEW!=="comp"&&CONS_SCOPE==="sel"&&!keys.length)body='<div class="cons-empty">Elige articulos arriba, o cambia a "Todos los articulos".</div>';
+  else body=CONS_VIEW==="comp"?consVComp(keys):CONS_VIEW==="prov"?consVProv(keys):CONS_VIEW==="cli"?consVCli(keys):consVRot(keys);
+  document.getElementById("consBody").innerHTML=sc+body;
+  if(keepFocus){const q=document.getElementById("consQ");if(q){q.focus();consSug()}}
+}
+(function(){ // si llegan datos nuevos con la solapa abierta, se vuelve a dibujar
+  const r0=window.render;
+  if(typeof r0==="function")window.render=function(){const x=r0.apply(this,arguments);try{const s=document.getElementById("sCons");if(s&&s.style.display!=="none")renderCons()}catch(e){}return x};
+})();
 </script>
 </body>
 </html>
