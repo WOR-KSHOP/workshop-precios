@@ -341,7 +341,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v39</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v40</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -1233,6 +1233,8 @@ function mkKey(name){
   k=k.replace(/\s+\d+\s*U\.?\s*$/,""); // cantidad al final ("21 U.") no es parte del modelo
   k=k.replace(/\b(PRO|[A-Z]{1,2}\d{1,3})\s*\+(?!\w)/g,"$1 PLUS"); // "PRO+" = "PRO PLUS" (no es el PRO comun)
   k=k.replace(/\bREDMI\s+NOTE\b/g,"NOTE"); // "REDMI NOTE 15" y "NOTE 15" son el mismo equipo
+  k=k.replace(/^PLAYSTATION\s+(?=AIRPODS|IPAD|MACBOOK|IMAC|MAC\b|IPHONE|APPLE|WATCH)/,"").replace(/^INFINIX\s+(?=OUKITEL)/,""); // rotulo de seccion mal leido como marca
+  k=k.replace(/\bSSD\b/g," "); if(/^APPLE WATCH/.test(k))k=k.replace(/\bCASE\b/g," "); // palabras de relleno
   // Con / sin cargador SIEMPRE son artículos distintos
   let cg="";
   if(/\bC\s*\/\s*CARG|\bCON\s+CARG/.test(k))cg=" CCARG";else if(/\bS\s*\/\s*CARG|\bSIN\s+CARG/.test(k))cg=" SCARG";
@@ -1244,8 +1246,9 @@ function mkKey(name){
   k=k.replace(/(\d+)\s*GB/g,function(_,n){mem.push(n);return"__MEM__";});
   k=k.replace(/\b(DS|SS|5G|4G|3G|2G|GLOBAL|SLIM|MOTO|GALAXY|C\/CARGADOR|S\/CARGADOR|C\/CARG|S\/CARG|IMPORTADO|NACIONAL|EUR|BR|US|CH|INDIA|NFC|ESIM|L\.P|CX\.F|3P)\b/g," ");
   // FIX COSTOS: eliminar colores — varían entre proveedores y rompen el matching
-  k=k.replace(/\b(BLACK|WHITE|BLUE|GREEN|RED|GREY|GRAY|ORANGE|PINK|PURPLE|SILVER|GOLD|BROWN|YELLOW|NAVY|ICY|VIOLET|ROSE|CREAM|MINT|GRAPHITE|GRAPHITO|CEREZA|AZUL|NEGRO|BLANCO|ROJO|VERDE|GRIS|DORADO|CELESTE|LILA|LAVENDER|MIDNIGHT|STARLIGHT|NATURAL|DESERT|TITANIUM|MORADO|CAMUFLADO|SAND|CORAL|TEAL|JADE|SAGE|OLIVE|LILAC|CHARCOAL|LIGHTBLUE|LIGHTGRAY|LIGHTGREY|ICEBLUE|ICYBLUE|SKYBLUE|ULTRAMARINE|CHAMPAGNE|ONYX|PEARL|PHANTOM|SHADOW|CHROME|CYAN|LIME|COBALT|MOCHA|KHAKI|PARACHUTE|PRISM|AURORA|MAROON|BEIGE|IVORY|AQUA|INDIGO|MAGENTA|TURQUOISE|ESMERALDA|LIMA|CAFE|NARANJA|ROSA|AMARILLO|SIHOUETTE|SLIPSTREAM|ZEPHYR|AMAZONITE|GRAPE|WALNUT|LILY|ARANDANO|GRAYGREEN|SILVERBLUE|PINKGOLD|PORCELAIN|CITRUS|STORM|SAPPHIRE|COFFEE|RASPBERRY|CHERRY|BURGUNDY|PUMPKIN|LEMON|MANGO|ARCTIC|CLOUD|EMBER|LAUREL|VIVA|INKBLUE|STARDUST|BREEZE|SUMMER|SPRING|MISTYBLUE|PEACHFUZZ|SORBET|DENIM|ROUGE)\b/g," ");
+  k=k.replace(/\b(BLACK|WHITE|BLUE|GREEN|RED|GREY|GRAY|ORANGE|PINK|PURPLE|SILVER|GOLD|BROWN|YELLOW|NAVY|ICY|VIOLET|ROSE|CREAM|MINT|GRAPHITE|GRAPHITO|CEREZA|AZUL|NEGRO|BLANCO|ROJO|VERDE|GRIS|DORADO|CELESTE|LILA|LAVENDER|MIDNIGHT|STARLIGHT|NATURAL|DESERT|TITANIUM|MORADO|CAMUFLADO|SAND|CORAL|TEAL|JADE|SAGE|OLIVE|LILAC|CHARCOAL|LIGHTBLUE|LIGHTGRAY|LIGHTGREY|ICEBLUE|ICYBLUE|SKYBLUE|ULTRAMARINE|CHAMPAGNE|ONYX|PEARL|PHANTOM|SHADOW|CHROME|CYAN|LIME|COBALT|MOCHA|KHAKI|PARACHUTE|PRISM|AURORA|MAROON|BEIGE|IVORY|AQUA|INDIGO|MAGENTA|TURQUOISE|ESMERALDA|LIMA|CAFE|NARANJA|ROSA|AMARILLO|SIHOUETTE|SLIPSTREAM|ZEPHYR|AMAZONITE|GRAPE|WALNUT|LILY|ARANDANO|GRAYGREEN|SILVERBLUE|PINKGOLD|PORCELAIN|CITRUS|STORM|SAPPHIRE|COFFEE|RASPBERRY|CHERRY|BURGUNDY|PUMPKIN|LEMON|MANGO|ARCTIC|CLOUD|EMBER|LAUREL|VIVA|INKBLUE|STARDUST|BREEZE|SUMMER|SPRING|MISTYBLUE|PEACHFUZZ|SORBET|DENIM|GLACIER|BLUSH|LIGHT|DARK|SKY|NIGHT|NIGHTSKY|STAR|STARWHITE|SPACE|BRONZE|BLUEBERRY|PISTACHIO|JETBLACK|JET|MIST|ICE|GOLDEN|AZULADO|VIOLETA|COBALTO|UVA|GREENGREY|CELESTIAL|SILV|ROUGE)\b/g," ");
   k=k.replace(/[^A-Z0-9\s]/g," ").replace(/\s+/g," ").trim();
+  if(/^(IPAD|APPLE WATCH|MACBOOK|MAC|IMAC)\b/.test(k))k=k.split(" ").sort().join(" "); // el orden de las palabras no importa (WIFI MEM / MEM WIFI)
   if(mem.length)k=k+" "+mem.sort().join("/");
   return (k+cg).trim();
 }
