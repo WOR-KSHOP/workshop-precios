@@ -347,27 +347,40 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .pr-tn{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}.pr-tp{font-size:18px;font-weight:800;line-height:1.2}
 .pr-tm{font-size:11px;color:var(--muted)}.pr-tc{margin-right:8px;white-space:nowrap}
 @media(max-width:560px){.pr-ts{grid-template-columns:1fr}}
+.ch.wsp{background:#0f172a;border-color:#0f172a}.ch.wsp .cn{color:#94a3b8;letter-spacing:.04em}.ch.wsp .cp{color:#fff;font-size:12px}.ch.wsp .cd{color:#cbd5e1}
+.ch.wsp.none{background:#fff7ed;border-color:#fdba74}.ch.wsp.none .cn{color:#9a3412}.ch.wsp.none .cp{color:#9a3412;font-weight:600}.ch.wsp.none .cd{color:#9a3412}
+.pvl{font-size:12px;font-weight:600;color:var(--muted);align-self:center;margin-right:2px}
+.pvsel{padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);font-size:13px;min-width:240px}
+.vseg{margin-bottom:14px}
+.in-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px}
+.in-c{border:1px solid var(--border);border-radius:12px;background:var(--surface);padding:12px 14px}
+.in-t{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.in-r{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--border);font-size:13px;cursor:pointer}.in-r:first-of-type{border-top:0}
+.in-a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.in-b{font-weight:700;white-space:nowrap}
+.in-e{font-size:12px;color:var(--muted)}
+.in-u{display:grid;grid-template-columns:minmax(120px,200px) 1fr 36px;gap:8px;align-items:center;font-size:12px;padding:2px 0}
+.in-ub{background:var(--bg);border-radius:4px;height:8px;overflow:hidden}.in-ub i{display:block;height:100%;background:var(--ink,#0f172a)}
+.in-uc{text-align:right;font-weight:700}
+.in-btn{border:1px solid var(--border);background:var(--surface);border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer;text-transform:none;letter-spacing:0}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v44</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v46</small></span></div>
   <nav class="nav">
+  <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
+    <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
+  </div>
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
-    <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
-    <div class="stab" data-l="VIP vs Rivales" onclick="sec('vip',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg><span class="nl">VIP vs Rivales</span></div>
-    <div class="stab" data-l="Gama Alta" onclick="sec('apple',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12l4 6-10 11L2 10z"/><path d="M2 10h20"/></svg><span class="nl">Gama Alta</span></div>
+    <div class="stab active" id="tabPrecios" data-l="Todos los precios" onclick="secG('precios')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
+    <div class="stab" id="tabPricing" data-l="Pricing" onclick="secG('pricing')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg><span class="nl">Pricing</span></div>
     <div class="stab" data-l="Historial" onclick="sec('historial',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg><span class="nl">Historial</span></div>
   </div>
-  <div class="ngrp" data-n="Stock y reposición"><div class="glab">Stock y reposición</div>
-    <div class="stab" id="tabSB" style="display:none" data-l="Stock bajo" onclick="sec('stockbajo',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l6 6 4-4 8 8"/><path d="M15 17h6v-6"/></svg><span class="nl">Stock bajo</span></div>
-    <div class="stab" id="tabSTK" style="display:none" data-l="Stock real" onclick="sec('stockcb',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span class="nl">Stock real</span></div>
-    <div class="stab" data-l="En camino" onclick="sec('camino',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h11v10H2zM13 10h5l3 3v3h-8z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span class="nl">En camino</span><span id="tabCaminoN"></span></div>
-    <div class="stab" data-l="Oportunidades" onclick="sec('oportunidades',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg><span class="nl">Oportunidades</span></div>
-    <div class="stab" data-l="Compras rentables" onclick="sec('compras',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="nl">Compras rentables</span></div>
+  <div class="ngrp" data-n="Stock y compras"><div class="glab">Stock y compras</div>
+    <div class="stab" id="tabStock" data-l="Stock" onclick="secG('stock')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span class="nl">Stock</span><span id="tabCaminoN"></span></div>
+    <div class="stab" id="tabComprar" data-l="Comprar" onclick="secG('comprar')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg><span class="nl">Comprar</span></div>
     <div class="stab" id="tabCons" style="display:none" data-l="Consultas" onclick="sec('cons',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg><span class="nl">Consultas</span></div>
-    <div class="stab" id="tabPricing" style="display:none" data-l="Pricing" onclick="sec('pricing',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg><span class="nl">Pricing</span></div>
   </div>
   <div class="ngrp" data-n="Clientes"><div class="glab">Clientes</div>
     <div class="stab" data-l="Cuentas corrientes" onclick="sec('cuentas',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M9 8h6M9 12h6"/></svg><span class="nl">Cuentas corrientes</span></div>
@@ -384,6 +397,11 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 </header>
 <div id="movBanner" style="display:none;margin:12px 28px 0;padding:11px 14px;border:1px solid #f0c987;background:#fff7e6;color:#7a4b00;border-radius:10px;font-size:13px;line-height:1.5"></div>
 <div class="main">
+  <div class="ptabs vseg" id="vseg" style="display:none"></div>
+  <div id="sInicio" style="display:none">
+    <div class="cons-h"><h2 style="margin:0 0 4px;font-size:20px">Inicio</h2><div class="cons-s" id="inPer" style="color:var(--muted);font-size:12px;margin-bottom:14px"></div></div>
+    <div id="inicioBody"></div>
+  </div>
 
   <!-- PRECIOS -->
   <div id="sP">
@@ -1182,6 +1200,7 @@ function updCaminoTab(){
   const el=document.getElementById("tabCaminoN");if(!el)return;
   let u=0;INCOMING.forEach(function(e){if(e.estado==="camino")u+=e.cant});
   el.textContent=u?String(u):"";
+  try{segPaint(CUR_SEC)}catch(e){}
 }
 function renderCamino(){
   const sr=((document.getElementById("camSrch")||{}).value||"").toLowerCase().trim();
@@ -1261,6 +1280,12 @@ function mkKey(name){
 function mkKey0(name){
   let k=name.toUpperCase();
   k=k.replace(/\s+\d+\s*U\.?\s*$/,""); // cantidad al final ("21 U.") no es parte del modelo
+  k=k.replace(/\|?\s*\bX\d+\s*U\$\s*\d+(?:\s*\/\s*X\d+\s*U\$\s*\d+)*(?:\s*C\/U)?/g," "); // "X1 U$100 / X3 U$95 C/U": precio por cantidad escrito en el nombre
+  if(/^TABLET\b/.test(k)){ // pulgadas de pantalla ("7”", "9”") y numero suelto antes de la memoria: no cambian el modelo
+    if(/^TABLET C IDEA\b/.test(k)&&/\b9\s*[\u201d"\u2033]/.test(k)&&!/CM936/.test(k))k=k.replace("TABLET C IDEA","TABLET C IDEA CM936");
+    k=k.replace(/\b\d{1,2}(?:\.\d)?\s*[\u201d"\u2033]/g," ");
+    k=k.replace(/\b(CM936|KIDS)\s+\d{1,2}\b(?!\s*\/)/g,"$1");
+  }
   k=k.replace(/\b(PRO|[A-Z]{1,2}\d{1,3})\s*\+(?!\w)/g,"$1 PLUS"); // "PRO+" = "PRO PLUS" (no es el PRO comun)
   k=k.replace(/\bREDMI\s+NOTE\b/g,"NOTE"); // "REDMI NOTE 15" y "NOTE 15" son el mismo equipo
   k=k.replace(/^PLAYSTATION\s+(?=AIRPODS|IPAD|MACBOOK|IMAC|MAC\b|IPHONE|APPLE|WATCH)/,"").replace(/^INFINIX\s+(?=OUKITEL)/,""); // rotulo de seccion mal leido como marca
@@ -1295,7 +1320,7 @@ let MOV={},MOVMIN="",MOVMAX="";
 let INTERNO=false;
 try{if(location.hash.indexOf("interno")>-1)localStorage.setItem("ws_interno","1");if(location.hash.indexOf("publico")>-1)localStorage.removeItem("ws_interno");INTERNO=localStorage.getItem("ws_interno")==="1"}catch(e){}
 function toggleInterno(){try{if(INTERNO)localStorage.removeItem("ws_interno");else localStorage.setItem("ws_interno","1")}catch(e){alert("Tu navegador bloquea el modo interno");return}location.reload()}
-function paintInterno(){const tk=document.getElementById("tabSTK");if(tk)tk.style.display=INTERNO?"":"none";const tb=document.getElementById("tabSB");if(tb)tb.style.display=INTERNO?"":"none";const tcn=document.getElementById("tabCons");if(tcn)tcn.style.display=INTERNO?"":"none";const tpr=document.getElementById("tabPricing");if(tpr)tpr.style.display=INTERNO?"":"none";const b=document.getElementById("btnI");if(b){b.textContent=INTERNO?"Interno: ON":"Interno";if(INTERNO){b.style.background="var(--gl)";b.style.color="var(--green)"}}}
+function paintInterno(){const tk=document.getElementById("tabSTK");if(tk)tk.style.display=INTERNO?"":"none";const tb=document.getElementById("tabSB");if(tb)tb.style.display=INTERNO?"":"none";const tcn=document.getElementById("tabCons");if(tcn)tcn.style.display=INTERNO?"":"none";const tpr=document.getElementById("tabPricing");if(tpr)tpr.style.display="";try{segPaint(CUR_SEC)}catch(e){}const b=document.getElementById("btnI");if(b){b.textContent=INTERNO?"Interno: ON":"Interno";if(INTERNO){b.style.background="var(--gl)";b.style.color="var(--green)"}}}
 window.addEventListener("load",paintInterno);
 function movNorm(n){
   n=(n||"").toUpperCase().replace(/\s+\d+\s*U\.?\s*$/,"");
@@ -1767,11 +1792,13 @@ function updStats(){
 
 function buildTabs(res){
   const ok=res.filter(r=>r.ok&&!r.s.co);
-  let h='<span class="pt active" onclick="fp(\'ALL\',this)">Comparativa <span>'+ALL.length+'</span></span>';
-  ok.forEach(r=>{if(r.pr.length>0)h+='<span class="pt" onclick="fp(\''+r.s.n+'\',this)">'+r.s.n+' <span>'+r.pr.length+'</span></span>'});
+  let h='<label class="pvl">Proveedor</label><select id="pvSel" class="pvsel" onchange="fpSel(this.value)"><option value="ALL">Comparativa (todos) &middot; '+ALL.length+'</option>';
+  ok.forEach(r=>{if(r.pr.length>0)h+='<option value="'+escH(r.s.n)+'"'+(PRV===r.s.n?' selected':'')+'>'+escH(r.s.n)+' &middot; '+r.pr.length+'</option>'});
+  h+='</select>';
   document.getElementById("pTabs").innerHTML=h;
 }
 
+function fpSel(v){PRV=v;render()}
 function fp(n,el){PRV=n;document.querySelectorAll(".pt").forEach(t=>t.classList.remove("active"));el.classList.add("active");render()}
 function setM(v,el){MAR=v;document.querySelectorAll(".mb").forEach(b=>b.classList.remove("active"));el.classList.add("active");render()}
 
@@ -2313,6 +2340,9 @@ function sec(s,el){
   document.getElementById("sHistorial").style.display=s==="historial"?"":"none";
   document.getElementById("sCons").style.display=s==="cons"?"":"none";
   document.getElementById("sPricing").style.display=s==="pricing"?"":"none";
+  document.getElementById("sInicio").style.display=s==="inicio"?"":"none";
+  CUR_SEC=s;
+  if(s==="inicio")renderInicio();
   if(s==="vip")renderVIPTab();
   if(s==="oportunidades")renderOp();
   if(s==="cuentas"&&!CC_DATA.length)loadCC();
@@ -2325,6 +2355,83 @@ function sec(s,el){
   if(s==="cons")renderCons();
   if(s==="pricing")renderPricing();
   if(s==="stockcb"){renderStockCb();refreshStock()}
+  try{segPaint(s)}catch(e){console.error("segPaint",e)}
+  try{useCount(s)}catch(e){}
+}
+var CUR_SEC="precios";
+// ── Solapas unificadas: una entrada del menu con varias vistas ──
+const VG={
+  precios:{stab:"tabPrecios",views:[["precios","Todos los precios"],["apple","Gama alta"]]},
+  pricing:{stab:"tabPricing",views:[["pricing","Analisis y rotacion",1],["vip","VIP vs Rivales"]]},
+  stock:{stab:"tabStock",views:[["stockbajo","Stock bajo",1],["stockcb","Stock real",1],["camino","En camino"]]},
+  comprar:{stab:"tabComprar",views:[["oportunidades","Oportunidades"],["compras","Compras rentables"]]}
+};
+const VG_LAST={};
+function vgOf(s){for(const g in VG)if(VG[g].views.some(v=>v[0]===s))return g;return null}
+function vgViews(g){return VG[g].views.filter(v=>!v[2]||INTERNO)}
+function secG(g,v){
+  const vis=vgViews(g);v=v||VG_LAST[g];
+  if(!vis.some(x=>x[0]===v))v=vis[0][0];
+  VG_LAST[g]=v;sec(v,document.getElementById(VG[g].stab));
+}
+function segPaint(s){
+  const bar=document.getElementById("vseg");if(!bar)return;
+  const g=vgOf(s);
+  if(!g){bar.style.display="none";bar.innerHTML="";return}
+  VG_LAST[g]=s;
+  const vis=vgViews(g);
+  const cs=document.getElementById("crumbS"),cur=vis.find(x=>x[0]===s);if(cs&&cur)cs.textContent=cur[1];
+  if(vis.length<2){bar.style.display="none";bar.innerHTML="";return}
+  const nCam=(document.getElementById("tabCaminoN")||{}).textContent||"";
+  bar.innerHTML=vis.map(x=>'<span class="pt'+(x[0]===s?' active':'')+'" onclick="secG(\''+g+'\',\''+x[0]+'\')">'+x[1]+(x[0]==="camino"&&nCam?' <span>'+nCam+'</span>':'')+'</span>').join("");
+  bar.style.display="";
+}
+// ── Contador de uso de solapas (por navegador) ──
+const USE_LBL={inicio:"Inicio",precios:"Todos los precios",apple:"Gama alta",pricing:"Pricing: analisis",vip:"Pricing: VIP vs Rivales",historial:"Historial",stockbajo:"Stock: bajo",stockcb:"Stock: real",camino:"Stock: en camino",oportunidades:"Comprar: oportunidades",compras:"Comprar: compras rentables",cons:"Consultas",cuentas:"Cuentas corrientes",pedidos:"Pedidos por salir"};
+function useGet(){try{const u=JSON.parse(localStorage.getItem("ws_use")||"null");if(u&&u.c)return u}catch(e){}return{since:new Date().toISOString().slice(0,10),c:{}}}
+function useCount(s){const u=useGet();u.c[s]=(u.c[s]||0)+1;try{localStorage.setItem("ws_use",JSON.stringify(u))}catch(e){}}
+function useReset(){try{localStorage.removeItem("ws_use")}catch(e){}renderInicio()}
+// ── Inicio: lo que pide accion hoy ──
+function goPricing(f){secG("pricing","pricing");prSet("filt",f)}
+function renderInicio(){
+  const root=document.getElementById("inicioBody");if(!root)return;
+  const tile=(n,l,c,on)=>'<div class="pr-k" onclick="'+on+'"><div class="pr-kn" style="color:'+c+'">'+n+'</div><div class="pr-kl">'+l+'</div></div>';
+  const row=(a,b,on)=>'<div class="in-r"'+(on?' onclick="'+on+'"':'')+'><span class="in-a">'+a+'</span><span class="in-b">'+b+'</span></div>';
+  let h="";
+  const hoy=new Date(),h0=new Date(hoy.getFullYear(),hoy.getMonth(),hoy.getDate()).getTime();
+  const camino=INCOMING.filter(e=>e.estado==="camino");
+  const uCam=camino.reduce((a,e)=>a+(e.cant||0),0);
+  const llegan=camino.filter(e=>e.eta instanceof Date&&e.eta.getTime()>=h0&&e.eta.getTime()<h0+2*864e5).sort((a,b)=>a.eta-b.eta);
+  const tiles=[];let cols="";
+  if(INTERNO&&ALL.length){
+    const sinVip=ALL.filter(p=>!(p.prices&&p.prices["VIP"]>0)&&(p.stocks&&p.stocks["COSTOS"]>0)).length;
+    let L=[];try{if(Object.keys(MOV).length)L=prList()}catch(e){console.error("inicio",e)}
+    if(L.length){
+      const slow=L.filter(s=>s.slow),park=slow.reduce((a,s)=>a+s.park,0);
+      tiles.push(tile(L.filter(s=>s.pos.k==="alto"||s.pos.k==="algo").length,"Precio alto","var(--red)","goPricing('alto')"));
+      tiles.push(tile(L.filter(s=>s.pos.k==="bajo").length,"Precio bajo","var(--orange)","goPricing('bajo')"));
+      tiles.push(tile(slow.length,"Se mueven poco","#7d3c98","goPricing('slow')"));
+      tiles.push(tile(fmtU(park),"Plata parada","#7d3c98","goPricing('slow')"));
+      const caros=L.filter(s=>s.gap!==null&&(s.pos.k==="alto"||s.pos.k==="algo")).sort((a,b)=>b.gap-a.gap).slice(0,5);
+      const parados=slow.slice().sort((a,b)=>b.park-a.park).slice(0,5);
+      cols+='<div class="in-c"><div class="in-t">M&aacute;s caros que el rival</div>'+(caros.length?caros.map(s=>row(escH(s.p.name),'+'+(s.gap*100).toFixed(1)+'%',"goPricing('alto')")).join(""):'<div class="in-e">Ninguno</div>')+'</div>';
+      cols+='<div class="in-c"><div class="in-t">Plata parada (top 5)</div>'+(parados.length?parados.map(s=>row(escH(s.p.name),fmtU(s.park),"goPricing('slow')")).join(""):'<div class="in-e">Ninguno</div>')+'</div>';
+    }
+    tiles.push(tile(sinVip,"Con stock y sin precio VIP","var(--orange)","sec('precios',document.getElementById('tabPrecios'))"));
+    try{const sb=stockBajoItems();tiles.push(tile(sb.length,"Stock bajo","var(--red)","secG('stock','stockbajo')"))}catch(e){}
+  }else if(!INTERNO){
+    h+='<div class="cons-empty">Activ&aacute; el modo <b>Interno</b> (bot&oacute;n de arriba) para ver precios, rotaci&oacute;n y stock.</div>';
+  }
+  tiles.push(tile(uCam?uCam+" u.":"0","En camino","var(--blue)","secG('stock','camino')"));
+  h+='<div class="pr-kpis">'+tiles.join("")+'</div>';
+  cols='<div class="in-c"><div class="in-t">Llegan hoy o ma&ntilde;ana</div>'+(llegan.length?llegan.slice(0,8).map(e=>row(escH(e.norm||e.art),e.cant+' u. &middot; '+escH(e.prov||""),"secG('stock','camino')")).join(""):'<div class="in-e">Nada con fecha para hoy o ma&ntilde;ana</div>')+'</div>'+cols;
+  h+='<div class="in-g">'+cols+'</div>';
+  const u=useGet(),ks=Object.keys(USE_LBL).sort((a,b)=>(u.c[b]||0)-(u.c[a]||0)),mx=Math.max(1,...ks.map(k=>u.c[k]||0));
+  h+='<div class="in-c" style="margin-top:14px"><div class="in-t">Uso de solapas en este navegador (desde '+u.since.slice(8,10)+'/'+u.since.slice(5,7)+') <button class="in-btn" onclick="useReset()">Reiniciar</button></div>'
+    +ks.map(k=>'<div class="in-u"><span class="in-un">'+USE_LBL[k]+'</span><span class="in-ub"><i style="width:'+Math.round((u.c[k]||0)/mx*100)+'%"></i></span><span class="in-uc">'+(u.c[k]||0)+'</span></div>').join("")
+    +'<div class="in-e" style="margin-top:6px">Sirve para decidir con datos qu&eacute; solapas sobran. Se guarda solo en este navegador.</div></div>';
+  root.innerHTML=h;
+  const per=document.getElementById("inPer");if(per)per.textContent=INTERNO&&Object.keys(MOV).length?"Ventas hasta el "+fFull(MOVMAX)+" · "+movFuente():"";
 }
 loadAll();
 
@@ -3372,8 +3479,31 @@ function movLinesTables(){
     });
   });
 }
+// Precio de venta nuestro en TODAS las tarjetas: lista VIP; si no hay, ultima venta de Cianbox; si no, aviso
+function wsPrecioHtml(n){
+  let p=prodByName(n);
+  if(!p){try{const k=mkKey(n);p=ALL.find(x=>mkKey(x.name)===k)}catch(e){}}
+  const vip=p&&p.prices?p.prices["VIP"]:null;
+  if(vip!=null&&vip>0)return ccChip("VIP",fmtRaw(vip),"wsp","lista");
+  try{
+    const d=MOV[movKey(n)],V=d&&d.v?d.v.filter(x=>x.p>0).slice().sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0):[];
+    if(V.length){const l=V[V.length-1];return ccChip("VIP",fmtRaw(l.p),"wsp","&uacute;lt. venta "+fDM(l.f)+" (sin lista VIP)")}
+  }catch(e){}
+  return'<span class="ch wsp none"><span class="cn">VIP</span><span class="cp">sin precio</span><span class="cd">no esta en la lista VIP</span></span>';
+}
+function wsPriceAll(){
+  document.querySelectorAll('#pList .pc,#opList .pc,#catList .pc,#vipList .pc,#apList .pc,#compList .pc,#sbList .pc,#prBody .pc').forEach(c=>{
+    if(c.querySelector('.ch.wsp'))return;
+    const n=mvName(c);if(!n)return;
+    c.querySelectorAll('.cr .ch').forEach(ch=>{const cn=ch.querySelector('.cn');if(cn&&cn.textContent.trim()==="VIP")ch.remove()}); // el VIP ya va en PRECIO WS
+    let cr=c.querySelector('.cr');
+    if(!cr){const ct=c.querySelector('.ct');if(!ct)return;ct.insertAdjacentHTML('afterend','<div class="cr"></div>');cr=c.querySelector('.cr')}
+    cr.insertAdjacentHTML('afterbegin',wsPrecioHtml(n));
+  });
+}
 function movLinesAll(){
   if(!INTERNO||typeof MOV==="undefined")return;
+  try{wsPriceAll()}catch(e){console.error("wsPrecio",e)}
   try{movLinesTables()}catch(e){console.error("mvTablas",e)}
   document.querySelectorAll('#pList .pc,#opList .pc,#catList .pc,#vipList .pc,#apList .pc,#compList .pc,#sbList .pc,#prBody .pc').forEach(c=>{
     if(c.querySelector('.mvl'))return;
@@ -3696,7 +3826,7 @@ function prCard(s){
   const p=s.p,pos=s.pos,sg=prSug(s);
   const chips=[];
   if(s.costo!=null)chips.push(ccChip("COSTO",fmtRaw(s.costo),"wsc",s.costoSrc==="Cianbox"?"Cianbox"+(s.lastC?" · "+fDM(s.lastC.f):""):"hoja"));
-  if(s.vip!=null)chips.push(ccChip("VIP lista",fmtRaw(s.vip),"wsc",s.mg!==null?"margen "+consP(s.mg):""));
+  if(s.vip!=null)chips.push(ccChip("VIP",fmtRaw(s.vip),"wsp","lista"+(s.mg!==null?" &middot; margen "+consP(s.mg):"")));
   if(s.lastV)chips.push(ccChip("Ult. venta",fmtRaw(s.lastV.p),"",fDM(s.lastV.f)+" · "+escH(consEnt(s.lastV.e).slice(0,18))));
   if(s.avg7!=null)chips.push(ccChip("Prom. semana",fmtRaw(s.avg7),"",s.u7+" u."));
   if(s.gg!=null)chips.push(ccChip("GUILLE GAMES",fmtRaw(s.gg),s.ggGap!==null&&s.ggGap>0.015?"lose":(s.ggGap!==null&&s.ggGap<-0.015?"win":""),s.ggGap!==null?(s.ggGap>0?"▲ +":"▼ ")+(s.ggGap*100).toFixed(1)+"% nosotros":""));
