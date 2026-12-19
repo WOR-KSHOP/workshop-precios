@@ -341,7 +341,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v38</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v39</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -1231,6 +1231,8 @@ async function fetchS(s){
 function mkKey(name){
   let k=name.toUpperCase();
   k=k.replace(/\s+\d+\s*U\.?\s*$/,""); // cantidad al final ("21 U.") no es parte del modelo
+  k=k.replace(/\b(PRO|[A-Z]{1,2}\d{1,3})\s*\+(?!\w)/g,"$1 PLUS"); // "PRO+" = "PRO PLUS" (no es el PRO comun)
+  k=k.replace(/\bREDMI\s+NOTE\b/g,"NOTE"); // "REDMI NOTE 15" y "NOTE 15" son el mismo equipo
   // Con / sin cargador SIEMPRE son artículos distintos
   let cg="";
   if(/\bC\s*\/\s*CARG|\bCON\s+CARG/.test(k))cg=" CCARG";else if(/\bS\s*\/\s*CARG|\bSIN\s+CARG/.test(k))cg=" SCARG";
