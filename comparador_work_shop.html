@@ -367,7 +367,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v46</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v47</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -1359,7 +1359,7 @@ function buildMovApi(j){
     const k=movKey(x.p);
     if(!MOV[k])MOV[k]={v:[],c:[],st:null,stf:"",n:x.p};
     if(esV&&x.l)MOV_HAS_L=true;
-    (esV?MOV[k].v:MOV[k].c).push({f:x.f,e:x.e||"(sin nombre)",u:+x.q||0,p:p,l:x.l||""});
+    (esV?MOV[k].v:MOV[k].c).push({f:x.f,e:x.e||"(sin nombre)",u:+x.q||0,p:p,l:x.l||"",c:esV?(+x.c||0):0});
   });
   if(!MOVMAX)MOVMAX=MOV_DESDE;
   // stock actual de Cianbox para los equipos que no estan en el catalogo de precios
@@ -1744,8 +1744,9 @@ async function loadAll(){
   const map={};
   function addToMap(p,provName){
     const key=mkKey(p.name);
-    if(!map[key])map[key]={name:p.name,color:p.color,prices:{},stocks:{}};
-    if(p.name.length>map[key].name.length)map[key].name=p.name;
+    const nm=p.name.replace(/\s*\|?\s*\bX\d+\s*U\$\s*\d+(?:\s*\/\s*X\d+\s*U\$\s*\d+)*(?:\s*C\/U)?/gi,"").replace(/\s*\|\s*$/,"").trim()||p.name; // el nombre que se ve no lleva el precio por cantidad de la hoja VIP
+    if(!map[key])map[key]={name:nm,color:p.color,prices:{},stocks:{}};
+    if(nm.length>map[key].name.length)map[key].name=nm;
     const ex=map[key].prices[provName];
     if(ex===undefined||p.price<ex)map[key].prices[provName]=p.price;
     if(p.stock!==null)map[key].stocks[provName]=p.stock;
@@ -3446,7 +3447,8 @@ function mvLine(names,btn){
     return'<span><b>'+lbl+'</b>'+fmtRaw(l.p)+' &middot; '+fDM(l.f)+' &middot; '+cut(l.e)+' &middot; '+l.u+' u. '+mvVar(l,a.slice(0,-1),upGood)+'</span>';
   };
   let h=one("&Uacute;lt. compra",C,false)+one("&Uacute;lt. venta",V,true);
-  if(C.length&&V.length){const m=(V[V.length-1].p-C[C.length-1].p)/C[C.length-1].p*100;h+='<span><b>Margen entre &uacute;ltimas</b><span class="vr" style="color:'+(m>=3?"var(--green)":(m>=0?"var(--orange)":"var(--red)"))+'">'+(m>=0?"+":"")+m.toFixed(1)+'%</span></span>'}
+  if(V.length&&V[V.length-1].c>0){const lv=V[V.length-1],m=(lv.p-lv.c)/lv.p*100;h+='<span><b>Margen real &uacute;lt. venta</b><span class="vr" style="color:'+(m>=5?"var(--green)":(m>=0?"var(--orange)":"var(--red)"))+'">'+(m>=0?"+":"")+m.toFixed(1)+'%</span> <span class="none">(costo Cianbox '+fmtRaw(lv.c)+')</span></span>'}
+  else if(C.length&&V.length){const m=(V[V.length-1].p-C[C.length-1].p)/C[C.length-1].p*100;h+='<span><b>Margen entre &uacute;ltimas</b><span class="vr" style="color:'+(m>=3?"var(--green)":(m>=0?"var(--orange)":"var(--red)"))+'">'+(m>=0?"+":"")+m.toFixed(1)+'%</span></span>'}
   let bt="";
   if(btn!==false){
     const pr=prodByName(nm),st=pr&&pr.stocks&&pr.stocks["COSTOS"]!=null?pr.stocks["COSTOS"]:"";
@@ -3745,14 +3747,20 @@ function prStats(p){
   const lastV=V.length?V[V.length-1]:null,lastC=C.length?C[C.length-1]:null;
   const u7=sum(V7),uPW=sum(VW),u30=sum(V30),uP=sum(VP);
   const avg7=u7?V7.reduce((s,x)=>s+x.u*x.p,0)/u7:null;
+  const mgOf=a=>{const z=a.filter(x=>x.c>0&&x.p>0&&x.u>0);if(!z.length)return null;const ing=z.reduce((s,x)=>s+x.u*x.p,0);return ing>0?z.reduce((s,x)=>s+x.u*(x.p-x.c),0)/ing:null}; // margen real: costo que Cianbox tenia en cada venta
+  const mgW=mgOf(V7),lastVc=V.slice().reverse().find(x=>x.c>0)||null;
   const tiers={};
   const tiersW={};
-  if(MOV_HAS_L)PR_TIERS.forEach(t=>{const l=V.filter(x=>prTier(x.l)===t).pop();if(l)tiers[t]=l;const w=V7.filter(x=>prTier(x.l)===t);if(w.length){const uu=w.reduce((a,x)=>a+x.u,0);tiersW[t]={p:w.reduce((a,x)=>a+x.u*x.p,0)/uu,u:uu}}});
+  if(MOV_HAS_L)PR_TIERS.forEach(t=>{const l=V.filter(x=>prTier(x.l)===t).pop();if(l)tiers[t]=l;const w=V7.filter(x=>prTier(x.l)===t);if(w.length){const uu=w.reduce((a,x)=>a+x.u,0);tiersW[t]={p:w.reduce((a,x)=>a+x.u*x.p,0)/uu,u:uu,m:mgOf(w)}}});
   let stk=null;
   if(p.stocks&&p.stocks["COSTOS"]!==""&&p.stocks["COSTOS"]!=null&&!isNaN(+p.stocks["COSTOS"]))stk=+p.stocks["COSTOS"];
   else if(d.st!=null&&!isNaN(+d.st))stk=+d.st;
   const hoja=p.prices["COSTOS"];
-  const costo=lastC?lastC.p:(hoja!=null?hoja:null),costoSrc=lastC?"Cianbox":(hoja!=null?"hoja":"");
+  // costo: el que Cianbox tenia cargado en la venta mas reciente; si hubo una compra posterior, el de esa compra; si no hay nada, la hoja
+  let costo=null,costoSrc="",costoF=null,costoVia="";
+  if(lastVc&&(!lastC||lastVc.f>=lastC.f)){costo=lastVc.c;costoSrc="Cianbox";costoF=lastVc.f;costoVia="venta"}
+  else if(lastC){costo=lastC.p;costoSrc="Cianbox";costoF=lastC.f;costoVia="compra"}
+  else if(hoja!=null){costo=hoja;costoSrc="hoja"}
   const vip=p.prices["VIP"]!=null?p.prices["VIP"]:null;
   const ref=vip!=null?vip:(lastV?lastV.p:null);
   const gg=(!/IPHONE/i.test(p.name)&&p.prices["GUILLE GAMES"]!=null)?p.prices["GUILLE GAMES"]:null;
@@ -3766,7 +3774,7 @@ function prStats(p){
   const nProv=Object.keys(p.prices).filter(x=>x!=="COSTOS"&&x!=="VIP"&&x!=="GUILLE GAMES").length;
   const diasC=lastC&&/^\d{4}-/.test(lastC.f)?Math.round((new Date(prToday()+"T12:00:00Z")-new Date(lastC.f.slice(0,10)+"T12:00:00Z"))/864e5):null;
   const cob=(stk!=null&&u30>0)?stk/(u30/4.3):null; // semanas de stock
-  return{p:p,k:k,V:V,W:W,u7:u7,uPW:uPW,u30:u30,uP:uP,tiersW:tiersW,avg7:avg7,lastV:lastV,lastC:lastC,tiers:tiers,stk:stk,costo:costo,costoSrc:costoSrc,hoja:hoja,vip:vip,ref:ref,gg:gg,oth:oth,rivs:rivs,rmin:rmin,gap:gap,ggGap:ggGap,mg:mg,nProv:nProv,diasC:diasC,cob:cob,hasMov:!!MOV[k]};
+  return{p:p,k:k,V:V,W:W,mgW:mgW,lastVc:lastVc,costoF:costoF,costoVia:costoVia,u7:u7,uPW:uPW,u30:u30,uP:uP,tiersW:tiersW,avg7:avg7,lastV:lastV,lastC:lastC,tiers:tiers,stk:stk,costo:costo,costoSrc:costoSrc,hoja:hoja,vip:vip,ref:ref,gg:gg,oth:oth,rivs:rivs,rmin:rmin,gap:gap,ggGap:ggGap,mg:mg,nProv:nProv,diasC:diasC,cob:cob,hasMov:!!MOV[k]};
 }
 function prPos(s){
   if(s.gap===null)return{k:"sinref",t:"Sin referencia de mercado",c:"var(--muted)"};
@@ -3816,19 +3824,20 @@ function prTierStrip(s){
   if(!MOV_HAS_L)return"";
   const tg=pr=>s.gg!=null?'<span class="pr-tc">GG '+prCmp(pr,s.gg)+'</span>':'';
   const tr=pr=>s.rmin?'<span class="pr-tc">rival '+prCmp(pr,s.rmin[1])+'</span>':'';
+  const tm=(w,l)=>{const m=w&&w.m!=null?w.m:(l&&l.c>0&&l.p>0?(l.p-l.c)/l.p:null);return m!=null?'<div class="pr-tm" style="font-weight:700;color:'+(m>=0.05?"var(--green)":(m>=0?"var(--orange)":"var(--red)"))+'">margen real '+consP(m)+'</div>':''};
   return'<div class="pr-ts">'+PR_TIERS.map(t=>{
     const w=s.tiersW[t],l=s.tiers[t],pr=w?w.p:(l?l.p:null);
     if(pr===null)return'<div class="pr-t off"><div class="pr-tn">'+t+'</div><div class="pr-tp">&mdash;</div><div class="pr-tm">sin ventas</div></div>';
     let cls="";if(s.rmin){const g=(pr-s.rmin[1])/s.rmin[1];cls=g>0.04?"hi":g<-0.03?"lo":"ok"}
-    return'<div class="pr-t '+cls+'"><div class="pr-tn">'+t+'</div><div class="pr-tp">'+fmtRaw(pr)+'</div><div class="pr-tm">'+(w?w.u+' u. '+s.W.short:'ult. '+fDM(l.f))+'</div><div class="pr-tm">'+tg(pr)+tr(pr)+'</div></div>'}).join("")+'</div>';
+    return'<div class="pr-t '+cls+'"><div class="pr-tn">'+t+'</div><div class="pr-tp">'+fmtRaw(pr)+'</div><div class="pr-tm">'+(w?w.u+' u. '+s.W.short:'ult. '+fDM(l.f))+'</div>'+tm(w,l)+'<div class="pr-tm">'+tg(pr)+tr(pr)+'</div></div>'}).join("")+'</div>';
 }
 function prCard(s){
   const p=s.p,pos=s.pos,sg=prSug(s);
   const chips=[];
-  if(s.costo!=null)chips.push(ccChip("COSTO",fmtRaw(s.costo),"wsc",s.costoSrc==="Cianbox"?"Cianbox"+(s.lastC?" · "+fDM(s.lastC.f):""):"hoja"));
+  if(s.costo!=null)chips.push(ccChip("COSTO",fmtRaw(s.costo),"wsc",s.costoSrc==="Cianbox"?"Cianbox · "+s.costoVia+" "+fDM(s.costoF):"hoja"));
   if(s.vip!=null)chips.push(ccChip("VIP",fmtRaw(s.vip),"wsp","lista"+(s.mg!==null?" &middot; margen "+consP(s.mg):"")));
-  if(s.lastV)chips.push(ccChip("Ult. venta",fmtRaw(s.lastV.p),"",fDM(s.lastV.f)+" · "+escH(consEnt(s.lastV.e).slice(0,18))));
-  if(s.avg7!=null)chips.push(ccChip("Prom. semana",fmtRaw(s.avg7),"",s.u7+" u."));
+  if(s.lastV)chips.push(ccChip("Ult. venta",fmtRaw(s.lastV.p),"",fDM(s.lastV.f)+" · "+escH(consEnt(s.lastV.e).slice(0,18))+(s.lastV.c>0?" · margen "+consP((s.lastV.p-s.lastV.c)/s.lastV.p):"")));
+  if(s.avg7!=null)chips.push(ccChip("Prom. semana",fmtRaw(s.avg7),"",s.u7+" u."+(s.mgW!=null?" · margen real "+consP(s.mgW):"")));
   if(s.gg!=null)chips.push(ccChip("GUILLE GAMES",fmtRaw(s.gg),s.ggGap!==null&&s.ggGap>0.015?"lose":(s.ggGap!==null&&s.ggGap<-0.015?"win":""),s.ggGap!==null?(s.ggGap>0?"▲ +":"▼ ")+(s.ggGap*100).toFixed(1)+"% nosotros":""));
   s.oth.slice(0,3).forEach(r=>chips.push(ccChip(r[0],fmtRaw(r[1]),"",s.ref!=null?((s.ref-r[1])/r[1]>0?"▲ +":"▼ ")+(((s.ref-r[1])/r[1])*100).toFixed(1)+"%":"")));
   const stk=s.stk!=null?s.stk+" u.":"s/d";
