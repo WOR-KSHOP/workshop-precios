@@ -314,7 +314,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v35</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v36</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -3232,8 +3232,8 @@ function mvVar(last,prevArr,upGood){
   const d=(last.p-prev.p)/prev.p*100,up=d>0,good=up===upGood;
   return'<span class="vr" style="color:'+(good?"var(--green)":"var(--red)")+'">'+(up?"&#9650; +":"&#9660; ")+d.toFixed(1)+'% <span style="font-weight:400;color:var(--muted)">vs '+fmtRaw(prev.p)+' ('+fDM(prev.f)+')</span></span>';
 }
-function mvLine(name){
-  const d=MOV[movKey(name)];
+function mvLine(names){
+  const d=[].concat(names).map(n=>MOV[movKey(n)]).find(x=>x&&(x.v.length||x.c.length))||MOV[movKey([].concat(names)[0])];
   const desde=MOVMIN?fDM(MOVMIN):"";
   if(!d||(!d.v.length&&!d.c.length))return'<div class="mvl"><span class="none">Sin compras ni ventas registradas'+(desde?" desde el "+desde:"")+'</span></div>';
   const srt=a=>a.map((x,i)=>[x,i]).sort((a,b)=>a[0].f<b[0].f?-1:a[0].f>b[0].f?1:a[1]-b[1]).map(z=>z[0]);
@@ -3253,8 +3253,29 @@ function mvName(card){
   const pl=pn.querySelector('.prod-link');if(pl&&pl.dataset.n)return pl.dataset.n;
   const f=pn.firstChild;return f&&f.nodeType===3?f.textContent.trim():"";
 }
+function incNames(norm){
+  const out=[norm];
+  try{const CK={};ALL.forEach(p=>{CK[mkKey(p.name)]=p});INCOMING.concat(INCOMING_RECV).filter(e=>e.norm===norm).forEach(e=>{Object.keys(INCOMING_MAP).forEach(t=>{if(INCOMING_MAP[t].indexOf(e)>-1&&CK[t])out.push(CK[t].name)})})}catch(e){}
+  return out;
+}
+function movLinesTables(){
+  [['#camList',tr=>{const b=tr.children[1]&&tr.children[1].querySelector('b');return b?incNames(b.textContent.trim()):null}],
+   ['#skList',tr=>{const c=tr.children[0];const f=c&&c.firstChild;return f&&f.nodeType===3?f.textContent.trim():null}],
+   ['#histList',tr=>{const c=tr.children[0];return c?(c.getAttribute('title')||c.textContent).trim():null}]
+  ].forEach(([sel,get])=>{
+    document.querySelectorAll(sel+' tbody tr').forEach(tr=>{
+      if(tr.classList.contains('mvr'))return;
+      const nx=tr.nextElementSibling;if(nx&&nx.classList.contains('mvr'))return;
+      const n=get(tr);if(!n)return;
+      const cols=tr.children.length;
+      tr.insertAdjacentHTML('afterend','<tr class="mvr"><td colspan="'+cols+'" style="text-align:left;padding:0 10px 10px;border-top:0">'+mvLine(n)+'</td></tr>');
+      tr.style.borderBottom='0';
+    });
+  });
+}
 function movLinesAll(){
   if(!INTERNO||typeof MOV==="undefined")return;
+  try{movLinesTables()}catch(e){console.error("mvTablas",e)}
   document.querySelectorAll('#pList .pc,#opList .pc,#catList .pc,#vipList .pc,#apList .pc,#compList .pc,#sbList .pc').forEach(c=>{
     if(c.querySelector('.mvl'))return;
     const n=mvName(c);if(!n)return;
@@ -3277,7 +3298,7 @@ function sbAddAll(){
   const m=document.getElementById("sbMsg");
   if(m)m.innerHTML='&#128722; Pasé <b>'+eq+' equipos ('+u+' u.)</b> al pedido, cada uno con el proveedor más barato.'+(sinP.length?'<details style="margin-top:4px"><summary style="cursor:pointer">&#9888;&#65039; '+sinP.length+' equipos sin proveedor en las listas (ver cuáles)</summary>'+sinP.map(escH).join(' · ')+'</details>':'');
 }
-['render','renderOp','renderCatalogo','renderCompras','renderStockBajo','renderAppleTab','renderVIPTab'].forEach(fn=>{
+['render','renderOp','renderCatalogo','renderCompras','renderStockBajo','renderAppleTab','renderVIPTab','renderCamino','renderStockCb','renderHistorialTab'].forEach(fn=>{
   const o=window[fn];if(typeof o!=='function')return;
   window[fn]=function(){const r=o.apply(this,arguments);try{cbSyncAll()}catch(e){}try{movLinesAll()}catch(e){}return r};
 });
