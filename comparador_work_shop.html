@@ -303,12 +303,18 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .vtog{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin:0 0 10px auto;float:right}
 .vtog button{border:0;background:#fff;color:var(--muted);padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit}
 .vtog button.on{background:#0f1318;color:#fff}
+
+/* v35: ultimas compras / ventas en cada tarjeta */
+.mvl{display:flex;flex-wrap:wrap;gap:4px 22px;margin-top:8px;padding:7px 10px;background:#f6f7f9;border:1px solid var(--border);border-radius:6px;font-size:12px;line-height:1.5;color:var(--muted)}
+.mvl b{color:var(--text);font-weight:600;margin-right:3px}
+.mvl .vr{font-weight:600;white-space:nowrap}
+.mvl .none{color:var(--muted);font-style:italic}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v34</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v35</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -3219,6 +3225,48 @@ function cbSyncBar(bar){
   else{set(btn,'\u{1F6D2} Agregar');btn.classList.remove('on');set(st,'');rm.style.display='none'}
 }
 function cbSyncAll(){document.querySelectorAll('.cbar').forEach(cbSyncBar)}
+// ── ULTIMAS COMPRAS / VENTAS en cada tarjeta (solo modo Interno, con datos de Cianbox u hoja MOVIMIENTOS) ──
+function mvVar(last,prevArr,upGood){
+  let prev=null;for(let i=prevArr.length-1;i>=0;i--){if(Math.abs(prevArr[i].p-last.p)>0.004){prev=prevArr[i];break}}
+  if(!prev)return'<span class="vr" style="color:var(--muted)">= sin variaci&oacute;n</span>';
+  const d=(last.p-prev.p)/prev.p*100,up=d>0,good=up===upGood;
+  return'<span class="vr" style="color:'+(good?"var(--green)":"var(--red)")+'">'+(up?"&#9650; +":"&#9660; ")+d.toFixed(1)+'% <span style="font-weight:400;color:var(--muted)">vs '+fmtRaw(prev.p)+' ('+fDM(prev.f)+')</span></span>';
+}
+function mvLine(name){
+  const d=MOV[movKey(name)];
+  const desde=MOVMIN?fDM(MOVMIN):"";
+  if(!d||(!d.v.length&&!d.c.length))return'<div class="mvl"><span class="none">Sin compras ni ventas registradas'+(desde?" desde el "+desde:"")+'</span></div>';
+  const srt=a=>a.map((x,i)=>[x,i]).sort((a,b)=>a[0].f<b[0].f?-1:a[0].f>b[0].f?1:a[1]-b[1]).map(z=>z[0]);
+  const V=srt(d.v),C=srt(d.c);
+  const cut=t=>{t=String(t||"").replace(/\s*\[[^\]]*\]/g,"").replace(/https?:\/\/\S+/g,"").replace(/\s+/g," ").trim();return escH(t.length>24?t.slice(0,23)+"…":t)};
+  const one=(lbl,a,upGood)=>{
+    if(!a.length)return'<span><b>'+lbl+'</b><span class="none">sin registros'+(desde?" desde el "+desde:"")+'</span></span>';
+    const l=a[a.length-1];
+    return'<span><b>'+lbl+'</b>'+fmtRaw(l.p)+' &middot; '+fDM(l.f)+' &middot; '+cut(l.e)+' &middot; '+l.u+' u. '+mvVar(l,a.slice(0,-1),upGood)+'</span>';
+  };
+  let h=one("&Uacute;lt. compra",C,false)+one("&Uacute;lt. venta",V,true);
+  if(C.length&&V.length){const m=(V[V.length-1].p-C[C.length-1].p)/C[C.length-1].p*100;h+='<span><b>Margen entre &uacute;ltimas</b><span class="vr" style="color:'+(m>=3?"var(--green)":(m>=0?"var(--orange)":"var(--red)"))+'">'+(m>=0?"+":"")+m.toFixed(1)+'%</span></span>'}
+  return'<div class="mvl">'+h+'</div>';
+}
+function mvName(card){
+  const pn=card.querySelector('.pn');if(!pn)return"";
+  const pl=pn.querySelector('.prod-link');if(pl&&pl.dataset.n)return pl.dataset.n;
+  const f=pn.firstChild;return f&&f.nodeType===3?f.textContent.trim():"";
+}
+function movLinesAll(){
+  if(!INTERNO||typeof MOV==="undefined")return;
+  document.querySelectorAll('#pList .pc,#opList .pc,#catList .pc,#vipList .pc,#apList .pc,#compList .pc,#sbList .pc').forEach(c=>{
+    if(c.querySelector('.mvl'))return;
+    const n=mvName(c);if(!n)return;
+    const html=mvLine(n);
+    const anchor=c.querySelector('.cbar')||c.querySelector('.bcp');
+    const cr=c.querySelector('.cr');
+    if(anchor)anchor.insertAdjacentHTML('beforebegin',html);
+    else if(cr)cr.insertAdjacentHTML('afterend',html);
+    else c.insertAdjacentHTML('beforeend',html);
+  });
+}
+
 function sbAddAll(){
   let eq=0,u=0;const sinP=[];
   SB_VIS.forEach(x=>{
@@ -3229,9 +3277,9 @@ function sbAddAll(){
   const m=document.getElementById("sbMsg");
   if(m)m.innerHTML='&#128722; Pasé <b>'+eq+' equipos ('+u+' u.)</b> al pedido, cada uno con el proveedor más barato.'+(sinP.length?'<details style="margin-top:4px"><summary style="cursor:pointer">&#9888;&#65039; '+sinP.length+' equipos sin proveedor en las listas (ver cuáles)</summary>'+sinP.map(escH).join(' · ')+'</details>':'');
 }
-['render','renderOp','renderCatalogo','renderCompras','renderStockBajo','renderAppleTab'].forEach(fn=>{
+['render','renderOp','renderCatalogo','renderCompras','renderStockBajo','renderAppleTab','renderVIPTab'].forEach(fn=>{
   const o=window[fn];if(typeof o!=='function')return;
-  window[fn]=function(){const r=o.apply(this,arguments);try{cbSyncAll()}catch(e){}return r};
+  window[fn]=function(){const r=o.apply(this,arguments);try{cbSyncAll()}catch(e){}try{movLinesAll()}catch(e){}return r};
 });
 </script>
 </body>
