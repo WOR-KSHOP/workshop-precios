@@ -309,12 +309,13 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .mvl b{color:var(--text);font-weight:600;margin-right:3px}
 .mvl .vr{font-weight:600;white-space:nowrap}
 .mvl .none{color:var(--muted);font-style:italic}
+.mvx{margin-top:6px}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v36</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v37</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -3232,8 +3233,10 @@ function mvVar(last,prevArr,upGood){
   const d=(last.p-prev.p)/prev.p*100,up=d>0,good=up===upGood;
   return'<span class="vr" style="color:'+(good?"var(--green)":"var(--red)")+'">'+(up?"&#9650; +":"&#9660; ")+d.toFixed(1)+'% <span style="font-weight:400;color:var(--muted)">vs '+fmtRaw(prev.p)+' ('+fDM(prev.f)+')</span></span>';
 }
-function mvLine(names){
-  const d=[].concat(names).map(n=>MOV[movKey(n)]).find(x=>x&&(x.v.length||x.c.length))||MOV[movKey([].concat(names)[0])];
+function mvLine(names,btn){
+  const arr=[].concat(names);
+  const nm=arr.find(n=>{const x=MOV[movKey(n)];return x&&(x.v.length||x.c.length)})||arr[0];
+  const d=MOV[movKey(nm)];
   const desde=MOVMIN?fDM(MOVMIN):"";
   if(!d||(!d.v.length&&!d.c.length))return'<div class="mvl"><span class="none">Sin compras ni ventas registradas'+(desde?" desde el "+desde:"")+'</span></div>';
   const srt=a=>a.map((x,i)=>[x,i]).sort((a,b)=>a[0].f<b[0].f?-1:a[0].f>b[0].f?1:a[1]-b[1]).map(z=>z[0]);
@@ -3246,7 +3249,12 @@ function mvLine(names){
   };
   let h=one("&Uacute;lt. compra",C,false)+one("&Uacute;lt. venta",V,true);
   if(C.length&&V.length){const m=(V[V.length-1].p-C[C.length-1].p)/C[C.length-1].p*100;h+='<span><b>Margen entre &uacute;ltimas</b><span class="vr" style="color:'+(m>=3?"var(--green)":(m>=0?"var(--orange)":"var(--red)"))+'">'+(m>=0?"+":"")+m.toFixed(1)+'%</span></span>'}
-  return'<div class="mvl">'+h+'</div>';
+  let bt="";
+  if(btn!==false){
+    const pr=prodByName(nm),st=pr&&pr.stocks&&pr.stocks["COSTOS"]!=null?pr.stocks["COSTOS"]:"";
+    bt='<div class="mvx"><button class="bcp mvb" style="margin-left:0" data-n="'+encodeURIComponent(nm)+'" data-s="'+st+'" onclick="toggleMov(this)">&#128202; Ventas y compras</button><div class="mvp"></div></div>';
+  }
+  return'<div class="mvl">'+h+'</div>'+bt;
 }
 function mvName(card){
   const pn=card.querySelector('.pn');if(!pn)return"";
@@ -3279,7 +3287,7 @@ function movLinesAll(){
   document.querySelectorAll('#pList .pc,#opList .pc,#catList .pc,#vipList .pc,#apList .pc,#compList .pc,#sbList .pc').forEach(c=>{
     if(c.querySelector('.mvl'))return;
     const n=mvName(c);if(!n)return;
-    const html=mvLine(n);
+    const html=mvLine(n,!c.querySelector('.mvb'));
     const anchor=c.querySelector('.cbar')||c.querySelector('.bcp');
     const cr=c.querySelector('.cr');
     if(anchor)anchor.insertAdjacentHTML('beforebegin',html);
