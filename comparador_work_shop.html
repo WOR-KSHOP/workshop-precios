@@ -341,7 +341,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v40</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v41</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -1228,7 +1228,16 @@ async function fetchS(s){
 }
 
 // FIX: PRO, MAX, PLUS, ULTRA, FE, SE, NEO son diferenciadores de modelo — NO se eliminan
+// 4G y 5G son equipos distintos. Cuando de un mismo modelo existen AMBAS versiones, la clave lleva la etiqueta;
+// si solo existe una, los nombres con y sin etiqueta se unen (muchos proveedores no escriben el "4G" o el "5G").
+const GMAP={};
 function mkKey(name){
+  const base=mkKey0(name),gm=/\b([45])G\b/.exec(String(name).toUpperCase());
+  if(!gm)return base;
+  const g=gm[1]+"G",s=GMAP[base]||(GMAP[base]={});s[g]=1;
+  return Object.keys(s).length>1?base+" "+g:base;
+}
+function mkKey0(name){
   let k=name.toUpperCase();
   k=k.replace(/\s+\d+\s*U\.?\s*$/,""); // cantidad al final ("21 U.") no es parte del modelo
   k=k.replace(/\b(PRO|[A-Z]{1,2}\d{1,3})\s*\+(?!\w)/g,"$1 PLUS"); // "PRO+" = "PRO PLUS" (no es el PRO comun)
@@ -1666,6 +1675,12 @@ async function loadAll(){
     fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${COMPRAS_GID}`,3),
     loadStock().catch(e=>{STK.err="No se pudo leer el stock: "+e.message})
   ]);
+  try{ // registrar todas las variantes 4G/5G antes de calcular claves
+    res.forEach(r=>(r.pr||[]).forEach(p=>mkKey(p.name)));
+    (STK.rows||[]).forEach(r=>mkKey(r.n));
+    if(movCsv&&movCsv.api)(movCsv.api.items||[]).forEach(x=>{if(x.p)mkKey(x.p)});
+    [entCsv,compCsv,movCsv&&movCsv.csv].forEach(c=>{if(c)String(c).split("\n").forEach(l=>{if(/[45]G/i.test(l))csvR(l).forEach(x=>{if(/[45]G/i.test(x))mkKey(x)})})});
+  }catch(e){console.error("GMAP",e)}
   if(entCsv){ENTRANDO=parseEntrando(entCsv);buildEntrandoMap();}
   try{INCOMING=compCsv?parseCompras(compCsv):[]}catch(e){INCOMING=[];console.error("COMPRAS",e)}
   if(histCsv&&histCsv.length)parseHistorial(histCsv);
