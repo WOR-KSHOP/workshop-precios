@@ -341,12 +341,18 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .pr-kn{font-size:22px;font-weight:800;line-height:1.1}.pr-kl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
 .pr-dg{margin:8px 0 2px;padding:8px 12px;border-left:4px solid var(--muted);background:#f7f8fa;border-radius:0 8px 8px 0;font-size:13px;line-height:1.5}
 .pr-sg{margin:6px 0 2px;font-size:13px;color:var(--text)}
+.pr-ts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.pr-t{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:#fff}
+.pr-t.hi{border-color:var(--red);background:#fdf3f2}.pr-t.lo{border-color:var(--orange);background:#fff8ee}.pr-t.ok{border-color:var(--green);background:#f1faf3}.pr-t.off{opacity:.55}
+.pr-tn{font-size:10px;font-weight:800;letter-spacing:.06em;color:var(--muted)}.pr-tp{font-size:18px;font-weight:800;line-height:1.2}
+.pr-tm{font-size:11px;color:var(--muted)}.pr-tc{margin-right:8px;white-space:nowrap}
+@media(max-width:560px){.pr-ts{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v42</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v44</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Precios"><div class="glab">Precios</div>
     <div class="stab active" data-l="Todos los precios" onclick="sec('precios',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nl">Todos los precios</span></div>
@@ -1263,6 +1269,10 @@ function mkKey0(name){
   let cg="";
   if(/\bC\s*\/\s*CARG|\bCON\s+CARG/.test(k))cg=" CCARG";else if(/\bS\s*\/\s*CARG|\bSIN\s+CARG/.test(k))cg=" SCARG";
   const mem=[];
+  // 1TB = 1024GB (se escribe "12GB/1TB", "12/1TB", "1TB 12 RAM" o "1TB")
+  k=k.replace(/\b(\d{1,2})\s*(?:GB)?\s*\/\s*(\d+)\s*TB\b/g,function(_,a,b){return a+"/"+(parseInt(b)*1024)+"GB"});
+  k=k.replace(/\b(\d+)\s*TB\s+(\d{1,2})\s*RAM\b/g,function(_,tb,r){return r+"/"+(parseInt(tb)*1024)+"GB"});
+  k=k.replace(/\b(\d+)\s*TB\b/g,function(_,tb){return (parseInt(tb)*1024)+"GB"});
   k=k.replace(/(\d+)\s*\/\s*(\d+)\s*GB/g,function(_,a,b){
     const x=parseInt(a),y=parseInt(b);
     mem.push(Math.min(x,y)+"/"+Math.max(x,y));return"__MEM__";
@@ -1272,8 +1282,9 @@ function mkKey0(name){
   // FIX COSTOS: eliminar colores — varían entre proveedores y rompen el matching
   k=k.replace(/\b(BLACK|WHITE|BLUE|GREEN|RED|GREY|GRAY|ORANGE|PINK|PURPLE|SILVER|GOLD|BROWN|YELLOW|NAVY|ICY|VIOLET|ROSE|CREAM|MINT|GRAPHITE|GRAPHITO|CEREZA|AZUL|NEGRO|BLANCO|ROJO|VERDE|GRIS|DORADO|CELESTE|LILA|LAVENDER|MIDNIGHT|STARLIGHT|NATURAL|DESERT|TITANIUM|MORADO|CAMUFLADO|SAND|CORAL|TEAL|JADE|SAGE|OLIVE|LILAC|CHARCOAL|LIGHTBLUE|LIGHTGRAY|LIGHTGREY|ICEBLUE|ICYBLUE|SKYBLUE|ULTRAMARINE|CHAMPAGNE|ONYX|PEARL|PHANTOM|SHADOW|CHROME|CYAN|LIME|COBALT|MOCHA|KHAKI|PARACHUTE|PRISM|AURORA|MAROON|BEIGE|IVORY|AQUA|INDIGO|MAGENTA|TURQUOISE|ESMERALDA|LIMA|CAFE|NARANJA|ROSA|AMARILLO|SIHOUETTE|SLIPSTREAM|ZEPHYR|AMAZONITE|GRAPE|WALNUT|LILY|ARANDANO|GRAYGREEN|SILVERBLUE|PINKGOLD|PORCELAIN|CITRUS|STORM|SAPPHIRE|COFFEE|RASPBERRY|CHERRY|BURGUNDY|PUMPKIN|LEMON|MANGO|ARCTIC|CLOUD|EMBER|LAUREL|VIVA|INKBLUE|STARDUST|BREEZE|SUMMER|SPRING|MISTYBLUE|PEACHFUZZ|SORBET|DENIM|GLACIER|BLUSH|LIGHT|DARK|SKY|NIGHT|NIGHTSKY|STAR|STARWHITE|SPACE|BRONZE|BLUEBERRY|PISTACHIO|JETBLACK|JET|MIST|ICE|GOLDEN|AZULADO|VIOLETA|COBALTO|UVA|GREENGREY|CELESTIAL|SILV|ROUGE)\b/g," ");
   k=k.replace(/[^A-Z0-9\s]/g," ").replace(/\s+/g," ").trim();
-  if(/^(IPAD|APPLE WATCH|MACBOOK|MAC|IMAC)\b/.test(k))k=k.split(" ").sort().join(" "); // el orden de las palabras no importa (WIFI MEM / MEM WIFI)
-  if(mem.length)k=k+" "+mem.sort().join("/");
+  if(mem.length)k=k.replace(/\bMEM\b/g," ").replace(/\s+/g," ").trim(); // la marca de memoria va siempre pegada a la capacidad, sin importar donde estaba en el nombre
+  if(/^(IPAD|APPLE WATCH|MACBOOK|MAC|IMAC)\b/.test(k))k=k.split(" ").sort().join(" "); // el orden de las palabras no importa (WIFI / WIFI)
+  if(mem.length)k=k+" MEM "+mem.sort().join("/");
   return (k+cg).trim();
 }
 
@@ -3578,21 +3589,35 @@ function renderCons(keepFocus){
   if(typeof r0==="function")window.render=function(){const x=r0.apply(this,arguments);try{const s=document.getElementById("sCons");if(s&&s.style.display!=="none")renderCons();const s2=document.getElementById("sPricing");if(s2&&s2.style.display!=="none")renderPricing()}catch(e){}return x};
 })();
 // ── PRICING (v42): nuestros precios vs competencia, margen y por que algo se mueve poco ──
-let PR_SCOPE="android",PR_FILT="all",PR_SLOW=2,PR_SORT="gap",PR_Q="",PR_LIM=60;
+let PR_SCOPE="android",PR_FILT="all",PR_SLOW=2,PR_SORT="gap",PR_Q="",PR_LIM=60,PR_WEEK="cur";
 const PR_TIERS=["VIP","WALAPP","VIP VIP"];
-function prDay(n){const d=new Date(MOVMAX+"T12:00:00");d.setDate(d.getDate()-n);return d.toISOString().slice(0,10)}
+function prToday(){return new Date(Date.now()-3*3600e3).toISOString().slice(0,10)}
+function prAdd(d,n){const x=new Date(d+"T12:00:00Z");x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+function prDay(n){return prAdd(prToday(),-n)}
+function prWin(){ // semana de lunes a domingo
+  const t=prToday(),mon=prAdd(t,-((new Date(t+"T12:00:00Z").getUTCDay()+6)%7));
+  let a,b,pa,pb,lab;
+  if(PR_WEEK==="prev"){a=prAdd(mon,-7);b=prAdd(mon,-1);pa=prAdd(mon,-14);pb=prAdd(mon,-8)}
+  else if(PR_WEEK==="7d"){a=prAdd(t,-6);b=t;pa=prAdd(t,-13);pb=prAdd(t,-7)}
+  else{a=mon;b=t;pa=prAdd(mon,-7);pb=prAdd(mon,-1)}
+  const f=x=>x.slice(8,10)+"/"+x.slice(5,7);
+  lab=(PR_WEEK==="cur"?"esta semana":PR_WEEK==="prev"?"semana pasada":"ultimos 7 dias")+" ("+f(a)+" a "+f(b)+")";
+  const biz=Math.max(1,diasHab(a,b<t?b:t));
+  return{a:a,b:b,pa:pa,pb:pb,lab:lab,biz:biz,short:PR_WEEK==="cur"?"en la semana":PR_WEEK==="prev"?"semana pasada":"en 7 dias"};
+}
 function prTier(l){const u=String(l||"").toUpperCase().replace(/\s+/g," ").trim();return u==="WALAP"?"WALAPP":u}
 function prStats(p){
   const k=movKey(p.name),d=MOV[k]||{v:[],c:[],st:null};
-  const c7=prDay(6),c30=prDay(29),c60=prDay(59);
+  const W=prWin(),c30=prDay(29),c60=prDay(59);
   const sum=(a,f)=>a.reduce((s,x)=>s+x.u,0);
   const V=d.v.slice().sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0),C=d.c.slice().sort((a,b)=>a.f<b.f?-1:a.f>b.f?1:0);
-  const V7=V.filter(x=>x.f>=c7),V30=V.filter(x=>x.f>=c30),VP=V.filter(x=>x.f>=c60&&x.f<c30);
+  const V7=V.filter(x=>x.f>=W.a&&x.f<=W.b),VW=V.filter(x=>x.f>=W.pa&&x.f<=W.pb),V30=V.filter(x=>x.f>=c30),VP=V.filter(x=>x.f>=c60&&x.f<c30);
   const lastV=V.length?V[V.length-1]:null,lastC=C.length?C[C.length-1]:null;
-  const u7=sum(V7),u30=sum(V30),uP=sum(VP);
+  const u7=sum(V7),uPW=sum(VW),u30=sum(V30),uP=sum(VP);
   const avg7=u7?V7.reduce((s,x)=>s+x.u*x.p,0)/u7:null;
   const tiers={};
-  if(MOV_HAS_L)PR_TIERS.forEach(t=>{const l=V.filter(x=>prTier(x.l)===t).pop();if(l)tiers[t]=l});
+  const tiersW={};
+  if(MOV_HAS_L)PR_TIERS.forEach(t=>{const l=V.filter(x=>prTier(x.l)===t).pop();if(l)tiers[t]=l;const w=V7.filter(x=>prTier(x.l)===t);if(w.length){const uu=w.reduce((a,x)=>a+x.u,0);tiersW[t]={p:w.reduce((a,x)=>a+x.u*x.p,0)/uu,u:uu}}});
   let stk=null;
   if(p.stocks&&p.stocks["COSTOS"]!==""&&p.stocks["COSTOS"]!=null&&!isNaN(+p.stocks["COSTOS"]))stk=+p.stocks["COSTOS"];
   else if(d.st!=null&&!isNaN(+d.st))stk=+d.st;
@@ -3609,9 +3634,9 @@ function prStats(p){
   const ggGap=(ref!=null&&gg!=null)?(ref-gg)/gg:null;
   const mg=(ref!=null&&costo!=null&&ref>0)?(ref-costo)/ref:null;
   const nProv=Object.keys(p.prices).filter(x=>x!=="COSTOS"&&x!=="VIP"&&x!=="GUILLE GAMES").length;
-  const diasC=lastC&&/^\d{4}-/.test(lastC.f)?Math.round((new Date(MOVMAX+"T12:00:00")-new Date(lastC.f.slice(0,10)+"T12:00:00"))/864e5):null;
+  const diasC=lastC&&/^\d{4}-/.test(lastC.f)?Math.round((new Date(prToday()+"T12:00:00Z")-new Date(lastC.f.slice(0,10)+"T12:00:00Z"))/864e5):null;
   const cob=(stk!=null&&u30>0)?stk/(u30/4.3):null; // semanas de stock
-  return{p:p,k:k,V:V,u7:u7,u30:u30,uP:uP,avg7:avg7,lastV:lastV,lastC:lastC,tiers:tiers,stk:stk,costo:costo,costoSrc:costoSrc,hoja:hoja,vip:vip,ref:ref,gg:gg,oth:oth,rivs:rivs,rmin:rmin,gap:gap,ggGap:ggGap,mg:mg,nProv:nProv,diasC:diasC,cob:cob,hasMov:!!MOV[k]};
+  return{p:p,k:k,V:V,W:W,u7:u7,uPW:uPW,u30:u30,uP:uP,tiersW:tiersW,avg7:avg7,lastV:lastV,lastC:lastC,tiers:tiers,stk:stk,costo:costo,costoSrc:costoSrc,hoja:hoja,vip:vip,ref:ref,gg:gg,oth:oth,rivs:rivs,rmin:rmin,gap:gap,ggGap:ggGap,mg:mg,nProv:nProv,diasC:diasC,cob:cob,hasMov:!!MOV[k]};
 }
 function prPos(s){
   if(s.gap===null)return{k:"sinref",t:"Sin referencia de mercado",c:"var(--muted)"};
@@ -3631,6 +3656,7 @@ function prDiag(s){ // por que se mueve poco
   let k,t,why;
   if(reciente){k="nuevo";t="Ingreso reciente";why="Se compro hace "+s.diasC+" dia"+(s.diasC===1?"":"s")+": todavia no hay semana completa para juzgarlo."}
   else if(pos.k==="alto"||pos.k==="algo"){k="precio";t="Precio alto";why="Estamos "+(s.gap*100).toFixed(1)+"% arriba del rival mas barato ("+escH(s.rmin[0])+" "+fmtRaw(s.rmin[1])+")."}
+  else if(!s.V.length&&!s.lastC&&score>=2){k="revisar";t="Sin movimientos registrados";why="No hay ninguna venta ni compra en Cianbox desde el 19/10. Puede ser un articulo parado, o estar cargado con otro nombre en Cianbox: verificalo antes de decidir."+(sig.length?" "+sig.join("; ")+".":"")}
   else if(score>=2){k="obsoleto";t="Posible obsoleto";why="Precio competitivo y aun asi no rota; ademas: "+sig.join("; ")+"."}
   else if(pos.k==="linea"||pos.k==="bajo"){k="demanda";t="Demanda baja";why="Precio "+(pos.k==="bajo"?"por debajo":"en linea con")+" el mercado y no sale: poca demanda del modelo."+(sig.length?" "+sig.join("; ")+".":"")}
   else{k="revisar";t="A revisar";why="Sin precio de rivales para comparar."+(sig.length?" "+sig.join("; ")+".":"")}
@@ -3647,31 +3673,42 @@ function prSug(s){
   return{p:t,m:m};
 }
 function prList(){
-  const gam=PR_SCOPE==="todo";
-  let L=ALL.filter(p=>{if(!gam&&isGamaAlta(p.name))return false;return p.prices["VIP"]!=null||MOV[movKey(p.name)]||(p.prices["COSTOS"]!=null)});
+  const sc=PR_SCOPE,okS=n=>sc==="todo"||(sc==="android"?!isGamaAlta(n):sc==="alta"?isGamaAlta(n):sc==="apple"?isApple(n):sc==="samsung"?isSamsungAlta(n):true);
+  let L=ALL.filter(p=>{if(!okS(p.name))return false;return p.prices["VIP"]!=null||MOV[movKey(p.name)]||(p.prices["COSTOS"]!=null)});
   L=L.map(prStats).filter(s=>s.ref!==null||s.stk>0||s.u30>0);
-  L.forEach(s=>{s.pos=prPos(s);s.slow=(s.stk||0)>=1&&s.u7<=PR_SLOW;s.dg=s.slow?prDiag(s):null;s.park=(s.slow&&s.costo!=null&&s.stk)?s.stk*s.costo:0});
+  L.forEach(s=>{s.pos=prPos(s);const thr=PR_WEEK==="cur"?PR_SLOW*Math.min(5,s.W.biz)/5:PR_SLOW;s.slow=(s.stk||0)>=1&&s.u7<=thr+1e-9;s.dg=s.slow?prDiag(s):null;s.park=(s.slow&&s.costo!=null&&s.stk)?s.stk*s.costo:0});
   return L;
 }
-function prSet(prop,v){if(prop==="scope")PR_SCOPE=v;if(prop==="filt")PR_FILT=v;if(prop==="slow")PR_SLOW=+v;if(prop==="sort")PR_SORT=v;if(prop==="q")PR_Q=v;PR_LIM=60;renderPricing(prop==="q")}
+function prSet(prop,v){if(prop==="scope")PR_SCOPE=v;if(prop==="week")PR_WEEK=v;if(prop==="filt")PR_FILT=v;if(prop==="slow")PR_SLOW=+v;if(prop==="sort")PR_SORT=v;if(prop==="q")PR_Q=v;PR_LIM=60;renderPricing(prop==="q")}
 function prMore(){PR_LIM+=60;renderPricing()}
+function prCmp(pr,ref){if(ref==null||!(ref>0))return"";const g=(pr-ref)/ref;return(g>0?"&#9650; +":"&#9660; ")+(g*100).toFixed(1)+"%"}
+function prTierStrip(s){
+  if(!MOV_HAS_L)return"";
+  const tg=pr=>s.gg!=null?'<span class="pr-tc">GG '+prCmp(pr,s.gg)+'</span>':'';
+  const tr=pr=>s.rmin?'<span class="pr-tc">rival '+prCmp(pr,s.rmin[1])+'</span>':'';
+  return'<div class="pr-ts">'+PR_TIERS.map(t=>{
+    const w=s.tiersW[t],l=s.tiers[t],pr=w?w.p:(l?l.p:null);
+    if(pr===null)return'<div class="pr-t off"><div class="pr-tn">'+t+'</div><div class="pr-tp">&mdash;</div><div class="pr-tm">sin ventas</div></div>';
+    let cls="";if(s.rmin){const g=(pr-s.rmin[1])/s.rmin[1];cls=g>0.04?"hi":g<-0.03?"lo":"ok"}
+    return'<div class="pr-t '+cls+'"><div class="pr-tn">'+t+'</div><div class="pr-tp">'+fmtRaw(pr)+'</div><div class="pr-tm">'+(w?w.u+' u. '+s.W.short:'ult. '+fDM(l.f))+'</div><div class="pr-tm">'+tg(pr)+tr(pr)+'</div></div>'}).join("")+'</div>';
+}
 function prCard(s){
   const p=s.p,pos=s.pos,sg=prSug(s);
   const chips=[];
   if(s.costo!=null)chips.push(ccChip("COSTO",fmtRaw(s.costo),"wsc",s.costoSrc==="Cianbox"?"Cianbox"+(s.lastC?" · "+fDM(s.lastC.f):""):"hoja"));
   if(s.vip!=null)chips.push(ccChip("VIP lista",fmtRaw(s.vip),"wsc",s.mg!==null?"margen "+consP(s.mg):""));
   if(s.lastV)chips.push(ccChip("Ult. venta",fmtRaw(s.lastV.p),"",fDM(s.lastV.f)+" · "+escH(consEnt(s.lastV.e).slice(0,18))));
-  if(s.avg7!=null)chips.push(ccChip("Prom. 7d",fmtRaw(s.avg7),"",s.u7+" u."));
-  PR_TIERS.forEach(t=>{const x=s.tiers[t];if(x)chips.push(ccChip(t==="WALAPP"?"WALAPP":t,fmtRaw(x.p),"",fDM(x.f)))});
+  if(s.avg7!=null)chips.push(ccChip("Prom. semana",fmtRaw(s.avg7),"",s.u7+" u."));
   if(s.gg!=null)chips.push(ccChip("GUILLE GAMES",fmtRaw(s.gg),s.ggGap!==null&&s.ggGap>0.015?"lose":(s.ggGap!==null&&s.ggGap<-0.015?"win":""),s.ggGap!==null?(s.ggGap>0?"▲ +":"▼ ")+(s.ggGap*100).toFixed(1)+"% nosotros":""));
   s.oth.slice(0,3).forEach(r=>chips.push(ccChip(r[0],fmtRaw(r[1]),"",s.ref!=null?((s.ref-r[1])/r[1]>0?"▲ +":"▼ ")+(((s.ref-r[1])/r[1])*100).toFixed(1)+"%":"")));
   const stk=s.stk!=null?s.stk+" u.":"s/d";
-  const meta="Stock "+stk+" &middot; Vendio <b>"+s.u7+" u.</b> en 7 dias ("+s.u30+" en 30)"+(s.cob!==null?" &middot; alcanza "+(s.cob<1?"menos de 1 sem.":Math.round(s.cob)+" sem."):"");
+  const meta="Stock "+stk+" &middot; Vendio <b>"+s.u7+" u.</b> "+s.W.short+" (semana anterior "+s.uPW+" u. &middot; "+s.u30+" en 30 dias)"+(s.cob!==null?" &middot; alcanza "+(s.cob<1?"menos de 1 sem.":Math.round(s.cob)+" sem."):"");
   let ex="";
   if(s.dg){const col={precio:"var(--red)",obsoleto:"#7d3c98",demanda:"var(--orange)",nuevo:"var(--blue)",revisar:"var(--muted)"}[s.dg.k];
     ex+='<div class="pr-dg" style="border-left-color:'+col+'"><b style="color:'+col+'">'+s.dg.t+'</b> &mdash; '+s.dg.why+(s.park?' <span class="cons-d">Plata parada: '+fmtU(s.park)+'</span>':'')+'</div>'}
   if(sg&&sg.p!==null)ex+='<div class="pr-sg">Sugerido: <b>'+fmtRaw(sg.p)+'</b>'+(sg.m!==null?' (margen '+consP(sg.m)+')':'')+'</div>';
   else if(sg)ex+='<div class="pr-sg" style="color:var(--red)">No conviene igualar: el rival mas barato ('+fmtRaw(sg.rival)+') deja menos de 2% de margen sobre nuestro costo ('+fmtRaw(s.costo)+').</div>';
+  ex=prTierStrip(s)+ex;
   ex+=ccCart(p);
   return ccCard({name:ccName(p.name,""),meta:meta,top:pos.t+(s.gap!==null?" ("+(s.gap>0?"+":"")+(s.gap*100).toFixed(1)+"%)":""),tc:pos.c,big:s.ref!=null?fmtRaw(s.ref):"—",chips:chips.join(""),extra:ex});
 }
@@ -3683,7 +3720,7 @@ function renderPricing(keepFocus){
   const cnt=k=>L.filter(s=>s.pos.k===k).length;
   const slow=L.filter(s=>s.slow),park=slow.reduce((a,s)=>a+s.park,0);
   const dk=k=>slow.filter(s=>s.dg.k===k).length;
-  document.getElementById("prPer").innerHTML='Ventas hasta el <b>'+fFull(MOVMAX)+'</b> · '+movFuente()+(MOV_HAS_L?'':' · <span style="color:var(--orange)">sin lista de precios por venta (VIP / WALAPP / VIP VIP): pendiente de activar</span>');
+  document.getElementById("prPer").innerHTML='Ventas hasta el <b>'+fFull(MOVMAX)+'</b> &middot; <b>'+prWin().lab+'</b> · '+movFuente()+(MOV_HAS_L?'':' · <span style="color:var(--orange)">sin lista de precios por venta (VIP / WALAPP / VIP VIP): pendiente de activar</span>');
   document.getElementById("prKpi").innerHTML=[
     ["Analizados",L.length,"var(--text)","all"],["Precio alto",cnt("alto")+cnt("algo"),"var(--red)","alto"],["Precio bajo",cnt("bajo"),"var(--orange)","bajo"],
     ["Se mueven poco",slow.length,"#7d3c98","slow"],["Plata parada",fmtU(park),"#7d3c98","slow"]
@@ -3700,8 +3737,9 @@ function renderPricing(keepFocus){
   const so={gap:(a,b)=>(b.gap===null?-9:b.gap)-(a.gap===null?-9:a.gap),park:(a,b)=>b.park-a.park,ventas:(a,b)=>b.u7-a.u7,stock:(a,b)=>(b.stk||0)-(a.stk||0),margen:(a,b)=>(a.mg===null?9:a.mg)-(b.mg===null?9:b.mg)};
   R.sort(so[PR_SORT]||so.gap);
   document.getElementById("prCtl").innerHTML='<div class="sw" style="flex:1;min-width:200px"><span class="si">&#128269;</span><input type="text" id="prQ" placeholder="Filtrar por nombre..." value="'+escH(PR_Q)+'" oninput="prSet(\'q\',this.value)" autocomplete="off"></div>'
-    +'<select onchange="prSet(\'scope\',this.value)"><option value="android"'+(PR_SCOPE==="android"?" selected":"")+'>Sin gama alta ni iPhone</option><option value="todo"'+(PR_SCOPE==="todo"?" selected":"")+'>Incluir gama alta</option></select>'
-    +'<select onchange="prSet(\'slow\',this.value)">'+[0,1,2,3,5].map(n=>'<option value="'+n+'"'+(PR_SLOW===n?" selected":"")+'>Se mueve poco: '+(n===0?"0 u.":"hasta "+n+" u.")+' / semana</option>').join("")+'</select>'
+    +'<select onchange="prSet(\'scope\',this.value)"><option value="android"'+(PR_SCOPE==="android"?" selected":"")+'>Sin gama alta</option><option value="alta"'+(PR_SCOPE==="alta"?" selected":"")+'>Solo gama alta</option><option value="apple"'+(PR_SCOPE==="apple"?" selected":"")+'>Solo Apple</option><option value="samsung"'+(PR_SCOPE==="samsung"?" selected":"")+'>Solo Samsung alta</option><option value="todo"'+(PR_SCOPE==="todo"?" selected":"")+'>Todo (con gama alta)</option></select>'
+    +'<select onchange="prSet(\'week\',this.value)"><option value="cur"'+(PR_WEEK==="cur"?" selected":"")+'>Esta semana (lunes a hoy)</option><option value="prev"'+(PR_WEEK==="prev"?" selected":"")+'>Semana pasada (lunes a domingo)</option><option value="7d"'+(PR_WEEK==="7d"?" selected":"")+'>Ultimos 7 dias</option></select>'
+    +'<select onchange="prSet(\'slow\',this.value)">'+[0,1,2,3,5].map(n=>'<option value="'+n+'"'+(PR_SLOW===n?" selected":"")+'>Se mueve poco: '+(n===0?"0 u.":"hasta "+n+" u.")+' por semana</option>').join("")+'</select>'
     +'<select onchange="prSet(\'sort\',this.value)"><option value="gap"'+(PR_SORT==="gap"?" selected":"")+'>Orden: mas caro vs rival</option><option value="park"'+(PR_SORT==="park"?" selected":"")+'>Orden: plata parada</option><option value="ventas"'+(PR_SORT==="ventas"?" selected":"")+'>Orden: mas vendidos 7d</option><option value="stock"'+(PR_SORT==="stock"?" selected":"")+'>Orden: mas stock</option><option value="margen"'+(PR_SORT==="margen"?" selected":"")+'>Orden: menor margen</option></select>';
   root.innerHTML=(R.length?'<div class="cards">'+R.slice(0,PR_LIM).map(prCard).join("")+'</div>'+(R.length>PR_LIM?'<div style="text-align:center;margin:14px"><button class="cons-clr" onclick="prMore()">Ver mas ('+(R.length-PR_LIM)+' restantes)</button></div>':''):'<div class="cons-empty">No hay articulos con ese filtro.</div>')
     +'<div class="cons-note">Precio nuestro = lista VIP de la hoja (si no hay, la ultima venta). Competencia = rivales elegidos en "VIP vs Rivales" (incluye Guille Games, salvo iPhone). Alto = +4% o mas sobre el rival mas barato; bajo = 3% o mas por debajo. Costo = ultima compra en Cianbox (si no hay, hoja COSTOS). "Se mueve poco" cuenta ventas de los ultimos 7 dias con stock disponible. El diagnostico es una guia: precio alto si estamos arriba del mercado; posible obsoleto si el precio es competitivo y ademas hay 2 o mas senales (sin ventas, ventas cayendo, sin reposicion, nadie lo lista).</div>';
