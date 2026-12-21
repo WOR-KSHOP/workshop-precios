@@ -2503,12 +2503,42 @@ function cmpPriceOf(l){
     const v=toN(m[2]),h=m[1].toUpperCase();
     // sin "$": un 64/128/256/512 sin memoria escrita antes es la memoria ("A17 128"), y un numero chico tras IPHONE/PS/NOTE... es el modelo, no el precio
     if([32,64,128,256,512,1024].indexOf(v)>-1&&!/\d\s*\/\s*\d|\d\s*GB/.test(h))return null;
+    if(v<20&&/\b(32|64|128|256|512)\b|\d\s*GB/.test(h))return null;
     if(v<20&&/\b(IPHONE|IPAD|PS|PLAYSTATION|WATCH|SERIES|NOTE|REDMI|POCO|GALAXY|S|A|G|M|X|F|C|E)$/.test(h))return null;
     return{i:m[1].length,len:l.length-m[1].length,v:v};
   }
   return null;
 }
-const CMP_QUOTE=/^(SAMSUNG|MOTOROLA|XIAOMI|NOKIA|IPHONE|APPLE|INFINIX|TCL|ZTE|HONOR|REALME|TECNO|JOYSTICK|TABLET|PLAYSTATION|GALAXY|MOTO|REDMI|POCO|PIXEL|NOTE|EDGE|SMART|SPARK|WATCH|AIRPODS|MACBOOK|IPAD|MAC|PS\d|CARGADOR)\b|\b[A-Z]{1,2}\d{1,3}[A-Z]?\b|\d\s*GB\b/;
+const CMP_RAM=[1,2,3,4,6,8,12,16,24],CMP_ROM=[16,32,64,128,256,512,1024];
+// lee la memoria como la escriba cada uno: 4/128, 128/4, 4GB/128GB, 4+128, 128GB 4GB RAM, 4 RAM 128, 4+4/128, 1TB... y la deja como "4/128GB"
+function cmpMem(str){
+  let s=" "+String(str||"").toUpperCase()+" ",ram=0,rom=0;
+  const tb=(n,u)=>u==="TB"?n*1024:n;
+  s=s.replace(/(\d{1,2})\s*(?:GB)?\s*\+\s*\d{1,2}\s*(?:GB)?\s*(?=\/)/g,"$1");
+  const re=/(?<![A-Z\d.])(\d{1,4})\s*(GB|TB)?\s*([\/+\-]|\s)\s*(\d{1,4})\s*(GB|TB)?(?![A-Z\d])/g;
+  let m,pre="",last=0;
+  while((m=re.exec(s))){
+    const x=tb(+m[1],m[2]),y=tb(+m[4],m[5]),lo=Math.min(x,y),hi=Math.max(x,y);
+    let ok=CMP_RAM.indexOf(lo)>-1&&CMP_ROM.indexOf(hi)>-1;
+    if(ok&&/\s/.test(m[3])&&!m[2]&&!m[5]){ // "G06 4 128": solo si lo que va antes no es una serie ("REDMI 12 128", "NOTE 17 128")
+      const w=s.slice(0,m.index).trim().split(" ").pop();
+      if(/^(REDMI|NOTE|POCO|IPHONE|IPAD|PS|WATCH|SERIES|S|A|G|M|X|F|C|E|EDGE|SMART|SPARK|HOT|PAD|AIRPODS|GALAXY|MOTO)$/.test(w))ok=false;
+    }
+    if(ok){pre+=s.slice(last,m.index)+" ";last=m.index+m[0].length;ram=lo;rom=hi;break}
+    re.lastIndex=m.index+m[1].length;
+  }
+  s=pre+s.slice(last);
+  if(!rom){
+    s=s.replace(/(?<![A-Z\d.])(\d{1,2})\s*(?:GB\s*)?RAM\b/,function(m,a){if(CMP_RAM.indexOf(+a)<0)return m;ram=+a;return" "});
+    s=s.replace(/(?<![A-Z\d.])(\d{1,4})\s*(GB|TB)\b/,function(m,a,u){const v=tb(+a,u);if(CMP_ROM.indexOf(v)<0)return m;rom=v;return" "});
+    if(!rom)s=s.replace(/(?<![A-Z\d.])(32|64|128|256|512)(?![A-Z\d])(?=\s*(?:[45]G)?\s*$)/,function(m,a){rom=+a;return" "});
+  }
+  const rest=s.replace(/\b(RAM|ROM)\b/g," ").replace(/\s+/g," ").trim();
+  const romTxt=rom>=1024?(rom/1024)+"TB":rom+"GB";
+  return{ram,rom,rest,mem:rom?(ram?ram+"/":"")+romTxt:""};
+}
+function cmpNormMem(str){const m=cmpMem(str);return m.rom?(m.rest+" "+m.mem).trim():String(str||"")}
+const CMP_QUOTE=/^(SAMSUNG|MOTOROLA|XIAOMI|NOKIA|IPHONE|APPLE|INFINIX|TCL|ZTE|HONOR|REALME|TECNO|JOYSTICK|TABLET|PLAYSTATION|GALAXY|MOTO|REDMI|POCO|PIXEL|NOTE|EDGE|SMART|SPARK|WATCH|AIRPODS|MACBOOK|IPAD|MAC|PS\d|CARGADOR)\b|\b[A-Z]{1,5}\d{1,3}[A-Z]?\b|\d\s*GB\b/;
 function cmpParse(txt){
   const out=[];let brand="",used=false,hdrTxt="";
   String(txt||"").split(/\r?\n/).forEach(raw=>{
@@ -2537,6 +2567,7 @@ function cmpParse(txt){
     let head=headRaw.replace(/[*_~]/g,"").replace(/\([^)]*\)/g," ").replace(/[-–—:|]+\s*$/,"").replace(/\s+/g," ").trim().toUpperCase();
     let qty=0;
     if(quote)head=head.replace(/(?:^|\s)(?:[X×]\s*(\d{1,4})|(\d{1,4})\s*(?:U|UN|UNID|UNIDADES|UDS)\.?)\s*$/,function(m0,a,b){qty=+(a||b);return" "}).replace(/\s+/g," ").trim();
+    if(quote||!/\d\s*(?:GB|TB)\b/.test(head))head=cmpNormMem(head); // las listas que ya escriben "4GB/128GB" se leen como antes
     if(head.length<2)return;
     const flags=[];
     if(/NACIONAL/.test(full))flags.push("Nacional");
@@ -2590,11 +2621,18 @@ function cmpParts(k){
 }
 // busca todos los articulos del catalogo que coinciden con lo pedido (con o sin marca, con la memoria entera o solo el almacenamiento)
 function cmpFind(r){
-  const nm=String(r.nm||"").toUpperCase().replace(/\b(\d{1,2})\s*\/\s*(\d{2,4})\b(?!\s*GB)/g,"$1/$2GB"),q=cmpParts(mkKey0(nn(nm)));
+  const nm=String(r.nm||"").toUpperCase(),mm=cmpMem(nm);
+  const q=cmpParts(mkKey0(nn(mm.rest)));
   const qt=q.model.split(" ").filter(Boolean);
-  // "A17 128": un 32/64/128/256/512 suelto al final es el almacenamiento
-  if(!q.mem&&qt.length>1&&["32","64","128","256","512"].indexOf(qt[qt.length-1])>-1)q.mem=qt.pop();
   if(!qt.length)return[];
+  const memQ=mm.rom?(mm.ram?mm.ram+"/":"")+mm.rom:"";
+  const L0=cmpFindWith(nm,qt,memQ);
+  if(L0.length||!memQ)return L0;
+  // esa memoria no existe en el catalogo: mostrar las demas versiones del modelo
+  const L1=cmpFindWith(nm,qt,"");L1.forEach(x=>x.otra=true);return L1;
+}
+function cmpFindWith(nm,qt,memQ){
+  const q={mem:memQ};
   const g=(nm.match(/\b([45])G\b/)||[])[1],sc=/S\s*\/\s*CARG|SIN\s+CARG/.test(nm);
   const best={};
   ALL.forEach(p=>{
@@ -2664,7 +2702,7 @@ function cmpRun(){
   try{localStorage.setItem("ws_cmp_txt",txt);localStorage.setItem("ws_cmp_nom",nom)}catch(e){}
   const nomU=nom.toUpperCase();
   const raw=cmpParse(txt),g={},rows=[];
-  raw.forEach(r=>{const k=mkKey(r.nm)+"|"+r.price+"|"+r.cur+"|"+r.used;if(g[k]){const q=g[k];r.cols.forEach(c=>{if(!q.cols.includes(c))q.cols.push(c)});r.flags.forEach(f=>{if(!q.flags.includes(f))q.flags.push(f)});if(r.color&&!q.color)q.color=r.color;q.n++}else{g[k]=r;rows.push(r)}});
+  raw.forEach(r=>{const k=r.quote?"Q|"+(function(p){return p.model+"|"+p.mem+"|"+p.tag})(cmpParts(mkKey0(nn(r.nm)))):mkKey(r.nm)+"|"+r.price+"|"+r.cur+"|"+r.used;if(g[k]){const q=g[k];q.q=(q.q||0)+(r.q||0);r.cols.forEach(c=>{if(!q.cols.includes(c))q.cols.push(c)});r.flags.forEach(f=>{if(!q.flags.includes(f))q.flags.push(f)});if(r.color&&!q.color)q.color=r.color;q.n++}else{g[k]=r;rows.push(r)}});
   CMP.nRaw=raw.length;
   CMP.rows=rows.map(r=>cmpCompare(r,nomU));
   CMP.f="todos";
@@ -2732,9 +2770,10 @@ function cmpQuoteCard(o){
   if(!o.cands||!o.cands.length){
     return h+'<div class="cm-v cotizar">No est&aacute; en el cat&aacute;logo: ped&iacute; precio a los proveedores</div>'+(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+'</div>';
   }
-  const one=o.cands.length===1;
-  if(one){const c=o.cands[0].c;h+='<div class="cm-v cotizar">'+(c.best?'Mejor costo: '+escH(c.best[0])+' '+fmtRaw(c.best[1])+' &middot; '+c.sup.length+' proveedor'+(c.sup.length===1?'':'es'):'Sin precios de proveedores en el cat&aacute;logo')+(c.mgGG!==null?' &middot; vs Guille Games '+cmpPct(c.mgGG):'')+'</div>'}
-  else h+='<div class="cm-v cotizar">'+o.cands.length+' versiones del cat&aacute;logo: afin&aacute; la memoria para quedarte con una</div>';
+  const one=o.cands.length===1,otra=!!o.cands[0].otra;
+  if(otra)h+='<div class="cm-v cotizar">No encontr&eacute; esa memoria. Estas son las versiones que hay de ese modelo:</div>';
+  else if(one){const c=o.cands[0].c;h+='<div class="cm-v cotizar">'+(c.best?'Mejor costo: '+escH(c.best[0])+' '+fmtRaw(c.best[1])+' &middot; '+c.sup.length+' proveedor'+(c.sup.length===1?'':'es'):'Sin precios de proveedores en el cat&aacute;logo')+(c.mgGG!==null?' &middot; vs Guille Games '+cmpPct(c.mgGG):'')+'</div>'}
+  if(!otra&&!one)h+='<div class="cm-v cotizar">'+o.cands.length+' versiones del cat&aacute;logo: afin&aacute; la memoria para quedarte con una</div>';
   if(fl)h+='<div class="cm-s">'+escH(fl)+'</div>';
   o.cands.forEach(x=>{
     const c=x.c;let chips="";
@@ -2760,8 +2799,9 @@ function cmpWaText(){
     Q.forEach(o=>{
       const qq=o.q?" x"+o.q:"";
       if(!o.cands||!o.cands.length){t+="📱 "+short(o)+qq+" — no esta en el catalogo, pedir precio\n";return}
+      if(o.cands[0].otra)t+="⚠️ "+short(o)+qq+" — esa memoria no esta, versiones que hay:\n";
       o.cands.forEach(x=>{
-        const c=x.c,nmx=o.cands.length>1?x.p.name.replace(/^(MOTOROLA|SAMSUNG|XIAOMI)\s+/,"").replace(/(\d\s*GB)\b.*$/,"$1")+(/S\s*\/\s*CARG/.test(x.p.name)?" S/CARG":""):short(o);
+        const c=x.c,nmx=o.cands.length>1||o.cands[0].otra?x.p.name.replace(/^(MOTOROLA|SAMSUNG|XIAOMI)\s+/,"").replace(/(\d\s*GB)\b.*$/,"$1")+(/S\s*\/\s*CARG/.test(x.p.name)?" S/CARG":""):short(o);
         t+="📱 "+nmx+qq+" — "+(c.best?"mejor "+c.best[0]+" "+u(c.best[1]):"sin precio")+(c.sup.length>1?" | "+c.sup.slice(1,4).map(s=>s[0]+" "+u(s[1])).join(" | "):"")+(c.GG?" | GG "+u(c.GG)+(c.mgGG!==null?" ("+cmpPct(c.mgGG)+")":""):"")+(c.V?" | VIP "+u(c.V):"")+"\n";
       });
     });
