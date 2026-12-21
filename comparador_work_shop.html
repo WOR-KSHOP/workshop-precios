@@ -393,7 +393,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v53</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v55</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -1353,6 +1353,8 @@ function mkKey0(name){
   // "C/CARGADOR" es el mismo articulo que el modelo base (en Cianbox es un solo producto); "S/CARGADOR" sigue siendo aparte
   let cg="";
   if(/\bS\s*\/\s*CARG|\bSIN\s+CARG/.test(k))cg=" SCARG";
+  // "NUEVO SIN SELLAR", "SELLADO", "SIN ABRIR", "CAJA CERRADA": es el equipo nuevo de siempre (OPENBOX / CAJA ABIERTA / CAJA ROTA siguen siendo aparte)
+  k=k.replace(/\b(?:NUEV[OA]S?\s+)?SIN\s+SELLAR\b|\b(?:NUEV[OA]S?\s+)?SELLAD[OA]S?\b|\b(?:NUEV[OA]S?\s+)?SIN\s+ABRIR\b|\bCAJA\s+CERRADA\b|\bNUEV[OA]S?\b|\bNEW\b/g," ");
   const mem=[];
   // 1TB = 1024GB (se escribe "12GB/1TB", "12/1TB", "1TB 12 RAM" o "1TB")
   k=k.replace(/\b(\d{1,2})\s*(?:GB)?\s*\/\s*(\d+)\s*TB\b/g,function(_,a,b){return a+"/"+(parseInt(b)*1024)+"GB"});
@@ -1684,9 +1686,29 @@ async function loadStock(force,patient){ // patient: espera hasta 45 s a Cianbox
   err=err?err+"Se muestra la ultima copia de la planilla.":"";
   stkSet(rows.slice(1).filter(r=>cl(r[0])).map(r=>({n:cl(r[0]),s:numAR(r[1]),r:numAR(r[2]),d:numAR(r[3]),o:cl(r[5])})),cl((rows[1]||[])[7]),false,err);
 }
+// nombre de Cianbox ("MOTOROLA MOTO G24 128 GB 4 RAM - IMPORTADO") al estilo de las listas ("MOTOROLA G24 4/128GB IMPORTADO")
+function cbPretty(n){
+  let k=String(n||"").toUpperCase().replace(/\s+/g," ").trim();
+  k=k.replace(/^(MOTOROLA)\s+MOTO\s+/,"$1 ").replace(/\bGALAXY\s+/,"");
+  const r=k.replace(/\b(\d{2,4})\s*GB\s*(?:-\s*)?(\d{1,2})\s*(?:GB\s*)?(?:RAM)?\b/,function(_,rom,ram){return +ram<=24?ram+"/"+rom+"GB":_});
+  k=r;
+  return k.replace(/\s+-\s+/g," ").replace(/\bRAM\b/g,"").replace(/\s+/g," ").trim();
+}
 function applyStock(){
   if(!INTERNO||!STK.rows.length)return;
-  ALL.forEach(p=>{const m=stkFind(p.name);if(m){p.cb=m;p.stocks["COSTOS"]=m.d}else{delete p.cb;delete p.stocks["COSTOS"]}});
+  ALL=ALL.filter(p=>!p.stub); // los articulos "solo Cianbox" se recalculan en cada lectura de stock
+  const used=new Set();
+  ALL.forEach(p=>{const m=stkFind(p.name);if(m){p.cb=m;p.stocks["COSTOS"]=m.d;used.add(m)}else{delete p.cb;delete p.stocks["COSTOS"]}});
+  // Articulos que Cianbox tiene en stock y no estan en ninguna lista (ej: comprado a un proveedor sin lista cargada): aparecen igual, sin precios
+  const byKey={};ALL.forEach(p=>{const k=mkKeyRO(p.name);(byKey[k]=byKey[k]||[]).push(p)});
+  Object.keys(STK.map).forEach(k=>{
+    const m=STK.map[k];if(used.has(m)||!(m.s>0))return;
+    const nm=cbPretty((m.n&&m.n[0])||k);
+    // antes de crearlo, se prueba con la clave del catalogo (nombres de Cianbox que se escriben distinto, ej. sin "5G")
+    const c=(byKey[mkKeyRO(nm)]||[]).find(p=>!p.cb);
+    if(c){c.cb=m;c.stocks["COSTOS"]=m.d;used.add(m);return}
+    ALL.push({name:nm,color:"",prices:{},stocks:{COSTOS:m.d},cb:m,stub:true});
+  });
 }
 async function refreshStock(manual){
   if(STK_BUSY||!INTERNO||!ALL.length)return;STK_BUSY=true;
@@ -1835,8 +1857,8 @@ function best(p){
   const w=e.filter(([,v])=>v===m).map(([k])=>k);
   return{price:m,pr:w.join(" / "),isWS:w.includes("COSTOS"),all:w}
 }
-function fmt(p){return"u$"+(p*(1+MAR)).toFixed(2).replace(/\.00$/,"").replace(/\B(?=(\d{3})+(?!\d))/g,".")}
-function fmtRaw(p){return"u$"+p.toFixed(2).replace(/\.00$/,"").replace(/\B(?=(\d{3})+(?!\d))/g,".")}
+function fmt(p){if(p==null)return"—";return"u$"+(p*(1+MAR)).toFixed(2).replace(/\.00$/,"").replace(/\B(?=(\d{3})+(?!\d))/g,".")}
+function fmtRaw(p){if(p==null)return"—";return"u$"+p.toFixed(2).replace(/\.00$/,"").replace(/\B(?=(\d{3})+(?!\d))/g,".")}
 function sheetUrl(provName){const sh=SH.find(s=>s.n===provName);return sh?`https://docs.google.com/spreadsheets/d/${SID}/edit#gid=${sh.g}`:null}
 
 function updStats(){
@@ -1886,7 +1908,7 @@ function render(){
   if(!f.length){document.getElementById("pList").innerHTML=strip+'<div class="es"><div style="font-size:36px;margin-bottom:12px">&#128269;</div>Sin resultados</div>';return}
   document.getElementById("pList").innerHTML=strip+f.map(p=>{
     const b=best(p);
-    const lbl=b.isWS?"&#129001; COSTOS":"&#128308; "+b.pr;
+    const lbl=p.stub?"&#9898; SIN PRECIO EN LISTAS":(b.isWS?"&#129001; COSTOS":"&#128308; "+b.pr);
     const wsSt=p.cb?"Disponible: "+p.cb.d+" u. (stock "+p.cb.s+(p.cb.r?", reservado "+p.cb.r:"")+")"+(p.cb.r&&p.cb.o.length?" · Reservado a: "+p.cb.o.join("; "):""):(p.stocks&&p.stocks["COSTOS"]?"STOCK: "+p.stocks["COSTOS"]:"");
     const chips=Object.entries(p.prices).sort(([,a],[,b])=>a-b).map(([pv,pr])=>{
       const iw=b.all.includes(pv);const iws=pv==="COSTOS";
@@ -1897,7 +1919,7 @@ function render(){
       return'<span class="'+cls+'"><span class="cn">'+pv+'</span><span class="cp">'+fmtRaw(pr)+"</span>"+stk+linkIcon+"</span>"
     }).join("");
     const stag=MAR>0?'<span class="stag">Venta: '+fmt(b.price)+"</span>":"";
-    const meta=[p.color,wsSt].filter(Boolean).join(" · ");
+    const meta=[p.stub?"Solo en Cianbox: ningun proveedor ni COSTOS/VIP lo listan":"",p.color,wsSt].filter(Boolean).join(" · ");
     const ct=p.name+(p.color?" - "+p.color:"")+" -> "+b.pr+": "+fmtRaw(b.price);
     const entrHtml=getEntrandoHtml(p.name);
     const histCh=Object.keys(HIST).length?getHistChange(p.name):null;
@@ -2645,7 +2667,7 @@ function cmpPrecioCli(cost){return Math.ceil(cost*(1+(CMP.mg===undefined?cmpMgGe
 function cmpFreshPaint(){const e=document.getElementById("cmpFresh");if(e)e.innerHTML=INTERNO?huFreshHtml():""}
 
 // equivalencias: "A17 NUEVO" = A17 4G 4/128 (se guardan en este navegador)
-function synKey(nm){const p=cmpParts(mkKey0(nn(cmpNormMem(String(nm||"").toUpperCase()))));return p.model+"|"+p.mem+"|"+p.tag}
+function synKey(nm){return nn(cmpNormMem(String(nm||"").toUpperCase())).replace(/\s+/g," ").trim()}
 function synGet(){try{return JSON.parse(localStorage.getItem("ws_syn")||"{}")||{}}catch(e){return{}}}
 function synPut(o){try{localStorage.setItem("ws_syn",JSON.stringify(o))}catch(e){}}
 function synFind(nm){
@@ -2744,7 +2766,7 @@ function cmpQuoteCard(o,idx){
       +huNoteHtml(x.k)
       +(c.best?cartBar(x.p,o.q||1,'card'):'')+'</div>';
   });
-  if(otra)h+=synBox();
+  if(otra||o.cands.length>1)h+=synBox();
   return h+'</div>';
 }
 // pasa al pedido lo cotizado: el mejor proveedor de cada articulo que quedo en una sola version
