@@ -387,7 +387,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v50</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v51</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -2638,7 +2638,12 @@ function cmpFindWith(nm,qt,memQ){
   ALL.forEach(p=>{
     const k=mkKey(p.name),c=cmpParts(k),ct=c.model.split(" ").filter(Boolean);
     if(!qt.every(t=>ct.indexOf(t)>-1))return;
-    if(q.mem){const qm=q.mem.split("/"),cm=c.mem?c.mem.split("/"):[];if(qm.length>1?c.mem!==q.mem:cm.indexOf(qm[0])<0)return}
+    if(q.mem){
+      const qm=q.mem.split("/"),cm=c.mem?c.mem.split("/"):[];
+      // nombres de Cianbox tipo "G06 128GB 4 RAM": el almacenamiento queda como memoria y la RAM suelta en el nombre
+      const ok=qm.length>1?(c.mem===q.mem||(cm.length===1&&cm[0]===qm[1]&&ct.indexOf(qm[0])>-1)):cm.indexOf(qm[0])>-1;
+      if(!ok)return;
+    }
     if(g&&/[45]G/.test(c.tag)&&c.tag.indexOf(g+"G")<0)return;
     if(sc&&c.tag.indexOf("SCARG")<0)return;
     const x={p,k,t:ct.length-qt.length,np:Object.keys(p.prices).length};
