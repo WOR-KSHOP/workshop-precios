@@ -375,7 +375,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .cm-k div.on{border-color:var(--accent,#2f5bea);background:var(--accent-l,#eaf0fe)}
 .cm-k b{display:block;font-size:20px;line-height:1.1}.cm-k span{font-size:11px;color:var(--muted)}
 .cm-c{background:#fff;border:1px solid var(--border);border-left:4px solid var(--border);border-radius:8px;padding:9px 12px;margin-bottom:8px}
-.cm-c.mejor{border-left-color:var(--green)}.cm-c.igual{border-left-color:var(--yellow)}.cm-c.caro{border-left-color:var(--red)}.cm-c.sin,.cm-c.sinref{border-left-color:#9aa3af}.cm-c.usado{border-left-color:#7d3c98}
+.cm-c.mejor{border-left-color:var(--green)}.cm-c.igual{border-left-color:var(--yellow)}.cm-c.caro{border-left-color:var(--red)}.cm-c.sin,.cm-c.sinref{border-left-color:#9aa3af}.cm-c.usado{border-left-color:#7d3c98}.cm-c.cotizar{border-left-color:#2563eb}.cm-v.cotizar{color:#2563eb}.cm-sub{margin-top:7px;padding-top:6px;border-top:1px dashed var(--border)}.cm-sub:first-of-type{border-top:0;padding-top:0}
 .cm-h{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
 .cm-n{font-weight:700;font-size:13.5px}.cm-p{font-weight:800;font-size:15px}
 .cm-v{font-size:12px;font-weight:700;margin-top:3px}.cm-v.mejor{color:var(--green)}.cm-v.igual{color:var(--yellow)}.cm-v.caro{color:var(--red)}.cm-v.sin,.cm-v.sinref{color:var(--muted)}.cm-v.usado{color:#7d3c98}
@@ -387,7 +387,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v49</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v50</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -619,16 +619,16 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
   </div>
 
   <div id="sComparar" style="display:none">
-    <div class="cons-hd"><div class="cons-ttl">Comparar lista</div><div class="cons-d">Peg&aacute; una lista de un proveedor u ofertas en texto y se compara con tus costos, el VIP y el resto de proveedores</div></div>
+    <div class="cons-hd"><div class="cons-ttl">Comparar lista</div><div class="cons-d">Peg&aacute; una lista (con precio, para compararla) o solo los art&iacute;culos que te piden (sin precio, para ver el costo de cada proveedor)</div></div>
     <div class="cm-in">
       <div class="cm-row">
-        <input type="text" id="cmpNom" list="cmpNomL" placeholder="Qui&eacute;n la manda (ej: SERVICELL)" autocomplete="off">
+        <input type="text" id="cmpNom" list="cmpNomL" placeholder="Qui&eacute;n la manda (opcional, ej: SERVICELL)" autocomplete="off">
         <datalist id="cmpNomL"></datalist>
         <button class="cm-btn pri" onclick="cmpRun()">Comparar</button>
         <button class="cm-btn" onclick="cmpClear()">Limpiar</button>
         <span class="cons-d" id="cmpInfo"></span>
       </div>
-      <textarea id="cmpTxt" placeholder="Peg&aacute; ac&aacute; la lista tal cual te la mandan, por ejemplo:&#10;■ MOTOROLA&#10;G06 4GB/128GB $142 USD (AZUL/VERDE) CON NFC *NACIONAL*&#10;■ SAMSUNG&#10;A17 4GB/128GB $190 USD (NEGRO/CELESTE)"></textarea>
+      <textarea id="cmpTxt" placeholder="Con precio (compara):&#10;■ MOTOROLA&#10;G06 4GB/128GB $142 USD&#10;&#10;Sin precio (cotiza, no hace falta proveedor):&#10;A17 4/128 x10&#10;NOTE 17 8/256&#10;G86 POWER"></textarea>
     </div>
     <div id="cmpOut"></div>
   </div>
@@ -2499,9 +2499,16 @@ function cmpPriceOf(l){
   if(m)return{i:m.index,len:m[0].length,v:toN(m[1])};
   // pegado desde Excel: sin "$", la descripcion y despues el precio como ultimo numero suelto
   m=l.match(/^(.*[A-Za-z].*?)[\s\t]+(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:USD|U\$S|DOLARES)?\s*$/i);
-  if(m)return{i:m[1].length,len:l.length-m[1].length,v:toN(m[2])};
+  if(m){
+    const v=toN(m[2]),h=m[1].toUpperCase();
+    // sin "$": un 64/128/256/512 sin memoria escrita antes es la memoria ("A17 128"), y un numero chico tras IPHONE/PS/NOTE... es el modelo, no el precio
+    if([32,64,128,256,512,1024].indexOf(v)>-1&&!/\d\s*\/\s*\d|\d\s*GB/.test(h))return null;
+    if(v<20&&/\b(IPHONE|IPAD|PS|PLAYSTATION|WATCH|SERIES|NOTE|REDMI|POCO|GALAXY|S|A|G|M|X|F|C|E)$/.test(h))return null;
+    return{i:m[1].length,len:l.length-m[1].length,v:v};
+  }
   return null;
 }
+const CMP_QUOTE=/^(SAMSUNG|MOTOROLA|XIAOMI|NOKIA|IPHONE|APPLE|INFINIX|TCL|ZTE|HONOR|REALME|TECNO|JOYSTICK|TABLET|PLAYSTATION|GALAXY|MOTO|REDMI|POCO|PIXEL|NOTE|EDGE|SMART|SPARK|WATCH|AIRPODS|MACBOOK|IPAD|MAC|PS\d|CARGADOR)\b|\b[A-Z]{1,2}\d{1,3}[A-Z]?\b|\d\s*GB\b/;
 function cmpParse(txt){
   const out=[];let brand="",used=false,hdrTxt="";
   String(txt||"").split(/\r?\n/).forEach(raw=>{
@@ -2511,20 +2518,25 @@ function cmpParse(txt){
     let ult="";
     l=l.replace(/\bULTIMOS?\s*(\d+)\s*!*/i,(m0,n)=>{ult=n;return" "}).replace(/\s+/g," ").trim();
     if(ult&&!l){if(out.length){const q=out[out.length-1];q.flags.push("Ultimos "+ult+(q.cols[0]?" ("+q.cols[0]+")":""))}return}
-    const pm=cmpPriceOf(l);
+    let pm=cmpPriceOf(l),quote=false;
     if(!pm||!pm.v){
       const hd=l.replace(/[*_~]/g,"").trim().toUpperCase();
       const mb=hd.match(CMP_HDR);
-      if(mb&&hd.length<=48&&hd.split(/\s+/).length<=6&&!/\d{2,}/.test(hd.replace(/A\+/,""))){brand=mb[1]==="TABLETS"?"TABLET":(mb[1]==="APPLE"?"IPHONE":mb[1]);used=/TEST|GRADO|USAD|REACOND|OPEN BOX|SEMI/.test(hd);hdrTxt=hd}
-      return;
+      const rest=mb?hd.slice(mb[0].length).replace(/A\+/,""):"";
+      if(mb&&hd.length<=48&&hd.split(/\s+/).length<=6&&!/\d{2,}/.test(hd.replace(/A\+/,""))&&!/\d/.test(rest)){brand=mb[1]==="TABLETS"?"TABLET":(mb[1]==="APPLE"?"IPHONE":mb[1]);used=/TEST|GRADO|USAD|REACOND|OPEN BOX|SEMI/.test(hd);hdrTxt=hd;return}
+      // sin precio: si parece un equipo (marca, modelo tipo A17/G06/PS5, memoria en GB) es un articulo a cotizar
+      if(!CMP_QUOTE.test(hd)||!/[A-Z]/.test(hd)||hd.length>70)return;
+      pm={i:l.length,len:0,v:null};quote=true;
     }
     const price=pm.v;
-    if(!(price>=5))return;
+    if(!quote&&!(price>=5))return;
     const full=l.toUpperCase();
     let cur=/\bARS\b|PESOS|\bAR\$/.test(full)?"ARS":"USD";
     if(cur==="USD"&&price>5000)cur="ARS"; // un celular no vale mas de u$5000: es un precio en pesos
     const headRaw=l.slice(0,pm.i);
     let head=headRaw.replace(/[*_~]/g,"").replace(/\([^)]*\)/g," ").replace(/[-–—:|]+\s*$/,"").replace(/\s+/g," ").trim().toUpperCase();
+    let qty=0;
+    if(quote)head=head.replace(/(?:^|\s)(?:[X×]\s*(\d{1,4})|(\d{1,4})\s*(?:U|UN|UNID|UNIDADES|UDS)\.?)\s*$/,function(m0,a,b){qty=+(a||b);return" "}).replace(/\s+/g," ").trim();
     if(head.length<2)return;
     const flags=[];
     if(/NACIONAL/.test(full))flags.push("Nacional");
@@ -2543,7 +2555,7 @@ function cmpParse(txt){
     if(mm&&!/OPEN|NEW|USAD|CARGADOR|BOX/.test(mm[2]))ctail=mm[2].trim();
     const nmShow=ctail?nm.slice(0,nm.length-ctail.length).trim():nm;
     if(ult)flags.push("Ultimos "+ult+(ctail?" ("+ctail+")":""));
-    out.push({raw:raw.trim(),nm,nmShow,cols:ctail?[ctail]:[],price,cur,used,brand,flags,color:col?col[1].trim():"",sec:hdrTxt,n:1});
+    out.push({raw:raw.trim(),nm,nmShow,cols:ctail?[ctail]:[],price,cur,used,brand,flags,color:col?col[1].trim():"",sec:hdrTxt,n:1,q:qty,quote:quote});
   });
   return out;
 }
@@ -2571,7 +2583,51 @@ function cmpMatch(r){
   }
   return null;
 }
+const CMP_BRW=/\b(SAMSUNG|MOTOROLA|XIAOMI|INFINIX|TCL|ZTE|HONOR|REALME|TECNO|NOKIA|APPLE)\b/g;
+function cmpParts(k){
+  const m=String(k).match(/^(.*?)(?: MEM ([\d\/]+))?((?: SCARG| 4G| 5G)*)$/)||[];
+  return{model:(m[1]||"").replace(CMP_BRW," ").replace(/\s+/g," ").trim(),mem:m[2]||"",tag:(m[3]||"").trim()};
+}
+// busca todos los articulos del catalogo que coinciden con lo pedido (con o sin marca, con la memoria entera o solo el almacenamiento)
+function cmpFind(r){
+  const nm=String(r.nm||"").toUpperCase().replace(/\b(\d{1,2})\s*\/\s*(\d{2,4})\b(?!\s*GB)/g,"$1/$2GB"),q=cmpParts(mkKey0(nn(nm)));
+  const qt=q.model.split(" ").filter(Boolean);
+  // "A17 128": un 32/64/128/256/512 suelto al final es el almacenamiento
+  if(!q.mem&&qt.length>1&&["32","64","128","256","512"].indexOf(qt[qt.length-1])>-1)q.mem=qt.pop();
+  if(!qt.length)return[];
+  const g=(nm.match(/\b([45])G\b/)||[])[1],sc=/S\s*\/\s*CARG|SIN\s+CARG/.test(nm);
+  const best={};
+  ALL.forEach(p=>{
+    const k=mkKey(p.name),c=cmpParts(k),ct=c.model.split(" ").filter(Boolean);
+    if(!qt.every(t=>ct.indexOf(t)>-1))return;
+    if(q.mem){const qm=q.mem.split("/"),cm=c.mem?c.mem.split("/"):[];if(qm.length>1?c.mem!==q.mem:cm.indexOf(qm[0])<0)return}
+    if(g&&/[45]G/.test(c.tag)&&c.tag.indexOf(g+"G")<0)return;
+    if(sc&&c.tag.indexOf("SCARG")<0)return;
+    const x={p,k,t:ct.length-qt.length,np:Object.keys(p.prices).length};
+    if(!best[k]||x.np>best[k].np)best[k]=x;
+  });
+  let L=Object.keys(best).map(k=>best[k]);
+  if(L.some(x=>x.np>0))L=L.filter(x=>x.np>0); // un articulo sin ningun precio no sirve para cotizar si hay otras versiones con precio
+  const min=Math.min.apply(null,L.map(x=>x.t));
+  L=L.filter(x=>x.t<=min+(min===0?0:1));
+  L.sort((a,z)=>(a.t-z.t)||(z.np-a.np)||(a.k<z.k?-1:1));
+  return L.slice(0,6);
+}
+function cmpCost(p){
+  const pr=p.prices,sup=[];
+  Object.keys(pr).forEach(k=>{if(k!=="COSTOS"&&k!=="VIP"&&k!=="GUILLE GAMES"&&pr[k]>0)sup.push([k,pr[k]])});
+  sup.sort((a,z)=>a[1]-z[1]);
+  const best=sup[0]||null,GG=pr["GUILLE GAMES"]||null;
+  return{sup,best,C:pr["COSTOS"]||null,V:pr["VIP"]||null,GG,mgGG:best&&GG?(GG-best[1])/best[1]:null};
+}
+function cmpQuote(r,o){
+  o.cls="cotizar";
+  o.cands=cmpFind(r).map(x=>Object.assign({},x,{c:cmpCost(x.p)}));
+  o.m=o.cands.length?{p:o.cands[0].p,t:"cotizar"}:null;
+  return o;
+}
 function cmpCompare(r,nomU){
+  if(r.price===null||r.price===undefined)return cmpQuote(r,Object.assign({},r,{m:null}));
   const M=cmpMatch(r);const o=Object.assign({},r,{m:M,cls:"sin"});
   if(r.cur!=="USD"){o.cls="ars";return o}
   if(!M){o.cls=r.used?"usado":"sin";return o}
@@ -2589,7 +2645,7 @@ function cmpCompare(r,nomU){
   o.cls=d<-0.005?"mejor":(d<=0.01?"igual":"caro");
   return o;
 }
-const CMP_CLS={mejor:["Conviene",'#16a34a'],igual:["Parejo",'#ca8a04'],caro:["Mas caro",'#dc2626'],sinref:["Sin referencia",'#6b7280'],sin:["Sin match",'#6b7280'],usado:["Usado",'#7d3c98'],ars:["En pesos",'#6b7280']};
+const CMP_CLS={cotizar:["A cotizar",'#2563eb'],mejor:["Conviene",'#16a34a'],igual:["Parejo",'#ca8a04'],caro:["Mas caro",'#dc2626'],sinref:["Sin referencia",'#6b7280'],sin:["Sin match",'#6b7280'],usado:["Usado",'#7d3c98'],ars:["En pesos",'#6b7280']};
 function cmpPct(x){return(x>=0?"+":"")+(x*100).toFixed(1).replace(".",",")+"%"}
 function cmpVeredicto(o){
   if(o.cls==="sin")return"No esta en el catalogo: no hay con que compararlo";
@@ -2631,11 +2687,12 @@ function cmpInit(){
 function cmpSet(f){CMP.f=f;cmpPaint()}
 function cmpPaint(){
   const rows=CMP.rows,out=document.getElementById("cmpOut");
-  if(!rows.length){out.innerHTML='<div class="cons-empty">No encontre lineas con precio. Cada producto tiene que traer un precio con $ (ej: <b>G06 4GB/128GB $142 USD</b>).</div>';document.getElementById("cmpInfo").textContent="";return}
+  if(!rows.length){out.innerHTML='<div class="cons-empty">No encontre articulos. Pone un producto por linea: con precio para comparar (ej: <b>G06 4GB/128GB $142 USD</b>) o sin precio para cotizar (ej: <b>A17 4/128</b>).</div>';document.getElementById("cmpInfo").textContent="";return}
   const n=c=>rows.filter(r=>r.cls===c).length;
   const conMatch=rows.filter(r=>r.m).length;
   document.getElementById("cmpInfo").textContent=(CMP.nRaw||rows.length)+" lineas leidas"+(CMP.nRaw&&CMP.nRaw!==rows.length?" ("+rows.length+" articulos, colores juntos)":"")+" · "+conMatch+" articulos encontrados en el catalogo";
-  const K=[["todos","Todos",rows.length,"var(--text)"],["mejor","Convienen",n("mejor"),"var(--green)"],["igual","Parejos",n("igual"),"var(--yellow)"],["caro","Mas caros",n("caro"),"var(--red)"],["sin","Sin match / sin ref.",n("sin")+n("sinref"),"var(--muted)"],["usado","Usados / pesos",n("usado")+n("ars"),"#7d3c98"]];
+  const nq=n("cotizar");
+  const K=[["todos","Todos",rows.length,"var(--text)"],["mejor","Convienen",n("mejor"),"var(--green)"],["igual","Parejos",n("igual"),"var(--yellow)"],["caro","Mas caros",n("caro"),"var(--red)"],["sin","Sin match / sin ref.",n("sin")+n("sinref"),"var(--muted)"],["usado","Usados / pesos",n("usado")+n("ars"),"#7d3c98"]].concat(nq?[["cotizar","A cotizar",nq,"#2563eb"]]:[]);
   let h='<div class="cm-k">'+K.map(k=>'<div class="'+(CMP.f===k[0]?"on":"")+'" onclick="cmpSet(\''+k[0]+'\')"><b style="color:'+k[3]+'">'+k[2]+'</b><span>'+k[1]+'</span></div>').join("")+'</div>';
   // aviso: la lista pegada es igual a la pestaña de un proveedor ya cargado -> se estaria comparando contra si misma
   try{
@@ -2647,6 +2704,7 @@ function cmpPaint(){
   h+='<div class="cm-row"><button class="cm-btn pri" onclick="cmpWa()">Copiar resumen para WhatsApp</button><span class="cons-d" id="cmpCopied"></span></div>';
   const vis=rows.filter(r=>CMP.f==="todos"||r.cls===CMP.f||(CMP.f==="sin"&&r.cls==="sinref")||(CMP.f==="usado"&&r.cls==="ars"));
   h+=vis.map(o=>{
+    if(o.cls==="cotizar")return cmpQuoteCard(o);
     const cl=o.cls==="ars"?"sin":o.cls;
     let chips="";
     if(o.m){
@@ -2665,6 +2723,30 @@ function cmpPaint(){
   }).join("")||'<div class="cons-empty">Ninguna linea en este filtro.</div>';
   out.innerHTML=h;
 }
+function cmpQuoteCard(o){
+  const q=o.q?' <span class="cm-s">&times;'+o.q+' u.</span>':'';
+  const fl=(o.cols&&o.cols.length?[o.cols.join(" / ")]:[]).concat(o.flags||[]).join(" · ");
+  let h='<div class="cm-c cotizar"><div class="cm-h"><span class="cm-n">&#128241; '+escH(o.nmShow||o.nm)+q+'</span>';
+  const c0=o.cands&&o.cands[0]?o.cands[0].c:null;
+  h+='<span class="cm-p">'+(c0&&c0.best?(o.cands.length>1?"desde ":"")+fmtRaw(Math.min.apply(null,o.cands.map(x=>x.c.best?x.c.best[1]:1e9))):"&mdash;")+'</span></div>';
+  if(!o.cands||!o.cands.length){
+    return h+'<div class="cm-v cotizar">No est&aacute; en el cat&aacute;logo: ped&iacute; precio a los proveedores</div>'+(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+'</div>';
+  }
+  const one=o.cands.length===1;
+  if(one){const c=o.cands[0].c;h+='<div class="cm-v cotizar">'+(c.best?'Mejor costo: '+escH(c.best[0])+' '+fmtRaw(c.best[1])+' &middot; '+c.sup.length+' proveedor'+(c.sup.length===1?'':'es'):'Sin precios de proveedores en el cat&aacute;logo')+(c.mgGG!==null?' &middot; vs Guille Games '+cmpPct(c.mgGG):'')+'</div>'}
+  else h+='<div class="cm-v cotizar">'+o.cands.length+' versiones del cat&aacute;logo: afin&aacute; la memoria para quedarte con una</div>';
+  if(fl)h+='<div class="cm-s">'+escH(fl)+'</div>';
+  o.cands.forEach(x=>{
+    const c=x.c;let chips="";
+    c.sup.forEach((s,i)=>{chips+=ccChip(s[0],fmtRaw(s[1]),i===0?"win":"",i>0&&c.best?cmpPct((s[1]-c.best[1])/c.best[1]):"")});
+    if(c.C)chips+=ccChip("COSTOS",fmtRaw(c.C),"wsc","");
+    if(c.V)chips+=ccChip("VIP",fmtRaw(c.V),"wsc","");
+    if(c.GG)chips+=ccChip("GUILLE GAMES (rival)",fmtRaw(c.GG),"","");
+    if(!chips)chips='<span class="cm-s">El catalogo no tiene precios de este articulo</span>';
+    h+='<div class="cm-sub"><div class="cm-s"><b>'+escH(x.p.name)+'</b></div><div class="cm-ch">'+chips+'</div></div>';
+  });
+  return h+'</div>';
+}
 function cmpWaText(){
   const rows=CMP.rows,f=new Date();
   const dd=String(f.getDate()).padStart(2,"0")+"/"+String(f.getMonth()+1).padStart(2,"0");
@@ -2672,6 +2754,18 @@ function cmpWaText(){
   const u=x=>"u$"+(Math.round(x*100)/100).toString().replace(".",",");
   let t="*"+(CMP.nom||"LISTA")+" · comparativa "+dd+"* (u$S)\n";
   const sec=(titulo,cls,fn)=>{const L=rows.filter(o=>cls.includes(o.cls));if(!L.length)return;t+="\n"+titulo+" ("+L.length+")\n"+L.map(fn).join("\n")+"\n"};
+  const Q=rows.filter(o=>o.cls==="cotizar");
+  if(Q.length){
+    t+="\n🔎 *A cotizar — costo por proveedor* ("+Q.length+")\n";
+    Q.forEach(o=>{
+      const qq=o.q?" x"+o.q:"";
+      if(!o.cands||!o.cands.length){t+="📱 "+short(o)+qq+" — no esta en el catalogo, pedir precio\n";return}
+      o.cands.forEach(x=>{
+        const c=x.c,nmx=o.cands.length>1?x.p.name.replace(/^(MOTOROLA|SAMSUNG|XIAOMI)\s+/,"").replace(/(\d\s*GB)\b.*$/,"$1")+(/S\s*\/\s*CARG/.test(x.p.name)?" S/CARG":""):short(o);
+        t+="📱 "+nmx+qq+" — "+(c.best?"mejor "+c.best[0]+" "+u(c.best[1]):"sin precio")+(c.sup.length>1?" | "+c.sup.slice(1,4).map(s=>s[0]+" "+u(s[1])).join(" | "):"")+(c.GG?" | GG "+u(c.GG)+(c.mgGG!==null?" ("+cmpPct(c.mgGG)+")":""):"")+(c.V?" | VIP "+u(c.V):"")+"\n";
+      });
+    });
+  }
   sec("🟢 *Convienen*",["mejor"],o=>"📱 "+short(o)+" — "+u(o.price)+(o.C?" | costo "+u(o.C)+" ("+cmpPct(o.dC)+")":"")+(o.R?" | "+o.Rn+" "+u(o.R)+" ("+cmpPct(o.dR)+")":"")+(o.mg!==null?" | margen VIP "+(o.mg*100).toFixed(0)+"%":""));
   sec("🟡 *Parejos*",["igual"],o=>"📱 "+short(o)+" — "+u(o.price)+" | ref. "+u(o.ref));
   sec("🔴 *Mas caros que lo que ya tengo*",["caro"],o=>"📱 "+short(o)+" — "+u(o.price)+(o.C?" | costo "+u(o.C):"")+(o.R?" | "+o.Rn+" "+u(o.R):"")+" ("+cmpPct(o.d)+")");
