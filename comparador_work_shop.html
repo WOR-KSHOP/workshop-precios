@@ -375,7 +375,13 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .cm-k div.on{border-color:var(--accent,#2f5bea);background:var(--accent-l,#eaf0fe)}
 .cm-k b{display:block;font-size:20px;line-height:1.1}.cm-k span{font-size:11px;color:var(--muted)}
 .cm-c{background:#fff;border:1px solid var(--border);border-left:4px solid var(--border);border-radius:8px;padding:9px 12px;margin-bottom:8px}
-.cm-c.mejor{border-left-color:var(--green)}.cm-c.igual{border-left-color:var(--yellow)}.cm-c.caro{border-left-color:var(--red)}.cm-c.sin,.cm-c.sinref{border-left-color:#9aa3af}.cm-c.usado{border-left-color:#7d3c98}.cm-c.cotizar{border-left-color:#2563eb}.cm-v.cotizar{color:#2563eb}.cm-sub{margin-top:7px;padding-top:6px;border-top:1px dashed var(--border)}.cm-sub:first-of-type{border-top:0;padding-top:0}
+.cm-c.mejor{border-left-color:var(--green)}.cm-c.igual{border-left-color:var(--yellow)}.cm-c.caro{border-left-color:var(--red)}.cm-c.sin,.cm-c.sinref{border-left-color:#9aa3af}.cm-c.usado{border-left-color:#7d3c98}.cm-c.cotizar{border-left-color:#2563eb}
+.hu-st{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 10px;font-size:11.5px}.hu-t{font-weight:700;color:var(--muted);margin-right:2px}
+.hu-c{border:1px solid var(--border);border-radius:999px;padding:2px 9px;background:#fff;color:var(--muted)}.hu-c b{color:var(--text)}
+.hu-c.ok{background:#eaf7ef;border-color:#b9e3c8;color:#1d7a3f}.hu-c.mid{background:#fff6e0;border-color:#f1dba0;color:#8a6200}.hu-c.old{background:#fdeceb;border-color:#f3c0bb;color:#b3261e}.hu-c.off{background:#f3f4f6}
+.hu-n{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:6px;font-size:11.5px;font-weight:600}.hu-g{color:#b3261e}.hu-dn{color:#1d7a3f}.hu-up{color:#b36b00}
+.cm-pc{margin-top:6px;font-size:12px;color:var(--text)}.cm-syn{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.cm-syn input{flex:1 1 240px;min-width:0}
+.cm-mg{display:inline-flex;gap:5px;align-items:center;font-size:12px;color:var(--muted)}.cm-mg input{width:64px}.cm-v.cotizar{color:#2563eb}.cm-sub{margin-top:7px;padding-top:6px;border-top:1px dashed var(--border)}.cm-sub:first-of-type{border-top:0;padding-top:0}
 .cm-h{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;justify-content:space-between}
 .cm-n{font-weight:700;font-size:13.5px}.cm-p{font-weight:800;font-size:15px}
 .cm-v{font-size:12px;font-weight:700;margin-top:3px}.cm-v.mejor{color:var(--green)}.cm-v.igual{color:var(--yellow)}.cm-v.caro{color:var(--red)}.cm-v.sin,.cm-v.sinref{color:var(--muted)}.cm-v.usado{color:#7d3c98}
@@ -387,7 +393,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v51</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v53</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -620,12 +626,15 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 
   <div id="sComparar" style="display:none">
     <div class="cons-hd"><div class="cons-ttl">Comparar lista</div><div class="cons-d">Peg&aacute; una lista (con precio, para compararla) o solo los art&iacute;culos que te piden (sin precio, para ver el costo de cada proveedor)</div></div>
+    <div id="cmpFresh"></div>
     <div class="cm-in">
       <div class="cm-row">
         <input type="text" id="cmpNom" list="cmpNomL" placeholder="Qui&eacute;n la manda (opcional, ej: SERVICELL)" autocomplete="off">
         <datalist id="cmpNomL"></datalist>
         <button class="cm-btn pri" onclick="cmpRun()">Comparar</button>
         <button class="cm-btn" onclick="cmpClear()">Limpiar</button>
+        <label class="cm-mg" title="Margen que se suma al mejor costo para el precio al cliente">Margen <input type="number" id="cmpMg" min="0" max="100" step="0.5" value="5" onchange="cmpMgSet(this.value)">%</label>
+        <datalist id="cmpProdL"></datalist>
         <span class="cons-d" id="cmpInfo"></span>
       </div>
       <textarea id="cmpTxt" placeholder="Con precio (compara):&#10;■ MOTOROLA&#10;G06 4GB/128GB $142 USD&#10;&#10;Sin precio (cotiza, no hace falta proveedor):&#10;A17 4/128 x10&#10;NOTE 17 8/256&#10;G86 POWER"></textarea>
@@ -635,6 +644,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 
   <div id="sRepo" style="display:none">
     <div class="cons-hd"><div class="cons-ttl">Oportunidades de reposici&oacute;n</div><div class="cons-d" id="repPer"></div></div>
+    <div id="repFresh"></div>
     <div class="cm-k" id="repK"></div>
     <div class="cons-bar">
       <div class="sw" style="flex:1;min-width:200px"><span class="si">&#128269;</span><input type="text" id="repQ" placeholder="Buscar articulo..." oninput="renderRepo()" autocomplete="off"></div>
@@ -1241,7 +1251,7 @@ function incomingStrip(sr,shownProducts){
   const words=sr.toLowerCase().split(/\s+/).filter(Boolean);
   const shown=new Set();
   (shownProducts||[]).forEach(function(p){(INCOMING_MAP[mkKey(p.name)]||[]).forEach(function(e){shown.add(e)})});
-  const hits=INCOMING.filter(function(e){return!shown.has(e)&&words.every(function(w){return(e.norm+" "+e.art).toLowerCase().indexOf(w)>-1})});
+  const hits=INCOMING.filter(function(e){return!shown.has(e)&&srchOK(sr,e.norm+" "+e.art)});
   if(!hits.length)return"";
   return'<div class="camino-strip"><div class="cs-t">&#128666; Tambien hay mercaderia pedida que coincide con tu busqueda</div>'
     +hits.map(function(e){return'<div class="cs-r"><b>'+escH(e.norm)+"</b> "+caminoBadges([e])+(e.matched?"":' <span style="font-size:11px;color:#6b7280">(hoy ningun proveedor lo lista)</span>')+"</div>"}).join("")+"</div>";
@@ -1273,7 +1283,7 @@ function renderCamino(){
     if(pv&&e.prov!==pv)return false;
     if(es==="camino"&&e.estado!=="camino")return false;
     if(es==="pend"&&e.estado!=="pend")return false;
-    return!words.length||words.every(function(w){return(e.norm+" "+e.art+" "+e.prov).toLowerCase().indexOf(w)>-1});
+    return!sr||srchOK(sr,e.norm+" "+e.art+" "+e.prov);
   });
   set("camCnt",f.length+" pedidos");
   const out=document.getElementById("camList");if(!out)return;
@@ -1751,9 +1761,9 @@ function renderStockCb(){
   set("skD",sum("d",con));set("skS",sum("s",con));set("skR",sum("r",con));set("skF",R.reduce((a,x)=>a+Math.max(0,-x.d),0));
   if(STK.src==="cianbox"&&!STK.fx&&R.length)document.getElementById("skF").textContent="—"; // sin la hoja, Cianbox solo manda lo que tiene stock: no informa faltantes
   document.getElementById("skInfo").textContent=(STK.err?STK.err+" ":"")+(R.length?(STK.src==="cianbox"?"Cianbox (se renueva cada 10 min) · ":STK.live?"En vivo desde Cianbox · ":"Copia de la planilla · ")+STK.when:"");
-  const w=(document.getElementById("skSrch").value||"").toLowerCase().split(/\s+/).filter(Boolean),f=document.getElementById("skF2").value;
+  const skq=document.getElementById("skSrch").value||"",f=document.getElementById("skF2").value;
   const pm={};ALL.forEach(p=>{if(p.cb)p.cb.n.forEach(n=>{if(!pm[n]||"COSTOS"in p.prices)pm[n]=p})});
-  const L=R.filter(x=>w.every(y=>(x.n+" "+x.o).toLowerCase().includes(y))&&(f==="all"||(f==="disp"&&x.d>0)||(f==="res"&&x.r>0)||(f==="falta"&&x.d<0)));
+  const L=R.filter(x=>srchOK(skq,x.n+" "+x.o)&&(f==="all"||(f==="disp"&&x.d>0)||(f==="res"&&x.r>0)||(f==="falta"&&x.d<0)));
   document.getElementById("skCnt").textContent=L.length+" equipos";
   if(!L.length){el.innerHTML='<div class="es">Sin resultados</div>';return}
   SK_L=L;
@@ -1812,6 +1822,7 @@ async function loadAll(){
   document.getElementById("hMeta").textContent=ALL.length+" prod · "+now.getHours()+":"+String(now.getMinutes()).padStart(2,"0");
   btn.classList.remove("loading");btn.textContent="↺ Actualizar";
   if(!window.__bgH){window.__bgH=1;setTimeout(bgHist,1500)}
+  if(INTERNO&&!window.__bgHU){window.__bgHU=1;setTimeout(huLoad,900)}
   // Si Cianbox no alcanzo a contestar en la carga, se reintenta en segundo plano con mas paciencia (la funcion deja lista una copia)
   if(INTERNO&&STK.src!=="cianbox")setTimeout(()=>refreshStock(false),400);
   if(ERR.length){document.getElementById("eb").style.display="block";document.getElementById("eb").innerHTML="⚠️ No se pudieron leer: "+ERR.map(e=>e.split(":")[0]).join(", ")}
@@ -1859,7 +1870,7 @@ function render(){
   const st=document.getElementById("stF").value;
   const wn=document.getElementById("wF").value;
   let f=ALL.filter(p=>{
-    if(sr){const words=sr.split(/\s+/).filter(Boolean);if(!words.every(w=>p.name.toLowerCase().includes(w)))return false}
+    if(sr&&!srchOK(sr,p.name))return false
     if(br&&!p.name.includes(br))return false;
     const hw="COSTOS"in p.prices;
     const hs=(INTERNO&&STK.rows.length)?!!(p.cb&&p.cb.d>0):hw;
@@ -1994,7 +2005,7 @@ function renderVIPTab0(){
   // ── MODO SIN VIP: artículos que rivales tienen pero WS no ──
   if(filtro==="sinvip"){
     let f=ALL.filter(p=>!("VIP"in p.prices)&&SELECTED_RIVALES.some(r=>r in p.prices));
-    if(sr){const words=sr.split(/\s+/).filter(Boolean);f=f.filter(p=>words.every(w=>p.name.toLowerCase().includes(w)))}
+    if(sr){f=f.filter(p=>srchOK(sr,p.name))}
     if(br)f=f.filter(p=>p.name.includes(br));
     f.sort((a,b)=>a.name.localeCompare(b.name));
     document.getElementById("vipCnt").textContent=f.length+" sin VIP propio";
@@ -2031,7 +2042,7 @@ function renderVIPTab0(){
 
   // ── MODO NORMAL: productos VIP propios ──
   let f=ALL.filter(p=>"VIP"in p.prices);
-  if(sr){const words=sr.split(/\s+/).filter(Boolean);f=f.filter(p=>words.every(w=>p.name.toLowerCase().includes(w)))}
+  if(sr){f=f.filter(p=>srchOK(sr,p.name))}
   if(br)f=f.filter(p=>p.name.includes(br));
 
   f=f.map(p=>{
@@ -2061,7 +2072,7 @@ function renderVIPTab0(){
   if(!f.length){
     // Buscar si hay resultados en rivales para mostrar como fallback
     let rivals=ALL.filter(p=>!("VIP"in p.prices)&&SELECTED_RIVALES.some(r=>r in p.prices));
-    if(sr){const words=sr.split(/\s+/).filter(Boolean);rivals=rivals.filter(p=>words.every(w=>p.name.toLowerCase().includes(w)))}
+    if(sr){rivals=rivals.filter(p=>srchOK(sr,p.name))}
     if(br)rivals=rivals.filter(p=>p.name.includes(br));
     rivals.sort((a,b)=>a.name.localeCompare(b.name));
     if(rivals.length){
@@ -2166,7 +2177,7 @@ const BRAND_ORDER=["IPHONE","SAMSUNG","MOTOROLA","XIAOMI","INFINIX","NOKIA","NOB
 function renderOp(){
   const sr=(document.getElementById("opSrch")?document.getElementById("opSrch").value:"").toLowerCase().trim();
   const words=sr?sr.split(/\s+/).filter(Boolean):[];
-  const match=p=>!words.length||words.every(w=>p.name.toLowerCase().includes(w));
+  const match=p=>!sr||srchOK(sr,p.name);
 
   const cercaList=[],sinStockList=[];
   let conStock=0,sinStock=0;
@@ -2228,7 +2239,7 @@ function renderCatalogo(){
   const words=sr?sr.split(/\s+/).filter(Boolean):[];
 
   let items=ALL.filter(p=>{
-    if(words.length&&!words.every(w=>p.name.toLowerCase().includes(w)))return false;
+    if(sr&&!srchOK(sr,p.name))return false;
     if(brF&&getBrand(p.name)!==brF)return false;
     const has="COSTOS"in p.prices;
     if(sf==="con"&&!has)return false;
@@ -2489,6 +2500,290 @@ function renderInicio(){
   const per=document.getElementById("inPer");if(per)per.textContent=INTERNO&&Object.keys(MOV).length?"Ventas hasta el "+fFull(MOVMAX)+" · "+movFuente():"";
 }
 
+// ══ Buscador flexible: lo usan TODAS las busquedas por articulo ══
+// Ademas de "todas las palabras estan en el nombre", entiende la memoria escrita de cualquier forma (128/4, 4GB 128GB, 4+128, 128 4 RAM...)
+const _sqC={},_sqT={};
+function srchOK(q,text){
+  q=String(q||"").trim();if(!q)return true;
+  const t=String(text||"").toLowerCase();
+  let P=_sqC[q];
+  if(!P){
+    const m=cmpMem(q),w0=q.toLowerCase().split(/\s+/).filter(Boolean);
+    P=_sqC[q]={w0:w0,rom:m.rom,ram:m.ram,w:m.rom?m.rest.toLowerCase().split(/\s+/).filter(Boolean):w0};
+  }
+  if(P.w0.every(w=>t.indexOf(w)>-1))return true;
+  if(!P.rom||!P.w.length)return false;
+  if(!P.w.every(w=>t.indexOf(w)>-1))return false;
+  const tm=_sqT[t]||(_sqT[t]=cmpMem(t));
+  if(tm.rom!==P.rom)return false;
+  return!(P.ram&&tm.ram&&tm.ram!==P.ram);
+}
+
+// ══ Historial unificado (HISTORIAL UNIFICADO): frescura de cada lista, cambios de precio y modelos que dejaron de estar ══
+function mkKeyRO(name){const base=mkKey0(name),gm=/\b([45])G\b/.exec(String(name).toUpperCase());if(!gm)return base;const s=GMAP[base];return s&&Object.keys(s).length>1?base+" "+gm[1]+"G":base} // igual que mkKey pero sin registrar variantes nuevas
+var HU={snap:{},dates:{},ready:false,loading:false,n:0};
+const HU_ALIAS={"GASTON DE TOMY":"GASTON TOMY","MAXI-STORE":"MATIAS BELGRANO","MAXI STORE":"MATIAS BELGRANO"};
+function huIso(f){const m=String(f||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"):""}
+function huToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function huDays(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/86400000)}
+function huDM(iso){return iso?iso.slice(8,10)+"/"+iso.slice(5,7):""}
+function huParse(csv){
+  const snap={},seen=new Set();let n=0;
+  const lines=String(csv||"").split(/\r?\n/);
+  const h=csvR(lines[0]||"").map(x=>cl(x||"").toUpperCase());
+  if(h[0]!=="FECHA"||h[1]!=="PRODUCTO"||h[3]!=="PRECIO")return false;
+  const lim=new Date();lim.setDate(lim.getDate()-45);const limIso=lim.getFullYear()+"-"+String(lim.getMonth()+1).padStart(2,"0")+"-"+String(lim.getDate()).padStart(2,"0");
+  for(let i=1;i<lines.length;i++){
+    if(!lines[i])continue;
+    const r=csvR(lines[i]),iso=huIso(cl(r[0]||""));
+    if(!iso||iso<limIso)continue;
+    let pv=cl(r[2]||"").toUpperCase();pv=HU_ALIAS[pv]||pv;
+    const tipo=cl(r[4]||"").toUpperCase();
+    if(!pv||pv==="COSTOS"||pv==="VIP"||tipo==="COSTOS"||tipo==="VIP")continue; // solo listas de proveedores: costos y VIP tienen otros nombres
+    const pr=parseFloat(cl(r[3]||"").replace(",","."));
+    if(!(pr>0))continue;
+    const k=mkKeyRO(cl(r[1]||""));if(!k)continue;
+    const dk=iso+"|"+pv+"|"+k;if(seen.has(dk)){if(pr<snap[pv][iso][k])snap[pv][iso][k]=pr;continue}seen.add(dk);
+    ((snap[pv]=snap[pv]||{})[iso]=snap[pv][iso]||{})[k]=pr;n++;
+  }
+  HU.snap=snap;HU.n=n;HU.dates={};
+  Object.keys(snap).forEach(pv=>{HU.dates[pv]=Object.keys(snap[pv]).sort()});
+  HU.ready=n>0;
+  return HU.ready;
+}
+async function huLoad(){
+  if(HU.loading||HU.ready)return;HU.loading=true;
+  try{
+    const r=await Promise.race([fetch("https://docs.google.com/spreadsheets/d/"+SID+"/gviz/tq?tqx=out:csv&sheet="+encodeURIComponent("HISTORIAL UNIFICADO"),{cache:"no-cache"}),new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),25000))]);
+    if(r.ok)huParse(await r.text());
+  }catch(e){}
+  HU.loading=false;
+  try{huRefreshViews()}catch(e){}
+}
+function huRefreshViews(){
+  try{cmpFreshPaint()}catch(e){}
+  try{const rf=document.getElementById("repFresh");if(rf)rf.innerHTML=INTERNO?huFreshHtml():""}catch(e){}
+  try{if(document.getElementById("sComparar").style.display!=="none"&&CMP.rows.length)cmpPaint()}catch(e){}
+  try{if(document.getElementById("sRepo").style.display!=="none")renderRepo()}catch(e){}
+}
+// lista actual de un proveedor tal como esta hoy en las hojas: {clave:precio}
+function huLive(pv){
+  if(HU._lv&&HU._lv.a===ALL&&HU._lv.n===ALL.length&&HU._lv.m[pv])return HU._lv.m[pv];
+  if(!HU._lv||HU._lv.a!==ALL||HU._lv.n!==ALL.length)HU._lv={a:ALL,n:ALL.length,m:{}};
+  const m={};ALL.forEach(p=>{const v=p.prices[pv];if(v>0)m[mkKey(p.name)]=v});
+  return HU._lv.m[pv]=m;
+}
+function huSame(a,b){const ka=Object.keys(a),kb=Object.keys(b);if(ka.length!==kb.length)return false;for(const k of ka){if(b[k]!==a[k])return false}return true}
+// frescura: ultima vez que cambio algo en la lista de cada proveedor (incluye lo que cambio despues del snapshot de la manana)
+function huFresh(){
+  const hoy=huToday(),out=[];
+  const pvs=SH.filter(s=>!s.co&&s.n!=="VIP").map(s=>s.n);
+  pvs.forEach(pv=>{
+    const live=huLive(pv),nLive=Object.keys(live).length;
+    const ds=HU.dates[pv]||[];
+    let change="",seen="";
+    for(let i=0;i<ds.length;i++){const cur=HU.snap[pv][ds[i]],prev=i?HU.snap[pv][ds[i-1]]:null;if(!prev||!huSame(cur,prev))change=ds[i];seen=ds[i]}
+    if(ds.length&&nLive&&!huSame(HU.snap[pv][seen],live))change=hoy;
+    if(!ds.length&&nLive)change="";
+    out.push({pv,n:nLive,change,seen,hist:ds.length>0});
+  });
+  return out;
+}
+function huFreshHtml(){
+  if(!HU.ready)return'<div class="hu-st">Fecha de cada lista: leyendo el historial&hellip;</div>';
+  const hoy=huToday(),F=huFresh().filter(x=>x.n>0||x.hist);
+  const chip=x=>{
+    let d=x.change?huDays(x.change,hoy):null,cls="ok",t;
+    if(!x.n){cls="off";t="sin lista hoy"}
+    else if(d===null){cls="off";t="sin historial"}
+    else{t=d<=0?"cambi&oacute; hoy":(d===1?"cambi&oacute; ayer":"sin cambios hace "+d+" d");cls=d<=1?"ok":(d<=4?"mid":"old")}
+    return'<span class="hu-c '+cls+'" title="'+escH(x.pv)+': '+x.n+' art&iacute;culos en la lista de hoy"><b>'+escH(x.pv)+'</b> '+t+'</span>';
+  };
+  F.sort((a,b)=>(b.change||"").localeCompare(a.change||"")||a.pv.localeCompare(b.pv));
+  return'<div class="hu-st"><span class="hu-t">Qu&eacute; tan vivas est&aacute;n las listas:</span>'+F.map(chip).join("")+'</div>';
+}
+// por articulo: proveedores que lo tenian y ya no figuran, y cambios de precio
+function huInfo(key){
+  const out={gone:[],chg:[]};if(!HU.ready)return out;
+  const hoy=huToday();
+  Object.keys(HU.snap).forEach(pv=>{
+    const ds=HU.dates[pv]||[];if(!ds.length)return;
+    const live=huLive(pv),nLive=Object.keys(live).length;
+    if(nLive<5)return; // lista vacia o cortada: no se puede decir que "dejo de tenerlo"
+    const lv=live[key];
+    // ultimo precio que tuvo en el historial
+    let last=null;
+    for(let i=ds.length-1;i>=0;i--){const v=HU.snap[pv][ds[i]][key];if(v>0){last={v,f:ds[i]};break}}
+    if(lv===undefined){
+      if(last&&huDays(last.f,hoy)<=14&&huDays(last.f,hoy)>=0)out.gone.push({pv,v:last.v,f:last.f});
+      return;
+    }
+    // cambio de precio: ultimo valor distinto al de hoy
+    for(let i=ds.length-1;i>=0;i--){const v=HU.snap[pv][ds[i]][key];if(v>0&&Math.abs(v-lv)>0.004){out.chg.push({pv,from:v,to:lv,f:ds[i]});break}}
+  });
+  out.gone.sort((a,b)=>b.f.localeCompare(a.f));out.chg=out.chg.filter(c=>huDays(c.f,hoy)<=21).sort((a,b)=>b.f.localeCompare(a.f));
+  return out;
+}
+function huNoteHtml(key){
+  const I=huInfo(key);if(!I.gone.length&&!I.chg.length)return"";
+  const g=I.gone.map(x=>'<span class="hu-g">&#9888; '+escH(x.pv)+' ya no lo tiene (estaba a '+fmtRaw(x.v)+' el '+huDM(x.f)+')</span>');
+  const c=I.chg.map(x=>{const dn=x.to<x.from;return'<span class="hu-'+(dn?"dn":"up")+'">'+(dn?"&#9660;":"&#9650;")+' '+escH(x.pv)+(dn?" baj&oacute; ":" subi&oacute; ")+fmtRaw(Math.abs(x.to-x.from))+' (era '+fmtRaw(x.from)+' el '+huDM(x.f)+')</span>'});
+  return'<div class="hu-n">'+g.concat(c).join(" ")+'</div>';
+}
+function huNoteTxt(key){
+  const I=huInfo(key),t=[];
+  I.gone.forEach(x=>t.push("⚠️ "+x.pv+" ya no lo tiene"));
+  I.chg.slice(0,2).forEach(x=>t.push((x.to<x.from?"▼ ":"▲ ")+x.pv+" "+(x.to<x.from?"bajo":"subio")+" a u$"+x.to));
+  return t.join(" | ");
+}
+
+
+// ══ Cotizar: margen, pedido, equivalencias aprendidas y limpieza de mensajes pegados de WhatsApp ══
+function cmpMgGet(){let v=NaN;try{v=parseFloat(localStorage.getItem("ws_cmp_mg"))}catch(e){}return isNaN(v)?5:v}
+function cmpMgSet(v){let x=parseFloat(v);if(isNaN(x)||x<0)x=0;CMP.mg=x;try{localStorage.setItem("ws_cmp_mg",String(x))}catch(e){}try{cmpPaint()}catch(e){}}
+function cmpPrecioCli(cost){return Math.ceil(cost*(1+(CMP.mg===undefined?cmpMgGet():CMP.mg)/100))}
+function cmpFreshPaint(){const e=document.getElementById("cmpFresh");if(e)e.innerHTML=INTERNO?huFreshHtml():""}
+
+// equivalencias: "A17 NUEVO" = A17 4G 4/128 (se guardan en este navegador)
+function synKey(nm){const p=cmpParts(mkKey0(nn(cmpNormMem(String(nm||"").toUpperCase()))));return p.model+"|"+p.mem+"|"+p.tag}
+function synGet(){try{return JSON.parse(localStorage.getItem("ws_syn")||"{}")||{}}catch(e){return{}}}
+function synPut(o){try{localStorage.setItem("ws_syn",JSON.stringify(o))}catch(e){}}
+function synFind(nm){
+  const S=synGet(),sy=S[synKey(nm)];if(!sy)return null;
+  const L=(sy.keys||[]).map(k=>ALL.find(p=>mkKey(p.name)===k)).filter(Boolean).map(p=>({p,k:mkKey(p.name),t:0,np:Object.keys(p.prices).length,syn:synKey(nm)}));
+  return L.length?L:null;
+}
+function synSave(i){
+  const o=CMP.rows[i];if(!o)return;
+  const inp=document.getElementById("synI"+i),v=((inp&&inp.value)||"").trim().toUpperCase(),msg=document.getElementById("synM"+i);
+  if(!v){if(msg)msg.textContent="Escribi el articulo del catalogo y elegilo de la lista.";return}
+  let p=ALL.find(x=>x.name.toUpperCase()===v);
+  if(!p){const c=ALL.filter(x=>srchOK(v,x.name));if(c.length===1)p=c[0]}
+  if(!p){if(msg)msg.textContent="No encontre ese articulo en el catalogo: elegilo de la lista que se despliega.";return}
+  const S=synGet(),k=synKey(o.nm);
+  S[k]={label:o.nmShow||o.nm,keys:[mkKey(p.name)],names:[p.name]};
+  synPut(S);cmpRun();
+}
+function synDel(k){const S=synGet();delete S[k];synPut(S);cmpRun()}
+function synPanelHtml(){
+  const S=synGet(),ks=Object.keys(S);
+  const n=ks.length;
+  let h='<div class="cm-row"><button class="cm-btn" onclick="CMP.synOpen=!CMP.synOpen;cmpPaint()">Equivalencias guardadas ('+n+')</button></div>';
+  if(CMP.synOpen){
+    h+='<div class="cm-c">'+(n?ks.map(k=>'<div class="cm-s" style="font-size:12px;margin:3px 0"><b>'+escH(S[k].label)+'</b> &rarr; '+escH((S[k].names||[]).join(" / "))+' <a href="#" onclick="synDel(\''+k.replace(/\\/g,"\\\\").replace(/'/g,"\\'")+'\');return false" style="color:var(--red)">borrar</a></div>').join(""):'<div class="cm-s">Todavia no guardaste ninguna. Cuando un articulo no se encuentre, vas a poder decir cual es y queda guardado.</div>')+'<div class="cm-s" style="margin-top:6px">Se guardan en este navegador.</div></div>';
+  }
+  return h;
+}
+
+// limpieza de lo que se pega desde WhatsApp: fecha/hora/nombre, saludos, emojis, cantidades y varios articulos en una linea
+const CMP_FILL=/^(?:hola+|buen[oa]?s?|d[ií]as?|tardes?|noches?|che|que tal|qu[eé] tal|como va|c[oó]mo va|consulta|cotiz\w*|pas[aá]\w*|necesit\w*|quier\w*|busc\w*|ten[eé]s|tienen|me\s+(?:pas\w*|cotiz\w*|dec\w*|ven\w*)|precios?\s+de|costos?\s+de|cu[aá]nto\s+(?:sale|salen|est[aá]n?)|stock\s+de|por\s*favor|porfa|gracias|para)\b[\s,:.!?¿¡\-–]*/i;
+function cmpWaLine(s){
+  s=String(s).replace(/[\u200b\u200e\u200f\u00a0\u2060]/g," ").replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200d]/gu," ");
+  s=s.replace(/^\s*\[?\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4},?\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]\.?\s?m\.?)?\]?\s*[-–:]?\s*(?:[^:\n]{1,40}:\s*)?/i,"");
+  s=s.replace(/^\s*\[?\d{1,2}:\d{2}(?:\s*[ap]\.?\s?m\.?)?\]?\s*[-–]?\s*(?:[^:\n]{1,30}:\s+)?/i,"");
+  s=s.replace(/\s+\d{1,2}:\d{2}(?:\s*[ap]\.?\s?m\.?)?\s*$/i,"");
+  return s.replace(/\s+/g," ").trim();
+}
+function cmpLines(txt){
+  const out=[];
+  String(txt||"").split(/\r?\n/).forEach(raw=>{
+    let l=cmpWaLine(raw);if(!l)return;
+    if(/\$/.test(l)||cmpPriceOf(l)){out.push(l);return} // lista con precio: se deja tal cual
+    l=l.replace(/^[A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ .]{1,24}:\s+(?=.*\d)/,"");
+    let g=0;while(g++<6){const m=l.match(CMP_FILL);if(!m)break;l=l.slice(m[0].length);if(!l)break}
+    if(!l.trim())return;
+    l=l.replace(/\(\s*(\d{1,3})\s*(?:u|un|unid\w*|uds)\.?\s*\)/ig," x$1");
+    l.split(/\s*;\s*|\s*,\s*(?=[A-Za-z]\w*\s*\d)|\s+y\s+(?=[A-Za-z]\w*\s*\d)/i).forEach(p=>{
+      p=p.trim();if(!p)return;
+      const mq=p.match(/^(?:x\s*)?(\d{1,3})\s*(?:x|u|un|unid\w*|uds)?\.?\s+(?=[A-Za-z])/i);
+      if(mq){const rest=p.slice(mq[0].length);if(CMP_QUOTE.test(rest.toUpperCase())&&!/^(PRO|MAX|PLUS|ULTRA|GB|TB|RAM)\b/i.test(rest))p=rest+" x"+mq[1]}
+      out.push(p);
+    });
+  });
+  return out;
+}
+
+function cmpCost(p){
+  const pr=p.prices,sup=[],nost=[],ip=/IPHONE/i.test(p.name);
+  Object.keys(pr).forEach(k=>{
+    if(k==="COSTOS"||k==="VIP"||!(pr[k]>0))return;
+    if(k==="GUILLE GAMES"&&!ip)return; // Guille Games es competencia: solo se le compra iPhone
+    if(p.stocks&&p.stocks[k]===0){nost.push([k,pr[k]]);return}
+    sup.push([k,pr[k]]);
+  });
+  sup.sort((a,z)=>a[1]-z[1]);nost.sort((a,z)=>a[1]-z[1]);
+  const best=sup[0]||null,GG=ip?null:(pr["GUILLE GAMES"]||null);
+  return{sup,nost,best,C:pr["COSTOS"]||null,V:pr["VIP"]||null,GG,mgGG:best&&GG?(GG-best[1])/best[1]:null};
+}
+function cmpQuoteCard(o,idx){
+  const q=o.q?' <span class="cm-s">&times;'+o.q+' u.</span>':'';
+  const fl=(o.cols&&o.cols.length?[o.cols.join(" / ")]:[]).concat(o.flags||[]).join(" · ");
+  const mg=CMP.mg===undefined?cmpMgGet():CMP.mg;
+  const bests=(o.cands||[]).filter(x=>x.c.best).map(x=>x.c.best[1]);
+  let h='<div class="cm-c cotizar"><div class="cm-h"><span class="cm-n">&#128241; '+escH(o.nmShow||o.nm)+q+'</span>';
+  h+='<span class="cm-p">'+(bests.length?(o.cands.length>1?"desde ":"")+fmtRaw(Math.min.apply(null,bests)):"&mdash;")+'</span></div>';
+  const synBox=()=>'<div class="cm-syn"><span class="cm-s">&iquest;Cu&aacute;l es del cat&aacute;logo?</span> <input list="cmpProdL" id="synI'+idx+'" placeholder="Escrib&iacute; y eleg&iacute; el art&iacute;culo" onkeydown="if(event.key===\'Enter\')synSave('+idx+')"> <button class="cm-btn" onclick="synSave('+idx+')">Guardar equivalencia</button> <span class="cm-s" id="synM'+idx+'"></span></div>';
+  if(!o.cands||!o.cands.length){
+    return h+'<div class="cm-v cotizar">No est&aacute; en el cat&aacute;logo: ped&iacute; precio a los proveedores</div>'+(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+synBox()+'</div>';
+  }
+  const one=o.cands.length===1,otra=!!o.cands[0].otra;
+  if(otra)h+='<div class="cm-v cotizar">No encontr&eacute; esa memoria. Estas son las versiones que hay de ese modelo:</div>';
+  else if(one){const c=o.cands[0].c;h+='<div class="cm-v cotizar">'+(c.best?'Mejor costo: '+escH(c.best[0])+' '+fmtRaw(c.best[1])+' &middot; '+c.sup.length+' proveedor'+(c.sup.length===1?'':'es'):'Sin precios de proveedores en el cat&aacute;logo')+(c.mgGG!==null?' &middot; vs Guille Games '+cmpPct(c.mgGG):'')+'</div>'}
+  if(!otra&&!one)h+='<div class="cm-v cotizar">'+o.cands.length+' versiones del cat&aacute;logo: afin&aacute; la memoria para quedarte con una</div>';
+  if(fl)h+='<div class="cm-s">'+escH(fl)+'</div>';
+  o.cands.forEach(x=>{
+    const c=x.c;let chips="";
+    c.sup.forEach((s,i)=>{chips+=ccChip(s[0],fmtRaw(s[1]),i===0?"win":"",i>0&&c.best?cmpPct((s[1]-c.best[1])/c.best[1]):"")});
+    c.nost.forEach(s=>{chips+=ccChip(s[0]+" (sin stock)",fmtRaw(s[1]),"","")});
+    if(c.C)chips+=ccChip("COSTOS",fmtRaw(c.C),"wsc","");
+    if(c.V)chips+=ccChip("VIP",fmtRaw(c.V),"wsc","");
+    if(c.GG)chips+=ccChip("GUILLE GAMES (rival)",fmtRaw(c.GG),"","");
+    if(!chips)chips='<span class="cm-s">El catalogo no tiene precios de este articulo</span>';
+    h+='<div class="cm-sub"><div class="cm-s"><b>'+escH(x.p.name)+'</b>'+(x.syn?' &middot; equivalencia guardada <a href="#" style="color:var(--red)" onclick="synDel(\''+x.syn.replace(/\\/g,"\\\\").replace(/'/g,"\\'")+'\');return false">borrar</a>':'')+'</div><div class="cm-ch">'+chips+'</div>'
+      +(c.best?'<div class="cm-pc">Precio al cliente con <b>'+String(mg).replace(".",",")+'%</b>: <b>'+fmtRaw(cmpPrecioCli(c.best[1]))+'</b>'+(o.q?' &middot; '+o.q+' u. = <b>'+fmtRaw(cmpPrecioCli(c.best[1])*o.q)+'</b>':'')+'</div>':'')
+      +huNoteHtml(x.k)
+      +(c.best?cartBar(x.p,o.q||1,'card'):'')+'</div>';
+  });
+  if(otra)h+=synBox();
+  return h+'</div>';
+}
+// pasa al pedido lo cotizado: el mejor proveedor de cada articulo que quedo en una sola version
+function cmpToPed(){
+  let n=0,u=0;const sk=[];
+  CMP.rows.forEach(o=>{
+    if(o.cls!=="cotizar"||!o.cands)return;
+    const cp=o.cands.filter(x=>x.c.best&&!x.otra);
+    if(cp.length!==1){if(o.cands.length)sk.push(o.nmShow||o.nm);return}
+    const x=cp[0],q=o.q||1;setPed(x.p.name,x.c.best[0],x.c.best[1],q);n++;u+=q;
+  });
+  const e=document.getElementById("cmpCopied");
+  if(e)e.textContent=(n?("Pase "+n+" articulos ("+u+" u.) al pedido, cada uno al proveedor mas barato.")+" ":"No pase ningun articulo. ")+(sk.length?("Sin pasar (hay mas de una version o no hay precio): "+sk.join(", ")+". Afina la memoria o agregalos con el carrito de cada tarjeta."):"");
+  try{cbSyncAll()}catch(e2){}
+}
+// cotizacion lista para mandar al cliente (sin costos): solo el precio final
+function cmpCliText(){
+  const f=new Date(),dd=String(f.getDate()).padStart(2,"0")+"/"+String(f.getMonth()+1).padStart(2,"0");
+  const u=x=>"u$"+Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g,".");
+  let t="*Cotizacion "+dd+"* (u$S)\n";
+  CMP.rows.filter(o=>o.cls==="cotizar").forEach(o=>{
+    if(!o.cands||!o.cands.length){t+="📱 "+(o.nmShow||o.nm)+" — a consultar"+(o.q?" ("+o.q+" u.)":"")+"\n";return}
+    o.cands.forEach(x=>{
+      const nm=(o.cands.length>1||o.cands[0].otra)?x.p.name.replace(/^(MOTOROLA|SAMSUNG|XIAOMI)\s+/,"").replace(/(\d\s*GB)\b.*$/,"$1"):(o.nmShow||o.nm).replace(/\s+x\d+\s*$/i,"");
+      if(!x.c.best){t+="📱 "+nm+" — a consultar"+(o.q?" ("+o.q+" u.)":"")+"\n";return}
+      const p=cmpPrecioCli(x.c.best[1]);
+      t+="📱 "+nm+" — "+u(p)+(o.q?" c/u ("+o.q+" u. = "+u(p*o.q)+")":"")+"\n";
+    });
+  });
+  return t.trim();
+}
+function cmpCliCopy(){
+  const t=cmpCliText();
+  const done=()=>{const e=document.getElementById("cmpCopied");if(e)e.textContent="Cotizacion para el cliente copiada ✔"};
+  const fb=()=>{const o=document.getElementById("cmpOut");let ta=document.getElementById("cmpWaTa");if(!ta){ta=document.createElement("textarea");ta.id="cmpWaTa";ta.className="cm-wa";o.insertBefore(ta,o.children[2]||null)}ta.value=t;ta.focus();ta.select();try{document.execCommand("copy");done()}catch(e){}};
+  try{navigator.clipboard.writeText(t).then(done,fb)}catch(e){fb()}
+}
+
+
 // ══ Comparar lista pegada en texto (proveedor / ofertas puntuales) ══
 var CMP={rows:[],nom:"",f:"todos"};
 const CMP_MARCAS=/^(SAMSUNG|MOTOROLA|XIAOMI|NOKIA|IPHONE|APPLE|INFINIX|TCL|ZTE|HONOR|REALME|JOYSTICK|TABLET|PLAYSTATION|GALAXY|MOTO|REDMI|POCO|LG|SONY|NOBLEX|PIXEL)\b/;
@@ -2541,7 +2836,7 @@ function cmpNormMem(str){const m=cmpMem(str);return m.rom?(m.rest+" "+m.mem).tri
 const CMP_QUOTE=/^(SAMSUNG|MOTOROLA|XIAOMI|NOKIA|IPHONE|APPLE|INFINIX|TCL|ZTE|HONOR|REALME|TECNO|JOYSTICK|TABLET|PLAYSTATION|GALAXY|MOTO|REDMI|POCO|PIXEL|NOTE|EDGE|SMART|SPARK|WATCH|AIRPODS|MACBOOK|IPAD|MAC|PS\d|CARGADOR)\b|\b[A-Z]{1,5}\d{1,3}[A-Z]?\b|\d\s*GB\b/;
 function cmpParse(txt){
   const out=[];let brand="",used=false,hdrTxt="";
-  String(txt||"").split(/\r?\n/).forEach(raw=>{
+  cmpLines(txt).forEach(raw=>{
     let l=raw.replace(/[\u200b\u00a0\u2060]/g," ").replace(/^[\s■▪▫●•◾◼◆◇▶►\-–—*#>]+/,"").trim();
     if(!l)return;
     // avisos de stock del proveedor ("Ultimos 4!"): van como nota del producto, no como parte del nombre
@@ -2621,6 +2916,7 @@ function cmpParts(k){
 }
 // busca todos los articulos del catalogo que coinciden con lo pedido (con o sin marca, con la memoria entera o solo el almacenamiento)
 function cmpFind(r){
+  const sy=synFind(r.nm);if(sy)return sy;
   const nm=String(r.nm||"").toUpperCase(),mm=cmpMem(nm);
   const q=cmpParts(mkKey0(nn(mm.rest)));
   const qt=q.model.split(" ").filter(Boolean);
@@ -2655,13 +2951,6 @@ function cmpFindWith(nm,qt,memQ){
   L=L.filter(x=>x.t<=min+(min===0?0:1));
   L.sort((a,z)=>(a.t-z.t)||(z.np-a.np)||(a.k<z.k?-1:1));
   return L.slice(0,6);
-}
-function cmpCost(p){
-  const pr=p.prices,sup=[];
-  Object.keys(pr).forEach(k=>{if(k!=="COSTOS"&&k!=="VIP"&&k!=="GUILLE GAMES"&&pr[k]>0)sup.push([k,pr[k]])});
-  sup.sort((a,z)=>a[1]-z[1]);
-  const best=sup[0]||null,GG=pr["GUILLE GAMES"]||null;
-  return{sup,best,C:pr["COSTOS"]||null,V:pr["VIP"]||null,GG,mgGG:best&&GG?(GG-best[1])/best[1]:null};
 }
 function cmpQuote(r,o){
   o.cls="cotizar";
@@ -2725,7 +3014,15 @@ function cmpInit(){
   if(t&&!t.value){try{t.value=localStorage.getItem("ws_cmp_txt")||"";document.getElementById("cmpNom").value=localStorage.getItem("ws_cmp_nom")||""}catch(e){}}
   if(!INTERNO){document.getElementById("cmpOut").innerHTML='<div class="cons-empty">Esta solapa es solo para uso interno.</div>';return}
   if(!ALL.length){document.getElementById("cmpOut").innerHTML='<div class="cons-empty">Todavia estoy cargando el catalogo. Proba de nuevo en unos segundos.</div>';return}
+  cmpPrep();
   if(t&&t.value&&!CMP.rows.length)cmpRun();else if(CMP.rows.length)cmpPaint();
+}
+function cmpPrep(){
+  const l=document.getElementById("cmpProdL");
+  if(l&&l.getAttribute("data-n")!==String(ALL.length)){l.setAttribute("data-n",String(ALL.length));l.innerHTML=ALL.map(p=>'<option value="'+escH(p.name)+'">').join("")}
+  if(CMP.mg===undefined)CMP.mg=cmpMgGet();
+  const mg=document.getElementById("cmpMg");if(mg)mg.value=String(CMP.mg);
+  cmpFreshPaint();huLoad();
 }
 function cmpSet(f){CMP.f=f;cmpPaint()}
 function cmpPaint(){
@@ -2744,10 +3041,10 @@ function cmpPaint(){
     if(top&&tot>=5&&top[1]/tot>=0.5&&top[0].toUpperCase()!==(CMP.nom||"").toUpperCase())
       h+='<div class="cm-c sinref"><b>Ojo:</b> '+top[1]+' de '+tot+' precios coinciden exactamente con la pestana <b>'+escH(top[0])+'</b>. Seguramente es la misma lista, y asi se compara contra si misma (por eso salen "Parejo"). <button class="cm-btn" onclick="document.getElementById(\'cmpNom\').value=\''+escH(top[0]).replace(/'/g,"")+'\';cmpRun()">Es de '+escH(top[0])+': comparar contra el resto</button></div>';
   }catch(e){}
-  h+='<div class="cm-row"><button class="cm-btn pri" onclick="cmpWa()">Copiar resumen para WhatsApp</button><span class="cons-d" id="cmpCopied"></span></div>';
+  h+='<div class="cm-row"><button class="cm-btn pri" onclick="cmpWa()">Copiar resumen para WhatsApp</button>'+(nq?'<button class="cm-btn pri" onclick="cmpCliCopy()">Copiar cotizaci&oacute;n para el cliente</button><button class="cm-btn" onclick="cmpToPed()">&#128722; Pasar al pedido lo cotizado</button>':'')+'<span class="cons-d" id="cmpCopied"></span></div>'+synPanelHtml();
   const vis=rows.filter(r=>CMP.f==="todos"||r.cls===CMP.f||(CMP.f==="sin"&&r.cls==="sinref")||(CMP.f==="usado"&&r.cls==="ars"));
   h+=vis.map(o=>{
-    if(o.cls==="cotizar")return cmpQuoteCard(o);
+    if(o.cls==="cotizar")return cmpQuoteCard(o,CMP.rows.indexOf(o));
     const cl=o.cls==="ars"?"sin":o.cls;
     let chips="";
     if(o.m){
@@ -2765,31 +3062,7 @@ function cmpPaint(){
       +(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+cat+(chips?'<div class="cm-ch">'+chips+'</div>':'')+'</div>';
   }).join("")||'<div class="cons-empty">Ninguna linea en este filtro.</div>';
   out.innerHTML=h;
-}
-function cmpQuoteCard(o){
-  const q=o.q?' <span class="cm-s">&times;'+o.q+' u.</span>':'';
-  const fl=(o.cols&&o.cols.length?[o.cols.join(" / ")]:[]).concat(o.flags||[]).join(" · ");
-  let h='<div class="cm-c cotizar"><div class="cm-h"><span class="cm-n">&#128241; '+escH(o.nmShow||o.nm)+q+'</span>';
-  const c0=o.cands&&o.cands[0]?o.cands[0].c:null;
-  h+='<span class="cm-p">'+(c0&&c0.best?(o.cands.length>1?"desde ":"")+fmtRaw(Math.min.apply(null,o.cands.map(x=>x.c.best?x.c.best[1]:1e9))):"&mdash;")+'</span></div>';
-  if(!o.cands||!o.cands.length){
-    return h+'<div class="cm-v cotizar">No est&aacute; en el cat&aacute;logo: ped&iacute; precio a los proveedores</div>'+(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+'</div>';
-  }
-  const one=o.cands.length===1,otra=!!o.cands[0].otra;
-  if(otra)h+='<div class="cm-v cotizar">No encontr&eacute; esa memoria. Estas son las versiones que hay de ese modelo:</div>';
-  else if(one){const c=o.cands[0].c;h+='<div class="cm-v cotizar">'+(c.best?'Mejor costo: '+escH(c.best[0])+' '+fmtRaw(c.best[1])+' &middot; '+c.sup.length+' proveedor'+(c.sup.length===1?'':'es'):'Sin precios de proveedores en el cat&aacute;logo')+(c.mgGG!==null?' &middot; vs Guille Games '+cmpPct(c.mgGG):'')+'</div>'}
-  if(!otra&&!one)h+='<div class="cm-v cotizar">'+o.cands.length+' versiones del cat&aacute;logo: afin&aacute; la memoria para quedarte con una</div>';
-  if(fl)h+='<div class="cm-s">'+escH(fl)+'</div>';
-  o.cands.forEach(x=>{
-    const c=x.c;let chips="";
-    c.sup.forEach((s,i)=>{chips+=ccChip(s[0],fmtRaw(s[1]),i===0?"win":"",i>0&&c.best?cmpPct((s[1]-c.best[1])/c.best[1]):"")});
-    if(c.C)chips+=ccChip("COSTOS",fmtRaw(c.C),"wsc","");
-    if(c.V)chips+=ccChip("VIP",fmtRaw(c.V),"wsc","");
-    if(c.GG)chips+=ccChip("GUILLE GAMES (rival)",fmtRaw(c.GG),"","");
-    if(!chips)chips='<span class="cm-s">El catalogo no tiene precios de este articulo</span>';
-    h+='<div class="cm-sub"><div class="cm-s"><b>'+escH(x.p.name)+'</b></div><div class="cm-ch">'+chips+'</div></div>';
-  });
-  return h+'</div>';
+  try{cbSyncAll()}catch(e){}
 }
 function cmpWaText(){
   const rows=CMP.rows,f=new Date();
@@ -2807,7 +3080,7 @@ function cmpWaText(){
       if(o.cands[0].otra)t+="⚠️ "+short(o)+qq+" — esa memoria no esta, versiones que hay:\n";
       o.cands.forEach(x=>{
         const c=x.c,nmx=o.cands.length>1||o.cands[0].otra?x.p.name.replace(/^(MOTOROLA|SAMSUNG|XIAOMI)\s+/,"").replace(/(\d\s*GB)\b.*$/,"$1")+(/S\s*\/\s*CARG/.test(x.p.name)?" S/CARG":""):short(o);
-        t+="📱 "+nmx+qq+" — "+(c.best?"mejor "+c.best[0]+" "+u(c.best[1]):"sin precio")+(c.sup.length>1?" | "+c.sup.slice(1,4).map(s=>s[0]+" "+u(s[1])).join(" | "):"")+(c.GG?" | GG "+u(c.GG)+(c.mgGG!==null?" ("+cmpPct(c.mgGG)+")":""):"")+(c.V?" | VIP "+u(c.V):"")+"\n";
+        t+="📱 "+nmx+qq+" — "+(c.best?"mejor "+c.best[0]+" "+u(c.best[1]):"sin precio")+(c.sup.length>1?" | "+c.sup.slice(1,4).map(s=>s[0]+" "+u(s[1])).join(" | "):"")+(c.GG?" | GG "+u(c.GG)+(c.mgGG!==null?" ("+cmpPct(c.mgGG)+")":""):"")+(c.V?" | VIP "+u(c.V):"")+(c.best?" → cliente +"+String(CMP.mg===undefined?cmpMgGet():CMP.mg).replace(".",",")+"% "+u(cmpPrecioCli(c.best[1])):"")+(huNoteTxt(x.k)?"\n   "+huNoteTxt(x.k):"")+"\n";
       });
     });
   }
@@ -2859,15 +3132,16 @@ function renderRepo(){
   if(!INTERNO){el.innerHTML='<div class="cons-empty">Esta solapa es solo para uso interno.</div>';return}
   if(!Object.keys(MOV).length){el.innerHTML='<div class="cons-empty">Todavia no hay datos de ventas cargados. Espera a que termine de cargar o toca Actualizar.</div>';return}
   const mgMin=parseFloat(document.getElementById("repMg").value),cobMax=parseFloat(document.getElementById("repCob").value);
-  const q=(document.getElementById("repQ").value||"").toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const q=(document.getElementById("repQ").value||"").trim();
   const pvF=document.getElementById("repProv").value,so=document.getElementById("repSort").value;
   const all=repData();
   // proveedores disponibles en el desplegable
   const pvs=new Set();all.forEach(x=>x.cands.forEach(([pv])=>pvs.add(pv)));
   const ps=document.getElementById("repProv");
   if(ps.options.length!==pvs.size+1){const cur=ps.value;ps.innerHTML='<option value="">Todos los proveedores</option>'+[...pvs].sort().map(pv=>'<option value="'+escH(pv)+'">'+escH(pv)+'</option>').join("");ps.value=cur}
+  try{const rf=document.getElementById("repFresh");if(rf){rf.innerHTML=huFreshHtml();huLoad()}}catch(e){}
   document.getElementById("repPer").innerHTML='Ventas: <b>'+fFull(MOVMIN)+' al '+fFull(MOVMAX)+'</b> · '+movFuente()+' · margen = (precio Guillermo − costo del proveedor) / costo';
-  const okName=x=>!q.length||q.every(w=>x.name.toLowerCase().includes(w));
+  const okName=x=>!q||srchOK(q,x.name);
   const minSem=parseFloat(document.getElementById("repMin").value);
   const baja=all.filter(x=>x.cob<=cobMax&&x.dem>=minSem&&okName(x));
   // A: baja la cobertura Y algun proveedor deja >= mgMin vs Guillermo
@@ -2884,7 +3158,7 @@ function renderRepo(){
     if(!cands.length)return;
     const [pv,pr]=cands[0],mg=(G-pr)/pr*100;
     if(mg<Math.max(mgMin,0.01))return;
-    if(q.length&&!q.every(w=>p.name.toLowerCase().includes(w)))return;
+    if(q&&!srchOK(q,p.name))return;
     if(pvF&&!cands.some(([x,y])=>x===pvF&&(G-y)/y*100>=mgMin))return;
     C.push({p,name:p.name,G,cands,prov:pv,P:pr,mg});
   });
@@ -2912,7 +3186,7 @@ function renderRepo(){
     A.forEach(x=>{
       const cc=x.cob<3?"var(--red)":(x.cob<7?"var(--orange)":"var(--green)");
       const meta='Vendiendo <b>'+x.rate.toFixed(1)+'/dia</b> · '+Math.round(x.dem)+' por semana '+tend(x)+'<br>Stock <b style="color:'+(x.stk>0?"var(--text)":"var(--red)")+'">'+x.stk+'</b> · Entrando '+x.ent+' · Cobertura <b>'+x.cob.toFixed(1)+' dias</b><br>Comprar a <b>'+escH(x.prov)+'</b> '+fmtRaw(x.P)+(x.mgV!==null&&x.V?' · margen vs VIP '+(x.mgV>=0?"+":"")+((x.V-x.P)/x.P*100).toFixed(1)+'%':'');
-      h+=ccCard({name:ccName(x.name,getEntrandoHtml(x.name)),meta:meta,top:"Margen vs Guillermo",tc:"var(--green)",big:"+"+x.mg.toFixed(1)+"%",chips:chipsOf(x,x.prov),extra:'<div class="rep" style="color:'+cc+'">Sugerido <b>'+x.sug+' u.</b> &middot; inversion '+fmtU(x.inv)+'</div>'+cartBar(x.p,x.sug,'card')});
+      h+=ccCard({name:ccName(x.name,getEntrandoHtml(x.name)),meta:meta,top:"Margen vs Guillermo",tc:"var(--green)",big:"+"+x.mg.toFixed(1)+"%",chips:chipsOf(x,x.prov),extra:'<div class="rep" style="color:'+cc+'">Sugerido <b>'+x.sug+' u.</b> &middot; inversion '+fmtU(x.inv)+'</div>'+huNoteHtml(mkKey(x.p.name))+cartBar(x.p,x.sug,'card')});
     });
     h+='</div>';
   }else h+='<div class="cons-empty">Ningun articulo que baje de stock tiene proveedor con ese margen. Probar con otro margen o cobertura.</div>';
@@ -2921,7 +3195,7 @@ function renderRepo(){
     B.forEach(x=>{
       const best=x.cands[0];const mgb=(x.G&&best)?(x.G-best[1])/best[1]*100:null;
       const meta='Vendiendo <b>'+x.rate.toFixed(1)+'/dia</b> '+tend(x)+' · Stock '+x.stk+' · Entrando '+x.ent+' · Cobertura <b>'+x.cob.toFixed(1)+' dias</b>'+(best?'<br>Mejor proveedor: <b>'+escH(best[0])+'</b> '+fmtRaw(best[1]):'<br>Sin proveedor en las listas')+(x.G?'':' · sin precio de Guillermo');
-      h+=ccCard({name:ccName(x.name,""),meta:meta,top:"Margen vs Guillermo",tc:mgb!==null&&mgb<0?"var(--red)":"var(--orange)",big:mgb!==null?(mgb>=0?"+":"")+mgb.toFixed(1)+"%":"—",chips:chipsOf(x,best&&best[0]),extra:x.p?cartBar(x.p,x.sug,'card'):''});
+      h+=ccCard({name:ccName(x.name,""),meta:meta,top:"Margen vs Guillermo",tc:mgb!==null&&mgb<0?"var(--red)":"var(--orange)",big:mgb!==null?(mgb>=0?"+":"")+mgb.toFixed(1)+"%":"—",chips:chipsOf(x,best&&best[0]),extra:x.p?huNoteHtml(mkKey(x.p.name))+cartBar(x.p,x.sug,'card'):''});
     });
     h+='</div></details>';
   }
@@ -3044,7 +3318,7 @@ function renderAppleTab(){
     if(cat==="IPAD") products=products.filter(p=>{const u=p.name.toUpperCase();return u.includes("IPAD")||u.includes("APPLE PENCIL")||u.includes("PENCIL PRO")||u.includes("MAGIC KEYBOARD")||u.includes("SMART KEYBOARD")||u.includes("KEYBOARD FOLIO");});
     else products=products.filter(p=>p.name.toUpperCase().includes(cat));
   }
-  if(srch)products=products.filter(p=>p.name.toLowerCase().includes(srch));
+  if(srch)products=products.filter(p=>srchOK(srch,p.name));
   const rows=products.map(p=>{
     const entries=Object.entries(p.prices).filter(([pv])=>pv!=="VIP");
     if(!entries.length)return null;
@@ -3096,7 +3370,7 @@ function copyAppleList(){
     if(cat==="IPAD") products=products.filter(p=>{const u=p.name.toUpperCase();return u.includes("IPAD")||u.includes("APPLE PENCIL")||u.includes("PENCIL PRO")||u.includes("MAGIC KEYBOARD")||u.includes("SMART KEYBOARD")||u.includes("KEYBOARD FOLIO");});
     else products=products.filter(p=>p.name.toUpperCase().includes(cat));
   }
-  if(srch)products=products.filter(p=>p.name.toLowerCase().includes(srch));
+  if(srch)products=products.filter(p=>srchOK(srch,p.name));
   const rawRows=products.map(p=>{
     const entries=Object.entries(p.prices).filter(([pv])=>pv!=="VIP");
     if(!entries.length)return null;
@@ -3249,7 +3523,7 @@ function renderHistorialTab(){
   if(brandFilter==="apple")items=items.filter(p=>isApple(p.name)&&!isTablet(p.name));
   else if(brandFilter==="samsung")items=items.filter(p=>isSamsungAlta(p.name));
   else if(brandFilter==="tablet")items=items.filter(p=>isTablet(p.name));
-  if(srch)items=items.filter(p=>p.name.toLowerCase().includes(srch));
+  if(srch)items=items.filter(p=>srchOK(srch,p.name));
 
   // Enriquecer con historial
   const enriched=items.map(p=>{
@@ -3559,7 +3833,7 @@ function renderCompras(){
 
   // Filtrar
   const words=sr?sr.split(/\s+/).filter(Boolean):[];
-  const matchName=name=>!words.length||words.every(w=>name.toLowerCase().includes(w));
+  const matchName=name=>!sr||srchOK(sr,name);
   let fCon=conStock.filter(({p})=>matchName(p.name)&&(!br||p.name.toUpperCase().includes(br)));
   let fSin=sinStock.filter(({p})=>matchName(p.name)&&(!br||p.name.toUpperCase().includes(br)));
 
@@ -3658,7 +3932,7 @@ function renderStockBajo(){
   const all=stockBajoItems();
   const sr=(document.getElementById("sbSrch").value||"").toLowerCase().trim();
   const words=sr?sr.split(/\s+/).filter(Boolean):[];
-  let f=all.filter(x=>!words.length||words.every(w=>x.name.toLowerCase().includes(w)));
+  let f=all.filter(x=>!sr||srchOK(sr,x.name));
   const so=document.getElementById("sbSort").value;
   if(so==="min")f.sort((a,b)=>b.minBuy-a.minBuy);
   else if(so==="name")f.sort((a,b)=>a.name.localeCompare(b.name));
@@ -3887,7 +4161,7 @@ function filterStatModal(){
   const q=(document.getElementById('smSrch').value||'').toLowerCase().trim();
   if(!q){renderStatModal(SM_DATA);return;}
   const words=q.split(/\s+/);
-  renderStatModal(SM_DATA.filter(d=>words.every(w=>d.name.toLowerCase().includes(w)||(d.sub||'').toLowerCase().includes(w))));
+  renderStatModal(SM_DATA.filter(d=>words.every(w=>d.name.toLowerCase().includes(w)||(d.sub||'').toLowerCase().includes(w))||srchOK(q,d.name+' '+(d.sub||''))));
 }
 
 function renderStatModal(data){
@@ -4101,7 +4375,7 @@ function consClear(){CONS_SEL=[];consSave();renderCons(true)}
 function consMatches(q){
   const w=(q||"").toLowerCase().split(/\s+/).filter(Boolean);
   if(!w.length)return[];
-  return Object.keys(MOV).filter(k=>{const n=(MOV[k].n||"").toLowerCase();return w.every(x=>n.indexOf(x)>-1||k.toLowerCase().indexOf(x)>-1)&&CONS_SEL.indexOf(k)<0});
+  return Object.keys(MOV).filter(k=>{const n=(MOV[k].n||"").toLowerCase();return(w.every(x=>n.indexOf(x)>-1||k.toLowerCase().indexOf(x)>-1)||srchOK(q,MOV[k].n))&&CONS_SEL.indexOf(k)<0});
 }
 function consSug(){
   const q=document.getElementById("consQ").value,el=document.getElementById("consSug");
@@ -4388,8 +4662,7 @@ function renderPricing(keepFocus){
   else if(PR_FILT==="bajo"||PR_FILT==="linea"||PR_FILT==="sinref")R=R.filter(s=>s.pos.k===PR_FILT);
   else if(PR_FILT==="slow")R=R.filter(s=>s.slow);
   else if(PR_FILT.indexOf("d-")===0)R=R.filter(s=>s.slow&&s.dg.k===PR_FILT.slice(2));
-  const q=PR_Q.toLowerCase().split(/\s+/).filter(Boolean);
-  if(q.length)R=R.filter(s=>q.every(w=>s.p.name.toLowerCase().indexOf(w)>-1));
+  if(PR_Q.trim())R=R.filter(s=>srchOK(PR_Q,s.p.name));
   const so={gap:(a,b)=>(b.gap===null?-9:b.gap)-(a.gap===null?-9:a.gap),park:(a,b)=>b.park-a.park,ventas:(a,b)=>b.u7-a.u7,stock:(a,b)=>(b.stk||0)-(a.stk||0),margen:(a,b)=>(a.mg===null?9:a.mg)-(b.mg===null?9:b.mg)};
   R.sort(so[PR_SORT]||so.gap);
   document.getElementById("prCtl").innerHTML='<div class="sw" style="flex:1;min-width:200px"><span class="si">&#128269;</span><input type="text" id="prQ" placeholder="Filtrar por nombre..." value="'+escH(PR_Q)+'" oninput="prSet(\'q\',this.value)" autocomplete="off"></div>'
