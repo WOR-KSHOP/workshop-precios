@@ -387,7 +387,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v48</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v49</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -631,6 +631,21 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
       <textarea id="cmpTxt" placeholder="Peg&aacute; ac&aacute; la lista tal cual te la mandan, por ejemplo:&#10;■ MOTOROLA&#10;G06 4GB/128GB $142 USD (AZUL/VERDE) CON NFC *NACIONAL*&#10;■ SAMSUNG&#10;A17 4GB/128GB $190 USD (NEGRO/CELESTE)"></textarea>
     </div>
     <div id="cmpOut"></div>
+  </div>
+
+  <div id="sRepo" style="display:none">
+    <div class="cons-hd"><div class="cons-ttl">Oportunidades de reposici&oacute;n</div><div class="cons-d" id="repPer"></div></div>
+    <div class="cm-k" id="repK"></div>
+    <div class="cons-bar">
+      <div class="sw" style="flex:1;min-width:200px"><span class="si">&#128269;</span><input type="text" id="repQ" placeholder="Buscar articulo..." oninput="renderRepo()" autocomplete="off"></div>
+      <select id="repMg" onchange="renderRepo()"><option value="3">Margen vs Guillermo &ge; 3%</option><option value="5">&ge; 5%</option><option value="7">&ge; 7%</option><option value="10">&ge; 10%</option><option value="0">Cualquier margen</option></select>
+      <select id="repCob" onchange="renderRepo()"><option value="7">Cobertura &le; 7 dias</option><option value="10">&le; 10 dias</option><option value="15" selected>&le; 15 dias</option><option value="20">&le; 20 dias</option><option value="30">&le; 30 dias</option></select>
+      <select id="repMin" onchange="renderRepo()"><option value="1">Vende &ge; 1 por semana</option><option value="3" selected>Vende &ge; 3 por semana</option><option value="5">Vende &ge; 5 por semana</option><option value="10">Vende &ge; 10 por semana</option></select>
+      <select id="repProv" onchange="renderRepo()"><option value="">Todos los proveedores</option></select>
+      <select id="repSort" onchange="renderRepo()"><option value="prio">Prioridad (cobertura)</option><option value="mg">Margen &darr;</option><option value="inv">Inversion &darr;</option><option value="name">Nombre A-Z</option></select>
+    </div>
+    <div class="cm-row"><button class="cm-btn pri" onclick="repWa()">Copiar pedido por proveedor (WhatsApp)</button><span class="cons-d" id="repCopied"></span></div>
+    <div id="repBody"></div>
   </div>
 
   <!-- PRICING -->
@@ -1325,9 +1340,9 @@ function mkKey0(name){
   k=k.replace(/\bREDMI\s+NOTE\b/g,"NOTE"); // "REDMI NOTE 15" y "NOTE 15" son el mismo equipo
   k=k.replace(/^PLAYSTATION\s+(?=AIRPODS|IPAD|MACBOOK|IMAC|MAC\b|IPHONE|APPLE|WATCH)/,"").replace(/^INFINIX\s+(?=OUKITEL)/,""); // rotulo de seccion mal leido como marca
   k=k.replace(/\bSSD\b/g," "); if(/^APPLE WATCH/.test(k))k=k.replace(/\bCASE\b/g," "); // palabras de relleno
-  // Con / sin cargador SIEMPRE son artículos distintos
+  // "C/CARGADOR" es el mismo articulo que el modelo base (en Cianbox es un solo producto); "S/CARGADOR" sigue siendo aparte
   let cg="";
-  if(/\bC\s*\/\s*CARG|\bCON\s+CARG/.test(k))cg=" CCARG";else if(/\bS\s*\/\s*CARG|\bSIN\s+CARG/.test(k))cg=" SCARG";
+  if(/\bS\s*\/\s*CARG|\bSIN\s+CARG/.test(k))cg=" SCARG";
   const mem=[];
   // 1TB = 1024GB (se escribe "12GB/1TB", "12/1TB", "1TB 12 RAM" o "1TB")
   k=k.replace(/\b(\d{1,2})\s*(?:GB)?\s*\/\s*(\d+)\s*TB\b/g,function(_,a,b){return a+"/"+(parseInt(b)*1024)+"GB"});
@@ -2376,6 +2391,7 @@ function sec(s,el){
   document.getElementById("sHistorial").style.display=s==="historial"?"":"none";
   document.getElementById("sCons").style.display=s==="cons"?"":"none";
   document.getElementById("sComparar").style.display=s==="comparar"?"":"none";
+  document.getElementById("sRepo").style.display=s==="reponer"?"":"none";
   document.getElementById("sPricing").style.display=s==="pricing"?"":"none";
   document.getElementById("sInicio").style.display=s==="inicio"?"":"none";
   CUR_SEC=s;
@@ -2391,6 +2407,7 @@ function sec(s,el){
   if(s==="stockbajo")renderStockBajo();
   if(s==="cons")renderCons();
   if(s==="comparar")cmpInit();
+  if(s==="reponer")renderRepo();
   if(s==="pricing")renderPricing();
   if(s==="stockcb"){renderStockCb();refreshStock()}
   try{segPaint(s)}catch(e){console.error("segPaint",e)}
@@ -2402,7 +2419,7 @@ const VG={
   precios:{stab:"tabPrecios",views:[["precios","Todos los precios"],["apple","Gama alta"],["comparar","Comparar lista",1]]},
   pricing:{stab:"tabPricing",views:[["pricing","Analisis y rotacion",1],["vip","VIP vs Rivales"]]},
   stock:{stab:"tabStock",views:[["stockbajo","Stock bajo",1],["stockcb","Stock real",1],["camino","En camino"]]},
-  comprar:{stab:"tabComprar",views:[["oportunidades","Oportunidades"],["compras","Compras rentables"]]}
+  comprar:{stab:"tabComprar",views:[["reponer","Oportunidades",1],["oportunidades","Cerca de ganar"],["compras","Compras rentables"]]}
 };
 const VG_LAST={};
 function vgOf(s){for(const g in VG)if(VG[g].views.some(v=>v[0]===s))return g;return null}
@@ -2425,7 +2442,7 @@ function segPaint(s){
   bar.style.display="";
 }
 // ── Contador de uso de solapas (por navegador) ──
-const USE_LBL={inicio:"Inicio",precios:"Todos los precios",apple:"Gama alta",pricing:"Pricing: analisis",vip:"Pricing: VIP vs Rivales",historial:"Historial",stockbajo:"Stock: bajo",stockcb:"Stock: real",camino:"Stock: en camino",oportunidades:"Comprar: oportunidades",compras:"Comprar: compras rentables",cons:"Consultas",comparar:"Precios: comparar lista",cuentas:"Cuentas corrientes",pedidos:"Pedidos por salir"};
+const USE_LBL={inicio:"Inicio",precios:"Todos los precios",apple:"Gama alta",pricing:"Pricing: analisis",vip:"Pricing: VIP vs Rivales",historial:"Historial",stockbajo:"Stock: bajo",stockcb:"Stock: real",camino:"Stock: en camino",reponer:"Comprar: oportunidades de reposicion",oportunidades:"Comprar: cerca de ganar",compras:"Comprar: compras rentables",cons:"Consultas",comparar:"Precios: comparar lista",cuentas:"Cuentas corrientes",pedidos:"Pedidos por salir"};
 function useGet(){try{const u=JSON.parse(localStorage.getItem("ws_use")||"null");if(u&&u.c)return u}catch(e){}return{since:new Date().toISOString().slice(0,10),c:{}}}
 function useCount(s){const u=useGet();u.c[s]=(u.c[s]||0)+1;try{localStorage.setItem("ws_use",JSON.stringify(u))}catch(e){}}
 function useReset(){try{localStorage.removeItem("ws_use")}catch(e){}renderInicio()}
@@ -2667,6 +2684,131 @@ function cmpWa(){
   const t=cmpWaText();
   const done=()=>{const e=document.getElementById("cmpCopied");if(e)e.textContent="Copiado ✔"};
   const fb=()=>{const o=document.getElementById("cmpOut");let ta=document.getElementById("cmpWaTa");if(!ta){ta=document.createElement("textarea");ta.id="cmpWaTa";ta.className="cm-wa";o.insertBefore(ta,o.children[2]||null)}ta.value=t;ta.focus();ta.select();try{document.execCommand("copy");done()}catch(e){}};
+  try{navigator.clipboard.writeText(t).then(done,fb)}catch(e){fb()}
+}
+
+
+// ══ Oportunidades de reposicion: se vende bien + stock bajando + proveedor con margen vs Guillermo ══
+var REPO={rows:[],cur:[]};
+function repData(){
+  const out=[];
+  if(!INTERNO||!Object.keys(MOV).length)return out;
+  const dh=diasHab(MOVMIN,MOVMAX);if(!dh)return out;
+  const f14=(function(){const d=new Date(MOVMAX+"T12:00:00");d.setDate(d.getDate()-13);return d.toISOString().slice(0,10)})();
+  const dh14=Math.max(1,diasHab(f14,MOVMAX));
+  ALL.forEach(p=>{
+    if(isExcludedCompras(p.name))return;
+    const d=MOV[movKey(p.name)];if(!d)return;
+    const vend=d.v.reduce((a,x)=>a+x.u,0);if(!(vend>0))return;
+    const rate=vend/dh;
+    const u14=d.v.filter(x=>x.f>=f14).reduce((a,x)=>a+x.u,0),rate14=u14/dh14;
+    const stk=(p.stocks&&p.stocks["COSTOS"]!=null)?p.stocks["COSTOS"]:(d.st!==null?d.st:0);
+    const ent=incomingUnits(p.name);
+    const disp=stk+ent,cob=disp/rate;
+    const dem=rate*5,need=Math.max(0,Math.ceil(dem*(1+MOV_SEG)-disp)),sug=Math.max(1,need);
+    const G=p.prices["GUILLE GAMES"]||null,V=p.prices["VIP"]||null;
+    const cands=Object.entries(p.prices).filter(([pv])=>pv!=="COSTOS"&&pv!=="VIP"&&pv!=="GUILLE GAMES").sort((a,b)=>a[1]-b[1]);
+    const P=cands.length?cands[0][1]:null,prov=cands.length?cands[0][0]:"";
+    const mg=(G&&P)?(G-P)/P*100:null;
+    const mgV=(V&&P)?(V-P)/P*100:null;
+    out.push({p,name:p.name,rate,rate14,tend:rate>0?rate14/rate:1,vend,stk,ent,disp,cob,dem,need,sug,G,V,cands,P,prov,mg,mgV,inv:P?sug*P:0,rv:V||G});
+  });
+  return out;
+}
+function renderRepo(){
+  const el=document.getElementById("repBody");if(!el)return;
+  if(!INTERNO){el.innerHTML='<div class="cons-empty">Esta solapa es solo para uso interno.</div>';return}
+  if(!Object.keys(MOV).length){el.innerHTML='<div class="cons-empty">Todavia no hay datos de ventas cargados. Espera a que termine de cargar o toca Actualizar.</div>';return}
+  const mgMin=parseFloat(document.getElementById("repMg").value),cobMax=parseFloat(document.getElementById("repCob").value);
+  const q=(document.getElementById("repQ").value||"").toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const pvF=document.getElementById("repProv").value,so=document.getElementById("repSort").value;
+  const all=repData();
+  // proveedores disponibles en el desplegable
+  const pvs=new Set();all.forEach(x=>x.cands.forEach(([pv])=>pvs.add(pv)));
+  const ps=document.getElementById("repProv");
+  if(ps.options.length!==pvs.size+1){const cur=ps.value;ps.innerHTML='<option value="">Todos los proveedores</option>'+[...pvs].sort().map(pv=>'<option value="'+escH(pv)+'">'+escH(pv)+'</option>').join("");ps.value=cur}
+  document.getElementById("repPer").innerHTML='Ventas: <b>'+fFull(MOVMIN)+' al '+fFull(MOVMAX)+'</b> · '+movFuente()+' · margen = (precio Guillermo − costo del proveedor) / costo';
+  const okName=x=>!q.length||q.every(w=>x.name.toLowerCase().includes(w));
+  const minSem=parseFloat(document.getElementById("repMin").value);
+  const baja=all.filter(x=>x.cob<=cobMax&&x.dem>=minSem&&okName(x));
+  // A: baja la cobertura Y algun proveedor deja >= mgMin vs Guillermo
+  const okMg=x=>x.cands.some(([pv,pr])=>x.G&&(x.G-pr)/pr*100>=mgMin);
+  let A=baja.filter(okMg),B=baja.filter(x=>!okMg(x));
+  if(pvF){A=A.filter(x=>x.cands.some(([pv,pr])=>pv===pvF&&x.G&&(x.G-pr)/pr*100>=mgMin))}
+  // C: cualquier articulo con margen >= mgMin vs Guillermo que no este en A (sin analisis de rotacion)
+  const enA=new Set(A.map(x=>x.p));
+  let C=[];
+  ALL.forEach(p=>{
+    if(isExcludedCompras(p.name)||enA.has(p))return;
+    const G=p.prices["GUILLE GAMES"];if(!G)return;
+    const cands=Object.entries(p.prices).filter(([pv])=>pv!=="COSTOS"&&pv!=="VIP"&&pv!=="GUILLE GAMES").sort((a,b)=>a[1]-b[1]);
+    if(!cands.length)return;
+    const [pv,pr]=cands[0],mg=(G-pr)/pr*100;
+    if(mg<Math.max(mgMin,0.01))return;
+    if(q.length&&!q.every(w=>p.name.toLowerCase().includes(w)))return;
+    if(pvF&&!cands.some(([x,y])=>x===pvF&&(G-y)/y*100>=mgMin))return;
+    C.push({p,name:p.name,G,cands,prov:pv,P:pr,mg});
+  });
+  const bestFor=x=>{ // proveedor a usar: el mas barato que cumple el margen (o el filtrado)
+    let c=x.cands;if(pvF)c=c.filter(([pv])=>pv===pvF);
+    const ok=c.filter(([pv,pr])=>x.G&&(x.G-pr)/pr*100>=mgMin);
+    const pick=(ok.length?ok:c)[0]||x.cands[0];return{prov:pick[0],P:pick[1],mg:x.G?(x.G-pick[1])/pick[1]*100:null};
+  };
+  A.forEach(x=>{const b=bestFor(x);x.prov=b.prov;x.P=b.P;x.mg=b.mg;x.inv=x.sug*x.P});
+  const srt={prio:(a,b)=>a.cob-b.cob||(b.mg||0)-(a.mg||0),mg:(a,b)=>(b.mg||0)-(a.mg||0),inv:(a,b)=>b.inv-a.inv,name:(a,b)=>a.name.localeCompare(b.name)}[so];
+  A.sort(srt);B.sort((a,b)=>a.cob-b.cob);C.sort((a,b)=>b.mg-a.mg);
+  REPO.cur=A;
+  const uA=A.reduce((s,x)=>s+x.sug,0),iA=A.reduce((s,x)=>s+x.inv,0);
+  document.getElementById("repK").innerHTML=
+    '<div><b style="color:var(--green)">'+A.length+'</b><span>A reponer con margen &ge; '+mgMin+'%</span></div>'
+   +'<div><b>'+uA+'</b><span>unidades sugeridas</span></div>'
+   +'<div><b>'+fmtU(iA)+'</b><span>inversion estimada (u$S)</span></div>'
+   +'<div><b style="color:var(--orange)">'+B.length+'</b><span>bajan pero ningun proveedor llega</span></div>'
+   +'<div><b style="color:var(--blue)">'+C.length+'</b><span>otros con margen (sin ventas bajando)</span></div>';
+  const tend=x=>x.tend>=1.25?'<span style="color:var(--green)">&#9650; acelera ('+x.rate14.toFixed(1)+'/dia ult. 14d)</span>':(x.tend<=0.6?'<span style="color:var(--muted)">&#9660; desacelera ('+x.rate14.toFixed(1)+'/dia ult. 14d)</span>':'');
+  const chipsOf=(x,sel)=>x.cands.map(([pv,pr],i)=>{const m=x.G?(x.G-pr)/pr*100:null;return ccChip(pv,fmtRaw(pr),(pv===sel?"win":""),m!==null?(m>=0?"+":"")+m.toFixed(1)+"%":"")}).join("")+(x.G?ccChip("Guillermo (venta)",fmtRaw(x.G),"wsc"):"")+(x.V?ccChip("VIP",fmtRaw(x.V),"wsc"):"");
+  let h="";
+  if(A.length){
+    h+='<div style="font-size:13px;font-weight:700;margin:14px 0 10px">&#128260; Se vende bien, baja el stock y hay proveedor con margen &ge; '+mgMin+'% vs Guillermo ('+A.length+')</div><div class="cards">';
+    A.forEach(x=>{
+      const cc=x.cob<3?"var(--red)":(x.cob<7?"var(--orange)":"var(--green)");
+      const meta='Vendiendo <b>'+x.rate.toFixed(1)+'/dia</b> · '+Math.round(x.dem)+' por semana '+tend(x)+'<br>Stock <b style="color:'+(x.stk>0?"var(--text)":"var(--red)")+'">'+x.stk+'</b> · Entrando '+x.ent+' · Cobertura <b>'+x.cob.toFixed(1)+' dias</b><br>Comprar a <b>'+escH(x.prov)+'</b> '+fmtRaw(x.P)+(x.mgV!==null&&x.V?' · margen vs VIP '+(x.mgV>=0?"+":"")+((x.V-x.P)/x.P*100).toFixed(1)+'%':'');
+      h+=ccCard({name:ccName(x.name,getEntrandoHtml(x.name)),meta:meta,top:"Margen vs Guillermo",tc:"var(--green)",big:"+"+x.mg.toFixed(1)+"%",chips:chipsOf(x,x.prov),extra:'<div class="rep" style="color:'+cc+'">Sugerido <b>'+x.sug+' u.</b> &middot; inversion '+fmtU(x.inv)+'</div>'+cartBar(x.p,x.sug,'card')});
+    });
+    h+='</div>';
+  }else h+='<div class="cons-empty">Ningun articulo que baje de stock tiene proveedor con ese margen. Probar con otro margen o cobertura.</div>';
+  if(B.length){
+    h+='<details style="margin-top:18px"><summary style="cursor:pointer;font-size:13px;font-weight:700">&#9888;&#65039; Se vende y baja el stock, pero ningun proveedor llega al margen ('+B.length+')</summary><div class="cards" style="margin-top:10px">';
+    B.forEach(x=>{
+      const best=x.cands[0];const mgb=(x.G&&best)?(x.G-best[1])/best[1]*100:null;
+      const meta='Vendiendo <b>'+x.rate.toFixed(1)+'/dia</b> '+tend(x)+' · Stock '+x.stk+' · Entrando '+x.ent+' · Cobertura <b>'+x.cob.toFixed(1)+' dias</b>'+(best?'<br>Mejor proveedor: <b>'+escH(best[0])+'</b> '+fmtRaw(best[1]):'<br>Sin proveedor en las listas')+(x.G?'':' · sin precio de Guillermo');
+      h+=ccCard({name:ccName(x.name,""),meta:meta,top:"Margen vs Guillermo",tc:mgb!==null&&mgb<0?"var(--red)":"var(--orange)",big:mgb!==null?(mgb>=0?"+":"")+mgb.toFixed(1)+"%":"—",chips:chipsOf(x,best&&best[0]),extra:x.p?cartBar(x.p,x.sug,'card'):''});
+    });
+    h+='</div></details>';
+  }
+  if(C.length){
+    const lim=C.slice(0,60);
+    h+='<details style="margin-top:14px"><summary style="cursor:pointer;font-size:13px;font-weight:700">&#128230; Otros articulos con margen &ge; '+Math.max(mgMin,0.01)+'% vs Guillermo, sin ventas bajando ('+C.length+')</summary><div class="cards" style="margin-top:10px">';
+    lim.forEach(x=>{
+      h+=ccCard({name:ccName(x.name,getEntrandoHtml(x.name)),meta:'Comprar a <b>'+escH(x.prov)+'</b> '+fmtRaw(x.P),top:"Margen vs Guillermo",tc:"var(--green)",big:"+"+x.mg.toFixed(1)+"%",chips:chipsOf(x,x.prov),extra:cartBar(x.p,defQty(x.p),'card')});
+    });
+    h+='</div>'+(C.length>lim.length?'<div class="cons-d" style="margin-top:6px">Se muestran los '+lim.length+' de mayor margen. El resto esta en <a href="#" onclick="secG(\'comprar\',\'compras\');return false">Compras rentables</a>.</div>':'')+'</details>';
+  }
+  el.innerHTML=h;
+}
+function repWa(){
+  const A=REPO.cur||[];if(!A.length)return;
+  const by={};A.forEach(x=>{(by[x.prov]=by[x.prov]||[]).push(x)});
+  const f=new Date(),dd=String(f.getDate()).padStart(2,"0")+"/"+String(f.getMonth()+1).padStart(2,"0");
+  const u=n=>"u$"+(Math.round(n*100)/100).toString().replace(".",",");
+  let t="*Pedido sugerido "+dd+"* (u$S)\n";
+  Object.keys(by).sort().forEach(pv=>{
+    const L=by[pv],tu=L.reduce((s,x)=>s+x.sug,0),ti=L.reduce((s,x)=>s+x.inv,0);
+    t+="\n*"+pv+"* — "+tu+" u. · "+u(ti)+"\n"+L.map(x=>"📱 "+x.name.replace(/^(MOTOROLA|SAMSUNG|XIAOMI)\s+/,"")+" — "+x.sug+" u. a "+u(x.P)+" (+"+x.mg.toFixed(1).replace(".",",")+"% vs Guillermo)").join("\n")+"\n";
+  });
+  t=t.trim();
+  const done=()=>{const e=document.getElementById("repCopied");if(e)e.textContent="Copiado ✔"};
+  const fb=()=>{const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");done()}catch(e){}ta.remove()};
   try{navigator.clipboard.writeText(t).then(done,fb)}catch(e){fb()}
 }
 
