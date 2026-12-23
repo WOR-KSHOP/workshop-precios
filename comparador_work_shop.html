@@ -398,7 +398,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v57</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v58</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -879,6 +879,7 @@ function isHd(s){
 function exSt(s){const m=s.match(/\d+/);return m?parseInt(m[0]):null}
 function nn(s){
   let r=s.toUpperCase().trim();
+  r=r.replace(/^[\s|•·■▪▫●◾◼◆◇▶►*#>\-–—]+/,""); // simbolos de lista pegados adelante ("| XIAOMI ...")
   r=r.replace(/[""\'']/g,"");
   r=r.replace(/\s*-\s*/g," ");
   r=r.replace(/(\d+)\s*GB\s+(\d+)\s*(?:GB\s*)?RAM\b/gi,"$2/$1GB");  // "128GB 4 RAM" → "4/128GB" (formato COSTOS)
@@ -3753,7 +3754,7 @@ function pedTxt(prov){
   const items=PEDIDO.filter(x=>x.prov===prov);
   const hoy=new Date().toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'});
   let t='*Pedido Work Shop* · '+hoy+'\n\nHola! Te paso el pedido:\n\n',tot=0,u=0;
-  items.forEach(x=>{tot+=x.price*x.qty;u+=x.qty;t+='📱 '+x.name+' x'+x.qty+(PED_PRICES?' — '+fmtRaw(x.price)+' c/u':'')+'\n'});
+  items.forEach(x=>{tot+=x.price*x.qty;u+=x.qty;t+='📱 '+String(x.name).replace(/^[\s|•·■▪*#>\-–—]+/,'')+' x'+x.qty+(PED_PRICES?' — '+fmtRaw(x.price)+' c/u':'')+'\n'});
   t+='\n*Total: '+u+' u.'+(PED_PRICES?' — '+fmtRaw(tot):'')+'*';
   return t;
 }
@@ -3779,10 +3780,49 @@ function renderPed(){
         +'<button onclick="pedDel('+i+')" title="Quitar" style="border:none;background:none;cursor:pointer;color:var(--red);font-size:15px">✕</button></div>'});
     html+='<textarea id="pt_'+k+'" rows="'+(pedTxt(pv).split("\n").length+1)+'" style="font-family:monospace;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--bg2,var(--bg));color:var(--text);resize:vertical;line-height:1.5">'+escH(pedTxt(pv))+'</textarea>'
       +'<div style="display:flex;gap:8px"><button id="pc_'+k+'" onclick="copyPedProv('+k+')" style="flex:1;padding:9px;background:var(--orange);color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">📋 Copiar</button>'
-      +'<button onclick="waPedProv('+k+')" style="flex:1;padding:9px;background:#16a34a;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">💬 Abrir WhatsApp</button></div></div>';
+      +'<button onclick="waPedProv('+k+')" style="flex:1;padding:9px;background:#16a34a;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">💬 Abrir WhatsApp</button></div>'+pedBotHtml(pv,k)+'</div>';
   });
   html+='<div style="font-weight:700;text-align:right">Total general: '+uAll+' u. · '+fmtRaw(totAll)+'</div>';
   body.innerHTML=html;
+}
+
+// ── v58: pedido en el formato del bot de Telegram ("pedido PROVEEDOR" + "cantidad modelo a precio") ──
+var PED_LLEGA={};
+function pedBotProv(pv){const M={"GASTON DE TOMY":"GASTON","SERVICELL":"SERVICEL"};return M[pv]||pv}
+function pedBotNom(n){ // marca + modelo + memoria (+ cargador/NFC/importado); sin colores
+  n=String(n||"").replace(/^[\s|•·■▪▫●◾◼◆◇▶►*#>\-–—]+/,"").replace(/\s+/g," ").trim();
+  const m=/^(.*?\d{1,4}\s*(?:GB|TB))\b(.*)$/i.exec(n);
+  if(!m)return n;
+  const tags=(m[2].match(/\b(?:C\/\s*CARG\w*|S\/\s*CARG\w*|NFC|IMPORTADO|OPEN\s*BOX)\b/ig)||[]).map(function(t){return t.replace(/\s+/g,"").toUpperCase()});
+  return(m[1]+(tags.length?" "+tags.join(" "):"")).trim();
+}
+function pedBotTxt(pv){
+  const L=["pedido "+pedBotProv(pv)];
+  PEDIDO.filter(function(x){return x.prov===pv}).forEach(function(x){
+    const pr=Math.round(x.price*100)/100;
+    L.push(x.qty+" "+pedBotNom(x.name)+" a "+String(pr));
+  });
+  const ll=(PED_LLEGA[pv]||"").trim();if(ll)L.push("llega "+ll);
+  return L.join("\n");
+}
+function pedBotHtml(pv,k){
+  const t=pedBotTxt(pv);
+  return'<div style="border-top:1px dashed var(--border);padding-top:8px;display:flex;flex-direction:column;gap:6px">'
+    +'<div style="font-size:12px;font-weight:700">🤖 Para cargar en el bot de Telegram <span style="font-weight:400;color:var(--muted)">(anota el pedido en COMPRAS)</span></div>'
+    +'<div style="display:flex;gap:6px;align-items:center;font-size:12px"><span style="color:var(--muted)">Llega:</span><input id="pl_'+k+'" value="'+escH(PED_LLEGA[pv]||"")+'" placeholder="ej: jueves 24/12 (opcional)" style="flex:1;min-width:0;padding:5px 7px;border:1px solid var(--border);border-radius:6px" oninput="pedBotUpd('+k+')"></div>'
+    +'<textarea id="pb_'+k+'" readonly rows="'+(t.split("\n").length+1)+'" style="font-family:monospace;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--bg2,var(--bg));color:var(--text);resize:vertical;line-height:1.5">'+escH(t)+'</textarea>'
+    +'<button id="pbb_'+k+'" onclick="copyPedBot('+k+')" style="padding:9px;background:#2563eb;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">🤖 Copiar para el bot</button></div>';
+}
+function pedBotUpd(k){
+  const pv=pedProvs()[k];if(pv===undefined)return;
+  const inp=document.getElementById('pl_'+k),ta=document.getElementById('pb_'+k);if(!inp||!ta)return;
+  PED_LLEGA[pv]=inp.value;ta.value=pedBotTxt(pv);
+}
+function copyPedBot(k){
+  const ta=document.getElementById('pb_'+k);if(!ta)return;
+  const done=function(){const b=document.getElementById('pbb_'+k);if(b){b.textContent='✓ Copiado! Pegalo en el bot';setTimeout(function(){b.textContent='🤖 Copiar para el bot'},2200)}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(done,function(){ta.select();try{document.execCommand('copy')}catch(e){}done()});
+  else{ta.select();try{document.execCommand('copy')}catch(e){}done()}
 }
 function pedQty(i,v){const q=parseInt(v,10);if(!PEDIDO[i])return;if(!(q>0)){PEDIDO.splice(i,1)}else PEDIDO[i].qty=q;updCart();renderPed()}
 function pedDel(i){PEDIDO.splice(i,1);updCart();renderPed()}
