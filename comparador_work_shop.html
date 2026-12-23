@@ -386,6 +386,11 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 .cm-n{font-weight:700;font-size:13.5px}.cm-p{font-weight:800;font-size:15px}
 .cm-v{font-size:12px;font-weight:700;margin-top:3px}.cm-v.mejor{color:var(--green)}.cm-v.igual{color:var(--yellow)}.cm-v.caro{color:var(--red)}.cm-v.sin,.cm-v.sinref{color:var(--muted)}.cm-v.usado{color:#7d3c98}
 .cm-s{font-size:11px;color:var(--muted);margin-top:2px}
+.cm-sts{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.cm-st{font-size:11.5px;padding:3px 8px;border-radius:6px;background:#f3f4f6;color:var(--muted);border:1px solid var(--border)}
+.cm-st.ok{background:#edf7ee;color:#2e7d32;border-color:#cfe8d1}.cm-st.no{background:#fdf0ee;color:#b3382c;border-color:#f3cdc8}.cm-st.warn{background:#fff4e5;color:#b56a00;border-color:#f6d9a8}
+.cm-c .cbar{margin-top:8px;padding-top:8px}
+
 .cm-ch{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
 .cm-wa{width:100%;min-height:140px;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;border:1px solid var(--border);border-radius:8px;padding:10px;box-sizing:border-box;margin-top:8px;background:#fbfcfd}
 </style>
@@ -393,7 +398,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v56</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v57</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -3050,6 +3055,59 @@ function cmpPrep(){
   cmpFreshPaint();huLoad();
 }
 function cmpSet(f){CMP.f=f;cmpPaint()}
+
+// ── v57: tarjetas de "Comparar lista" con precio: stock propio, en camino, estadistica de ventas/compras y carrito ──
+function cmpStockHtml(p){
+  if(!p)return'<span class="cm-st no">No est&aacute; en el cat&aacute;logo: sin datos de stock</span>';
+  let t="",cls="";
+  if(p.cb){
+    const d=p.cb.d||0;
+    t="Stock propio: <b>"+d+" u. disponibles</b> (stock "+p.cb.s+(p.cb.r?", reservado "+p.cb.r:"")+")";
+    cls=d>0?"ok":"no";
+  }else if(p.stocks&&p.stocks["COSTOS"]!=null){
+    const d=p.stocks["COSTOS"];t="Stock propio: <b>"+d+" u.</b>";cls=d>0?"ok":"no";
+  }else if(INTERNO&&STK&&STK.rows&&STK.rows.length){t="Stock propio: <b>0 u.</b> (no figura en Cianbox con stock)";cls="no"}
+  else return"";
+  return'<span class="cm-st '+cls+'">'+t+"</span>";
+}
+function cmpStatHtml(p){
+  if(!p)return"";
+  let h="";
+  try{const e=getEntrandoHtml(p.name);if(e)h+='<span class="cm-st">'+e+"</span>"}catch(e){}
+  if(INTERNO){
+    try{
+      const ws=p.cb?p.cb.d:(p.stocks&&p.stocks["COSTOS"]!=null?p.stocks["COSTOS"]:0);
+      const r=movReponer(p.name,ws);
+      if(r){
+        if(r.sinHist||r.rate===0)h+='<span class="cm-st">Rotaci&oacute;n: sin ventas en el per&iacute;odo</span>';
+        else h+='<span class="cm-st '+(r.need>0?"warn":"ok")+'">Rotaci&oacute;n: <b>'+r.rate.toFixed(1)+' u./d&iacute;a</b> &middot; semana '+Math.round(r.dem)+' u.'+(r.need>0?' &middot; <b>reponer '+r.need+' u.</b>':(r.cob!==null?' &middot; stock para '+Math.floor(r.cob)+' d&iacute;as':""))+"</span>";
+      }
+    }catch(e){}
+  }
+  return h;
+}
+function cmpCartHtml(o){
+  if(!INTERNO||o.cur!=="USD"||!(o.price>0))return"";
+  const p=o.m?o.m.p:null,name=p?p.name:(o.nmShow||o.nm);
+  const prov=(CMP.nom||"").trim().toUpperCase()||"LISTA PEGADA";
+  let q=1;try{if(p)q=defQty(p)}catch(e){}
+  const bar=(nm,pv,pr,lbl,alt)=>'<div class="cbar" data-n="'+encB(nm)+'" data-p="'+encB(pv)+'" data-pr="'+pr+'">'
+    +'<span class="cb-best">&#128722; '+lbl+'</span>'
+    +'<span class="sp-qty"><button onclick="cbQ(-1,this)">&minus;</button><input type="number" min="1" max="999" value="'+Math.max(1,q)+'"><button onclick="cbQ(1,this)">+</button></span>'
+    +'<button class="sp-add" onclick="cbAdd(this)">&#128722; Agregar</button>'
+    +'<button class="cb-rm" style="display:none" onclick="cbRm(this)">Quitar</button><span class="cb-st"></span></div>';
+  let h=bar(name,prov,o.price,'Comprar en <b>'+escH(prov)+'</b> '+fmtRaw(o.price));
+  if(p){ // y la mejor alternativa del catalogo, si la hay y es otro proveedor
+    const alt=cartOpts(p).find(x=>x.prov!==prov);
+    if(alt)h+=bar(p.name,alt.prov,alt.price,'Alternativa: <b>'+escH(alt.prov)+'</b> '+fmtRaw(alt.price)+(alt.price<o.price?' <span style="color:var(--green)">(m&aacute;s barato)</span>':''));
+  }
+  return h;
+}
+function cmpMovBtn(p){
+  if(!INTERNO||!p)return"";
+  return'<div style="margin-top:6px">'+(function(){try{return mvLine(p.name,false)}catch(e){return""}})()+'<button class="bcp mvb" style="margin-left:0" data-n="'+encodeURIComponent(p.name)+'" data-s="'+((p.cb?p.cb.d:(p.stocks&&p.stocks["COSTOS"]!=null?p.stocks["COSTOS"]:""))||"")+'" onclick="toggleMov(this)">&#128202; Ventas y compras</button><div class="mvp"></div></div>';
+}
+
 function cmpPaint(){
   const rows=CMP.rows,out=document.getElementById("cmpOut");
   if(!rows.length){out.innerHTML='<div class="cons-empty">No encontre articulos. Pone un producto por linea: con precio para comparar (ej: <b>G06 4GB/128GB $142 USD</b>) o sin precio para cotizar (ej: <b>A17 4/128</b>).</div>';document.getElementById("cmpInfo").textContent="";return}
@@ -3084,7 +3142,10 @@ function cmpPaint(){
     const fl=(o.cols&&o.cols.length?[o.cols.join(" / ")]:[]).concat(o.flags,o.color?[o.color]:[]).join(" · ");
     return'<div class="cm-c '+cl+'"><div class="cm-h"><span class="cm-n">&#128241; '+escH(o.nmShow||o.nm)+(o.used?' <span class="stag" style="background:#f5eefa;color:#7d3c98;border-color:#e0c8ee">USADO</span>':'')+'</span><span class="cm-p">'+(o.cur==="USD"?fmtRaw(o.price):"$ "+fN(o.price)+" ARS")+'</span></div>'
       +'<div class="cm-v '+cl+'">'+escH(cmpVeredicto(o))+(o.mg!==null&&o.mg!==undefined&&o.cls!=="usado"?" · margen VIP "+(o.mg*100).toFixed(1).replace(".",",")+"%":"")+'</div>'
-      +(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+cat+(chips?'<div class="cm-ch">'+chips+'</div>':'')+'</div>';
+      +(fl?'<div class="cm-s">'+escH(fl)+'</div>':'')+cat+(chips?'<div class="cm-ch">'+chips+'</div>':'')
+      +'<div class="cm-sts">'+cmpStockHtml(o.m?o.m.p:null)+(o.m?cmpStatHtml(o.m.p):"")+'</div>'
+      +(o.m?cmpMovBtn(o.m.p):"")
+      +cmpCartHtml(o)+'</div>';
   }).join("")||'<div class="cons-empty">Ninguna linea en este filtro.</div>';
   out.innerHTML=h;
   try{cbSyncAll()}catch(e){}
