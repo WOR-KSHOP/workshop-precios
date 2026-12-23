@@ -393,7 +393,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v55</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v56</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -2717,7 +2717,7 @@ function cmpLines(txt){
     l=l.replace(/\(\s*(\d{1,3})\s*(?:u|un|unid\w*|uds)\.?\s*\)/ig," x$1");
     l.split(/\s*;\s*|\s*,\s*(?=[A-Za-z]\w*\s*\d)|\s+y\s+(?=[A-Za-z]\w*\s*\d)/i).forEach(p=>{
       p=p.trim();if(!p)return;
-      const mq=p.match(/^(?:x\s*)?(\d{1,3})\s*(?:x|u|un|unid\w*|uds)?\.?\s+(?=[A-Za-z])/i);
+      const mq=p.match(/^(?:[x×]\s*)?(\d{1,3})\s*(?:[x×]|u|un|unid\w*|uds)?\.?\s+(?=[A-Za-z])/i);
       if(mq){const rest=p.slice(mq[0].length);if(CMP_QUOTE.test(rest.toUpperCase())&&!/^(PRO|MAX|PLUS|ULTRA|GB|TB|RAM)\b/i.test(rest))p=rest+" x"+mq[1]}
       out.push(p);
     });
@@ -2883,7 +2883,10 @@ function cmpParse(txt){
     const headRaw=l.slice(0,pm.i);
     let head=headRaw.replace(/[*_~]/g,"").replace(/\([^)]*\)/g," ").replace(/[-–—:|]+\s*$/,"").replace(/\s+/g," ").trim().toUpperCase();
     let qty=0;
-    if(quote)head=head.replace(/(?:^|\s)(?:[X×]\s*(\d{1,4})|(\d{1,4})\s*(?:U|UN|UNID|UNIDADES|UDS)\.?)\s*$/,function(m0,a,b){qty=+(a||b);return" "}).replace(/\s+/g," ").trim();
+    // cantidad adelante ("50 × Galaxy A06", "20 x Redmi 15", "x20 A17", "10 u. G06"): sale del nombre y queda como unidades
+    head=head.replace(/^(?:(\d{1,4})\s*(?:[X×*]|U|UN|UNID|UNIDADES|UDS)\.?|[X×]\s*(\d{1,4}))\s+(?=[A-Z])/,function(m0,a,b){qty=+(a||b);return""}).trim();
+    // cantidad al final ("A17 4/128 x10"); "POCO X7" o "VIVO X200" son modelos, no cantidades
+    head=head.replace(/(?:^|\s)(?<!\b(?:POCO|VIVO|OPPO|FIND|HONOR|MAGIC)\s)(?:[X×]\s*(\d{1,4})|(\d{1,4})\s*(?:U|UN|UNID|UNIDADES|UDS)\.?)\s*$/,function(m0,a,b){if(!qty)qty=+(a||b);return" "}).replace(/\s+/g," ").trim();
     if(quote||!/\d\s*(?:GB|TB)\b/.test(head))head=cmpNormMem(head); // las listas que ya escriben "4GB/128GB" se leen como antes
     if(head.length<2)return;
     const flags=[];
