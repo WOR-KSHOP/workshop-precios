@@ -815,6 +815,68 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 </div>
 </div>
 </div>
+<!-- Acceso con Telegram (v69): la planilla se lee por el bot, con sesión. Solo usuarios del bot. -->
+<div id="wsLogin" style="display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.92);align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif">
+  <div style="background:#fff;border-radius:14px;padding:28px 26px;max-width:360px;width:90%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)">
+    <div style="font-size:22px;font-weight:700;margin-bottom:6px">Comparador Work Shop</div>
+    <div id="wsLoginMsg" style="font-size:14px;color:#475569;margin-bottom:18px">Entrá con tu Telegram. Solo pueden entrar los usuarios del bot de Work Shop.</div>
+    <div id="wsLoginBtn" style="min-height:48px"></div>
+    <div style="font-size:12px;color:#94a3b8;margin-top:14px">Tu sesión dura 7 días en este navegador.</div>
+  </div>
+</div>
+<div id="wsSesion" style="position:fixed;right:10px;bottom:10px;z-index:9999;font:12px system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;border-radius:999px;padding:6px 12px;opacity:.85;cursor:pointer;display:none"></div>
+<script>
+(function(){
+  const API="https://bot-cianbox.matiasfrancois.workers.dev";
+  const BOT="workshop_cianbox_bot";
+  const HOJA="https://docs.google.com/spreadsheets/d/";
+  const tok=()=>{try{return localStorage.getItem("ws_ses")||""}catch(e){return""}};
+  const nom=()=>{try{return localStorage.getItem("ws_ses_nombre")||""}catch(e){return""}};
+  const fetchOrig=window.fetch.bind(window);
+  let pedido=false;
+  function pedirLogin(msg){
+    if(msg)document.getElementById("wsLoginMsg").textContent=msg;
+    const box=document.getElementById("wsLogin");if(box.style.display==="flex")return;box.style.display="flex";
+    if(pedido)return;pedido=true;
+    const sc=document.createElement("script");sc.async=true;sc.src="https://telegram.org/js/telegram-widget.js?22";
+    sc.setAttribute("data-telegram-login",BOT);sc.setAttribute("data-size","large");sc.setAttribute("data-radius","8");sc.setAttribute("data-onauth","wsAuth(user)");sc.setAttribute("data-request-access","write");
+    document.getElementById("wsLoginBtn").appendChild(sc);
+  }
+  window.wsAuth=async function(user){
+    const m=document.getElementById("wsLoginMsg");m.textContent="Verificando…";
+    try{
+      const r=await fetchOrig(API+"/api/login",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({tg:user})});
+      const j=await r.json();
+      if(!r.ok||!j.token){m.textContent=j.error||"No se pudo entrar.";return}
+      localStorage.setItem("ws_ses",j.token);localStorage.setItem("ws_ses_nombre",j.nombre||"");location.reload();
+    }catch(e){m.textContent="No hay conexión con el bot. Probá de nuevo."}
+  };
+  window.wsSalir=async function(){
+    if(!confirm("¿Cerrar la sesión del comparador en este navegador?"))return;
+    try{await fetchOrig(API+"/api/salir",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok()})})}catch(e){}
+    localStorage.removeItem("ws_ses");localStorage.removeItem("ws_ses_nombre");location.reload();
+  };
+  // Toda lectura de la planilla pasa por el bot cuando hay sesión.
+  window.fetch=async function(u,o){
+    const url=typeof u==="string"?u:(u&&u.url)||"";
+    if(url.indexOf(HOJA)!==0||url.indexOf("/edit")>-1)return fetchOrig(u,o);
+    const t=tok();
+    if(!t){
+      // Sin sesión: mientras la planilla siga publicada funciona; cuando se cierre, pide entrar.
+      try{const r=await fetchOrig(u,o);const txt=await r.clone().text();if(!r.ok||/^\s*<(!doctype|html)/i.test(txt)){pedirLogin();return new Response("",{status:401})}return r}
+      catch(e){pedirLogin();return new Response("",{status:401})}
+    }
+    const r=await fetchOrig(API+"/api/hoja",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:t,url})});
+    if(r.status===401){localStorage.removeItem("ws_ses");pedirLogin("Tu sesión venció. Entrá de nuevo con Telegram.")}
+    return r;
+  };
+  document.addEventListener("DOMContentLoaded",function(){
+    const b=document.getElementById("wsSesion");
+    if(tok()){b.textContent="🔐 "+(nom()||"Sesión")+" · Salir";b.onclick=window.wsSalir;b.style.display="block"}
+    else{b.textContent="🔐 Entrar con Telegram";b.onclick=function(){pedirLogin()};b.style.display="block"}
+  });
+})();
+</script>
 <script>
 const SID="1dGsAcmnz55NGlvU1MG4Y-DyrqLg4QyE_Xp9dAa9q35g";
 const SH=[
