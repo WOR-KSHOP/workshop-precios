@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Work Shop · Tablero de margen y deudas</title>
+<style>
+.viz-root{color-scheme:light;--surface-0:#f6f7f9;--surface-1:#ffffff;--border:#e3e6ea;--text-primary:#191919;--text-secondary:#666666;--grid:#eceef1;--series-1:#257de0;--good:#0a7d24;--critical:#c62828;--warn-bg:#fff4e5}
+@media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--surface-0:#111214;--surface-1:#191919;--border:#2c2f33;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#26292d;--series-1:#338ced;--good:#3ccf5a;--critical:#ff6b6b;--warn-bg:#3a2a12}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--surface-0);color:var(--text-primary)}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--text-secondary);font-size:12px}
+.ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ctl button,.ctl a{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);cursor:pointer;text-decoration:none}
+.ctl button.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px}
+.kpi .l{font-size:12px;color:var(--text-secondary)}
+.kpi .v{font-size:26px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .d{font-size:12px;color:var(--text-secondary);margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+h2{font-size:15px;margin:0 0 2px}
+.card .sub{margin-bottom:10px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.15);white-space:nowrap;display:none;z-index:5}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--grid);text-align:right}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+td{white-space:nowrap}
+th{font-size:12px;color:var(--text-secondary);font-weight:600;cursor:pointer;user-select:none;white-space:nowrap}
+tr.bajo td{background:var(--warn-bg)}
+.neg{color:var(--critical);font-weight:600}
+.scroll{max-height:460px;overflow:auto}
+.hb{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}
+.hb .n{width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .bar{flex:1;height:14px;position:relative}
+.hb .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--series-1);border-radius:0 4px 4px 0}
+.hb .x{width:120px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+.msg{padding:40px 16px;text-align:center;color:var(--text-secondary)}
+.toggle{font-size:12px;color:var(--text-secondary);cursor:pointer;text-decoration:underline;background:none;border:none;padding:0}
+.aviso{font-size:12px;color:var(--text-secondary);margin-top:8px}
+</style>
+</head>
+<body class="viz-root">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>📈 Tablero de margen y deudas</h1>
+      <div class="sub" id="sub">Work Shop · solo para el dueño</div>
+    </div>
+    <div class="ctl" id="ctl">
+      <button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="60">60 días</button><button data-d="90">90 días</button>
+      <button id="ref" title="Volver a leer Cianbox (si no, usa lo leído en los últimos 20 minutos)">↻ Actualizar</button>
+      <a href="comparador_work_shop.html">⚖️ Comparador</a>
+    </div>
+  </header>
+  <div id="app"><div class="msg">Cargando…</div></div>
+</div>
+<script>
+(function(){
+  const API="https://bot-cianbox.matiasfrancois.workers.dev";
+  const tok=()=>{try{return localStorage.getItem("ws_ses")||""}catch(e){return""}};
+  let DIAS=30;try{DIAS=Number(localStorage.getItem("ws_tab_dias"))||30}catch(e){}
+  const app=document.getElementById("app");
+  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const nf=(n,d)=>Number(n||0).toLocaleString("es-AR",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
+  const mon=(m,n)=>(m==="USD"?"USD ":"$ ")+nf(n,m==="USD"&&Math.abs(n)<10000?2:0);
+  const compacto=(m,n)=>{const a=Math.abs(n);const s=a>=1e9?nf(n/1e9,1)+" mil M":a>=1e6?nf(n/1e6,1)+" M":a>=1e3?nf(n/1e3,0)+" mil":nf(n,0);return(m==="USD"?"USD ":"$ ")+s};
+  const pct=n=>nf(n,2)+" %";
+  const fc=d=>{const p=String(d).split("-");return p[2]+"/"+p[1]};
+
+  document.querySelectorAll("#ctl button[data-d]").forEach(b=>{b.onclick=()=>{DIAS=Number(b.dataset.d);try{localStorage.setItem("ws_tab_dias",DIAS)}catch(e){}cargar(false)}});
+  document.getElementById("ref").onclick=()=>cargar(true);
+
+  async function cargar(refrescar){
+    document.querySelectorAll("#ctl button[data-d]").forEach(b=>b.classList.toggle("on",Number(b.dataset.d)===DIAS));
+    if(!tok()){app.innerHTML='<div class="msg">Primero entrá con Telegram en el <a href="comparador_work_shop.html">comparador</a> y volvé a esta página.</div>';return}
+    app.innerHTML='<div class="msg">Leyendo Cianbox… (la primera vez puede tardar unos segundos)</div>';
+    try{
+      const r=await fetch(API+"/api/tablero",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok(),dias:DIAS,refrescar:!!refrescar})});
+      const j=await r.json().catch(()=>({}));
+      if(r.status===401){app.innerHTML='<div class="msg">Tu sesión venció. Entrá de nuevo en el <a href="comparador_work_shop.html">comparador</a>.</div>';return}
+      if(!r.ok){app.innerHTML='<div class="msg">'+esc(j.error||("Error "+r.status))+'</div>';return}
+      pintar(j);
+    }catch(e){app.innerHTML='<div class="msg">No hay conexión con el bot. Probá de nuevo.</div>'}
+  }
+
+  function pintar(t){
+    const M=t.monedaConvertida||"ARS";
+    document.getElementById("sub").textContent="Work Shop · "+fc(t.desde)+" al "+fc(t.hasta)+" · leído "+t.generado.slice(11)+" hs";
+    let h='<div class="kpis">'
+      +kpi("Ventas netas (todo en "+M+")",compacto(M,t.total.neto),"Costo "+compacto(M,t.total.costo))
+      +kpi("Ganancia",compacto(M,t.total.utilidad),t.total.sinCosto?("⚠️ "+t.total.sinCosto+" renglones sin costo, fuera del cálculo"):"Ventas menos costo")
+      +kpi("Margen sobre venta",pct(t.total.margen),"Igual que Cianbox (convertido a "+M+")");
+    (t.porMoneda||[]).forEach(m=>{h+=kpi("Ventas en "+m.moneda,compacto(m.moneda,m.neto),"Ganancia "+compacto(m.moneda,m.utilidad)+" · margen "+pct(m.margen))});
+    h+='</div>';
+    h+='<div class="grid2">'
+      +'<div class="card"><h2>Ganancia por día</h2><div class="sub">En '+M+', todo convertido. Pasá el mouse por una barra.</div><div class="chart" id="cDia"></div><button class="toggle" data-t="tDia">Ver tabla</button><div id="tDia" style="display:none"></div></div>'
+      +'<div class="card"><h2>Margen por día</h2><div class="sub">% de ganancia sobre la venta de cada día.</div><div class="chart" id="cMar"></div><div class="aviso">Un día con margen muy alto o negativo suele ser un costo mal cargado: mandá <b>costos raros DD/MM</b> al bot.</div></div>'
+      +'</div>';
+    h+='<div class="grid2" style="margin-top:12px">'
+      +'<div class="card"><h2>Por artículo</h2><div class="sub">Los 60 más vendidos. Tocá un título para ordenar. En naranja, margen menor a 3 %.</div><div class="scroll" id="tProd"></div></div>'
+      +'<div class="card"><h2>Compras por proveedor</h2><div class="sub">En '+M+', todo convertido.</div><div id="hProv"></div></div>'
+      +'</div>';
+    h+='<div class="card" style="margin-top:12px"><h2>Deuda de clientes (saldo neto)</h2><div class="sub">Lo que debe cada cliente, ya descontados anticipos y notas de crédito. USD y pesos por separado.</div><div id="deuda"></div></div>';
+    app.innerHTML=h;
+    barras(document.getElementById("cDia"),t.porDia.map(d=>({k:d.dia,v:d.utilidad,tip:fc(d.dia)+" · ganancia "+mon(M,d.utilidad)+"<br>ventas "+mon(M,d.neto)+" · "+nf(d.unidades)+" u."})),v=>compacto(M,v));
+    barras(document.getElementById("cMar"),t.porDia.map(d=>({k:d.dia,v:d.margen,tip:fc(d.dia)+" · margen "+pct(d.margen)})),v=>nf(v,0)+" %");
+    document.getElementById("tDia").innerHTML=tabla(["Día","Ventas","Ganancia","Margen","Unidades"],t.porDia.map(d=>[fc(d.dia),mon(M,d.neto),mon(M,d.utilidad),pct(d.margen),nf(d.unidades)]));
+    document.querySelectorAll(".toggle").forEach(b=>b.onclick=()=>{const x=document.getElementById(b.dataset.t);const ver=x.style.display==="none";x.style.display=ver?"block":"none";b.textContent=ver?"Ocultar tabla":"Ver tabla"});
+    prodTabla(t.porProducto,M,"utilidad",-1);
+    const mx=Math.max(1,...t.porProveedor.map(p=>p.neto));
+    document.getElementById("hProv").innerHTML=t.porProveedor.length?t.porProveedor.map(p=>'<div class="hb" title="'+esc(p.nombre)+'"><span class="n">'+esc(p.nombre)+'</span><span class="bar"><i style="width:'+(p.neto/mx*100).toFixed(1)+'%"></i></span><span class="x">'+compacto(M,p.neto)+' · '+nf(p.unidades)+' u.</span></div>').join(""):'<div class="sub">Sin compras en el período.</div>';
+    const D=t.deuda||{tot:[],clientes:[]};
+    let dh='<div class="kpis" style="margin-bottom:8px">'+D.tot.map(x=>kpi("Deuda en "+x.moneda,mon(x.moneda,x.deuda),(x.clientes?x.clientes+" clientes · ":"")+"bruto "+mon(x.moneda,x.bruto))).join("")+'</div>';
+    ["USD","ARS"].forEach(m=>{const l=D.clientes.filter(c=>c.moneda===m);if(!l.length)return;dh+='<h2 style="margin-top:8px">'+m+'</h2>'+tabla(["Cliente","Debe","Desde"],l.map(c=>[esc(c.nombre),mon(m,c.deuda),c.desde?fc(c.desde):""]))});
+    document.getElementById("deuda").innerHTML=dh||'<div class="sub">Sin deudas.</div>';
+  }
+  function kpi(l,v,d){return'<div class="card kpi"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div><div class="d">'+esc(d)+'</div></div>'}
+  function tabla(cab,filas){return'<table><thead><tr>'+cab.map(c=>'<th>'+c+'</th>').join("")+'</tr></thead><tbody>'+filas.map(f=>'<tr>'+f.map(c=>'<td>'+c+'</td>').join("")+'</tr>').join("")+'</tbody></table>'}
+  function prodTabla(l,M,campo,dir){
+    const cols=[["nombre","Artículo"],["unidades","Unid."],["neto","Ventas"],["costo","Costo"],["utilidad","Ganancia"],["margen","Margen"]];
+    const s=[...l].sort((a,b)=>campo==="nombre"?dir*String(a.nombre).localeCompare(b.nombre):dir*(a[campo]-b[campo]));
+    const el=document.getElementById("tProd");
+    el.innerHTML='<table><thead><tr>'+cols.map(([k,t])=>'<th data-k="'+k+'">'+t+(k===campo?(dir<0?" ▼":" ▲"):"")+'</th>').join("")+'</tr></thead><tbody>'
+      +s.map(p=>'<tr class="'+(p.margen<3?"bajo":"")+'"><td>'+esc(p.nombre)+'</td><td>'+nf(p.unidades)+'</td><td>'+compacto(M,p.neto)+'</td><td>'+compacto(M,p.costo)+'</td><td class="'+(p.utilidad<0?"neg":"")+'">'+compacto(M,p.utilidad)+'</td><td class="'+(p.margen<0?"neg":"")+'">'+pct(p.margen)+'</td></tr>').join("")+'</tbody></table>';
+    el.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;prodTabla(l,M,k,k===campo?-dir:(k==="nombre"?1:-1))});
+  }
+  // Barras verticales de una serie: base en 0, negativos hacia abajo, grilla suave, tooltip al pasar el mouse.
+  function barras(el,datos,fmt){
+    if(!datos.length){el.innerHTML='<div class="sub">Sin ventas en el período.</div>';return}
+    const W=560,H=220,pl=64,pr=8,pt=10,pb=26,iw=W-pl-pr,ih=H-pt-pb;
+    const vals=datos.map(d=>d.v),mx=Math.max(0,...vals),mn=Math.min(0,...vals),rg=(mx-mn)||1;
+    const y=v=>pt+(mx-v)/rg*ih,y0=y(0),bw=iw/datos.length,gap=Math.min(2,bw*.2);
+    let g="";
+    for(let i=0;i<=4;i++){const v=mn+rg*i/4,yy=y(v);g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--grid)"/><text x="'+(pl-6)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="var(--text-secondary)">'+esc(fmt(v))+'</text>'}
+    g+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y0+'" y2="'+y0+'" stroke="var(--text-secondary)" stroke-width="1"/>';
+    const paso=Math.ceil(datos.length/10);
+    datos.forEach((d,i)=>{const x=pl+i*bw+gap/2,w=Math.max(1,bw-gap),top=Math.min(y(d.v),y0),hh=Math.max(1,Math.abs(y(d.v)-y0)),r=Math.min(4,w/2,hh);
+      const path=d.v>=0?'M'+x+','+(top+hh)+'V'+(top+r)+'Q'+x+','+top+' '+(x+r)+','+top+'H'+(x+w-r)+'Q'+(x+w)+','+top+' '+(x+w)+','+(top+r)+'V'+(top+hh)+'Z':'M'+x+','+top+'V'+(top+hh-r)+'Q'+x+','+(top+hh)+' '+(x+r)+','+(top+hh)+'H'+(x+w-r)+'Q'+(x+w)+','+(top+hh)+' '+(x+w)+','+(top+hh-r)+'V'+top+'Z';
+      g+='<path d="'+path+'" fill="'+(d.v<0?"var(--critical)":"var(--series-1)")+'"/>';
+      g+='<rect x="'+(pl+i*bw)+'" y="'+pt+'" width="'+bw+'" height="'+ih+'" fill="transparent" data-i="'+i+'"/>';
+      if(i%paso===0)g+='<text x="'+(x+w/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="var(--text-secondary)">'+fc(d.k)+'</text>'});
+    el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img">'+g+'</svg><div class="tip"></div>';
+    const tip=el.querySelector(".tip");
+    el.querySelectorAll("rect[data-i]").forEach(r=>{
+      r.addEventListener("mousemove",ev=>{const d=datos[Number(r.dataset.i)];tip.innerHTML=d.tip;tip.style.display="block";const b=el.getBoundingClientRect();let lx=ev.clientX-b.left+12;if(lx+tip.offsetWidth>b.width)lx=ev.clientX-b.left-tip.offsetWidth-12;tip.style.left=lx+"px";tip.style.top=(ev.clientY-b.top-10)+"px"});
+      r.addEventListener("mouseleave",()=>{tip.style.display="none"});
+      r.addEventListener("click",ev=>{r.dispatchEvent(new MouseEvent("mousemove",ev))});
+    });
+  }
+  cargar(false);
+})();
+</script>
+</body>
+</html>
