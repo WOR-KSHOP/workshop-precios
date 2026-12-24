@@ -824,7 +824,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
     <div style="font-size:12px;color:#94a3b8;margin-top:14px">Tu sesión dura 7 días en este navegador.</div>
   </div>
 </div>
-<div id="wsSesion" style="position:fixed;right:10px;bottom:10px;z-index:9999;font:12px system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;border-radius:999px;padding:6px 12px;opacity:.85;cursor:pointer;display:none"></div>
+<div id="wsSesion" style="position:fixed;left:10px;bottom:10px;z-index:9999;font:12px system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;border-radius:999px;padding:6px 12px;opacity:.85;cursor:pointer;display:none"></div>
 <script>
 (function(){
   const API="https://bot-cianbox.matiasfrancois.workers.dev";
@@ -910,7 +910,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
       fetchOrig(API+"/api/yo",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok()})}).then(r=>r.json()).then(j=>{
         if(!j||!j.tablero)return;
         const a=document.createElement("a");a.href="tablero.html";a.textContent="📈 Tablero";
-        a.style.cssText="position:fixed;right:10px;bottom:44px;z-index:9999;font:12px system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;border-radius:999px;padding:6px 12px;opacity:.85;text-decoration:none";
+        a.style.cssText="position:fixed;left:10px;bottom:44px;z-index:9999;font:12px system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;border-radius:999px;padding:6px 12px;opacity:.85;text-decoration:none";
         document.body.appendChild(a);
       }).catch(()=>{});
     }
