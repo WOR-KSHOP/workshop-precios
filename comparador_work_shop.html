@@ -406,7 +406,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v59</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v60</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -1391,7 +1391,6 @@ function mkKey0(name){
 
 
 // ── VENTAS / COMPRAS POR ARTICULO (hoja MOVIMIENTOS) — solo uso interno ──
-const MOV_GID="275485390";
 let MOV={},MOVMIN="",MOVMAX="";
 let INTERNO=false;
 try{if(location.hash.indexOf("interno")>-1)localStorage.setItem("ws_interno","1");if(location.hash.indexOf("publico")>-1)localStorage.removeItem("ws_interno");INTERNO=localStorage.getItem("ws_interno")==="1"}catch(e){}
@@ -1408,7 +1407,7 @@ function movNorm(n){
 }
 function movKey(n){return mkKey(movNorm(n))}
 const MOV_URL="https://fabtiutuhftxxjkmlbyh.supabase.co/functions/v1/cianbox-movimientos";
-let MOV_SRC="hoja",MOV_AVISO="",MOV_HAS_L=false;
+let MOV_SRC="sin",MOV_AVISO="",MOV_HAS_L=false;
 try{const mm=/[#&]mov=([\w-]+)/.exec(location.hash||"");if(mm){localStorage.setItem("ws_mov",mm[1]);history.replaceState(null,"",location.pathname+location.search+"#interno")}}catch(e){}
 function movTok(){try{return localStorage.getItem("ws_mov")||""}catch(e){return""}}
 async function loadMovApi(){ // ventas y compras desde Cianbox (via Supabase). null si no hay clave o falla
@@ -1423,7 +1422,7 @@ async function loadMovApi(){ // ventas y compras desde Cianbox (via Supabase). n
     return j;
   }catch(e){MOV_AVISO=e.name==="AbortError"?"Cianbox tardo demasiado":String(e.message||e);return null}
 }
-function movFuente(){return MOV_SRC==="cianbox"?"datos de Cianbox"+(MOV_AVISO?" ("+MOV_AVISO+")":""):"hoja MOVIMIENTOS"+(movTok()&&MOV_AVISO?" (Cianbox no respondio: "+MOV_AVISO.slice(0,60)+")":"")}
+function movFuente(){return MOV_SRC==="cianbox"?"datos de Cianbox"+(MOV_AVISO?" ("+MOV_AVISO+")":""):"sin datos de Cianbox"+(MOV_AVISO?" ("+MOV_AVISO.slice(0,60)+")":"")}
 const MOV_DESDE="2026-10-19";
 function buildMovApi(j){
   MOV={};MOVMIN=MOV_DESDE;MOVMAX="";MOV_HAS_L=false;
@@ -1446,7 +1445,7 @@ function updMovBanner(){
   const b=document.getElementById("movBanner");if(!b)return;
   if(!INTERNO||MOV_SRC==="cianbox"){b.style.display="none";b.innerHTML="";return}
   const hasTk=!!movTok(),hasta=MOVMAX?fDM(MOVMAX):"";
-  let h="<b>&#9888;&#65039; Ventas y compras le&iacute;das de la hoja MOVIMIENTOS"+(hasta?" (hasta el "+hasta+")":"")+", no de Cianbox.</b> ";
+  let h="<b>&#9888;&#65039; No hay ventas ni compras: este navegador no est&aacute; conectado a Cianbox.</b> ";
   if(!hasTk)h+="Este navegador no tiene la clave de Cianbox (se guarda por navegador). Pegala ac&aacute; una sola vez: ";
   else h+="Cianbox no respondi&oacute;"+(MOV_AVISO?" ("+escH(MOV_AVISO.slice(0,80))+")":"")+". Pod&eacute;s reintentar o pegar la clave de nuevo: ";
   h+='<input id="movTokIn" type="password" placeholder="clave de Cianbox" style="padding:5px 8px;border:1px solid #d9b36b;border-radius:6px;font-size:13px;min-width:210px;margin:0 4px 0 2px"> <button onclick="movConectar()" style="padding:5px 12px;border:0;border-radius:6px;background:#2f5bea;color:#fff;font-size:13px;cursor:pointer">Conectar Cianbox</button>';
@@ -1454,10 +1453,9 @@ function updMovBanner(){
   b.innerHTML=h;b.style.display="block";
 }
 async function loadMovSrc(){
+  // v60: las ventas y compras salen SOLO de Cianbox (protegido con la clave interna). Ya no se lee la hoja MOVIMIENTOS (planilla publica con nombres de clientes y costos)
   const a=await loadMovApi();
-  if(a)return{api:a};
-  const c=await fetchRetry(`https://docs.google.com/spreadsheets/d/${SID}/export?format=csv&gid=${MOV_GID}`,4);
-  return{csv:c};
+  return a?{api:a}:null;
 }
 function numAR(s){
   s=(s||"").replace(/["\s]/g,"");if(!s)return 0;
