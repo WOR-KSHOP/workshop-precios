@@ -883,7 +883,15 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
     for(const x of lote){
       const h=j&&j.hojas?j.hojas[urls.indexOf(x.url)]:null;
       if(h&&h.ok)x.res(new Response(h.texto,{status:200,headers:{"Content-Type":"text/csv"}}));
-      else{const m=(h&&h.error)||error||"No se pudo leer";console.warn("[comparador] pestaña sin leer:",x.url,m);avisoHoja(m);x.res(new Response(JSON.stringify({error:m}),{status:status===401?401:502}))}
+      else{
+        const m=(h&&h.error)||error||"No se pudo leer";
+        const g=(x.url.match(/gid=(\d+)/)||[])[1]||x.url.split("sheet=")[1]||"";
+        console.warn("[comparador] pestaña sin leer:",g,m);
+        // 404 = esa pestaña ya no existe en la planilla (por ejemplo, una que se borró): no es una falla, no aviso.
+        const noExiste=/\b404\b/.test(m);
+        if(!noExiste)avisoHoja(m+(g?" (pestaña "+decodeURIComponent(g)+")":""));
+        x.res(new Response(JSON.stringify({error:m}),{status:status===401?401:noExiste?404:502}));
+      }
     }
   }
   let avisado=false;
