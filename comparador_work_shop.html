@@ -406,7 +406,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
 <body>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v60</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v61</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -1362,6 +1362,7 @@ function mkKey0(name){
   }
   k=k.replace(/\b(PRO|[A-Z]{1,2}\d{1,3})\s*\+(?!\w)/g,"$1 PLUS"); // "PRO+" = "PRO PLUS" (no es el PRO comun)
   k=k.replace(/\bREDMI\s+NOTE\b/g,"NOTE"); // "REDMI NOTE 15" y "NOTE 15" son el mismo equipo
+  k=k.replace(/^XIAOMI\s+(?=C\d{2}\b)/,"XIAOMI POCO "); // v61: "XIAOMI C81 PRO" (LEO) = "XIAOMI POCO C81 PRO" (catalogo)
   k=k.replace(/^PLAYSTATION\s+(?=AIRPODS|IPAD|MACBOOK|IMAC|MAC\b|IPHONE|APPLE|WATCH)/,"").replace(/^INFINIX\s+(?=OUKITEL)/,""); // rotulo de seccion mal leido como marca
   k=k.replace(/\bSSD\b/g," "); if(/^APPLE WATCH/.test(k))k=k.replace(/\bCASE\b/g," "); // palabras de relleno
   // "C/CARGADOR" es el mismo articulo que el modelo base (en Cianbox es un solo producto); "S/CARGADOR" sigue siendo aparte
@@ -2836,7 +2837,8 @@ const CMP_MARCAS=/^(SAMSUNG|MOTOROLA|XIAOMI|NOKIA|IPHONE|APPLE|INFINIX|TCL|ZTE|H
 const CMP_HDR=/^(MOTOROLA|SAMSUNG|NOKIA|XIAOMI|JOYSTICK|TABLET|TABLETS|APPLE|IPHONE|INFINIX|TCL|ZTE|HONOR|REALME|PLAYSTATION|CONSOLAS|OTROS|ACCESORIOS)\b/;
 function cmpBase(k){return k.replace(/\b(CCARG|SCARG|OPEN BOX|NEW)\b/g," ").replace(/\b[45]G\b/g," ").replace(/\s+/g," ").trim()}
 function cmpPriceOf(l){
-  let m=l.match(/\$\s*([\d.,]+)/);
+  // v61: el precio puede venir como "u$380", "U$S 380", "USD $380" o solo "$380": la "u" / "USD" es parte del precio, no del nombre
+  let m=l.match(/(?:(?<![A-Za-z0-9])(?:USD|US|U)\s*)?\$\s*S?\s*([\d.,]+)/i);
   if(m)return{i:m.index,len:m[0].length,v:toN(m[1])};
   // pegado desde Excel: sin "$", la descripcion y despues el precio como ultimo numero suelto
   m=l.match(/^(.*[A-Za-z].*?)[\s\t]+(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:USD|U\$S|DOLARES)?\s*$/i);
