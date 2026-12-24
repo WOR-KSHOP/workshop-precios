@@ -41,7 +41,7 @@ tr.bajo td{background:var(--warn-bg)}
 .hb .n{width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hb .bar{flex:1;height:14px;position:relative}
 .hb .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--series-1);border-radius:0 4px 4px 0}
-.hb .x{width:120px;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+.hb .x{width:175px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
 .msg{padding:40px 16px;text-align:center;color:var(--text-secondary)}
 .toggle{font-size:12px;color:var(--text-secondary);cursor:pointer;text-decoration:underline;background:none;border:none;padding:0}
 .aviso{font-size:12px;color:var(--text-secondary);margin-top:8px}
@@ -70,8 +70,8 @@ tr.bajo td{background:var(--warn-bg)}
   const app=document.getElementById("app");
   const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const nf=(n,d)=>Number(n||0).toLocaleString("es-AR",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
-  const mon=(m,n)=>(m==="USD"?"USD ":"$ ")+nf(n,m==="USD"&&Math.abs(n)<10000?2:0);
-  const compacto=(m,n)=>{const a=Math.abs(n);const s=a>=1e9?nf(n/1e9,1)+" mil M":a>=1e6?nf(n/1e6,1)+" M":a>=1e3?nf(n/1e3,0)+" mil":nf(n,0);return(m==="USD"?"USD ":"$ ")+s};
+  const mon=(m,n)=>(m==="USD"?"USD ":"$ ")+nf(n,0);
+  const compacto=(m,n)=>{if(m==="USD"&&Math.abs(n)<1e6)return mon(m,n);const a=Math.abs(n);const s=a>=1e9?nf(n/1e9,1)+" mil M":a>=1e6?nf(n/1e6,1)+" M":a>=1e3?nf(n/1e3,0)+" mil":nf(n,0);return(m==="USD"?"USD ":"$ ")+s};
   const pct=n=>nf(n,2)+" %";
   const fc=d=>{const p=String(d).split("-");return p[2]+"/"+p[1]};
 
@@ -87,26 +87,28 @@ tr.bajo td{background:var(--warn-bg)}
       const j=await r.json().catch(()=>({}));
       if(r.status===401){app.innerHTML='<div class="msg">Tu sesión venció. Entrá de nuevo en el <a href="comparador_work_shop.html">comparador</a>.</div>';return}
       if(!r.ok){app.innerHTML='<div class="msg">'+esc(j.error||("Error "+r.status))+'</div>';return}
-      pintar(j);
+      if(!j.usd){app.innerHTML='<div class="msg">El bot todavía no tiene la versión nueva (v72b). Instalala en Cloudflare y tocá ↻ Actualizar.</div>';return}
+      try{pintar(j)}catch(e){app.innerHTML='<div class="msg">No pude mostrar los datos: '+esc(e.message)+'. Mandale esta captura a Claude.</div>'}
     }catch(e){app.innerHTML='<div class="msg">No hay conexión con el bot. Probá de nuevo.</div>'}
   }
 
   function pintar(t){
-    const M=t.monedaConvertida||"ARS";
+    const M="USD";
     document.getElementById("sub").textContent="Work Shop · "+fc(t.desde)+" al "+fc(t.hasta)+" · leído "+t.generado.slice(11)+" hs";
+    const U=t.usd||{},A=t.ars||{};
     let h='<div class="kpis">'
-      +kpi("Ventas netas (todo en "+M+")",compacto(M,t.total.neto),"Costo "+compacto(M,t.total.costo))
-      +kpi("Ganancia",compacto(M,t.total.utilidad),t.total.sinCosto?("⚠️ "+t.total.sinCosto+" renglones sin costo, fuera del cálculo"):"Ventas menos costo")
-      +kpi("Margen sobre venta",pct(t.total.margen),"Igual que Cianbox (convertido a "+M+")");
-    (t.porMoneda||[]).forEach(m=>{h+=kpi("Ventas en "+m.moneda,compacto(m.moneda,m.neto),"Ganancia "+compacto(m.moneda,m.utilidad)+" · margen "+pct(m.margen))});
+      +kpi("Ventas en dólares",mon("USD",U.neto),"Costo "+mon("USD",U.costo))
+      +kpi("Ganancia en dólares",mon("USD",U.utilidad),U.sinCosto?("⚠️ "+U.sinCosto+" renglones sin costo, fuera del cálculo"):"Ventas menos costo")
+      +kpi("Margen en dólares",pct(U.margen),"Ganancia sobre la venta");
+    if(A.neto)h+=kpi("Ventas en pesos (aparte)",mon("ARS",A.neto),"Ganancia "+mon("ARS",A.utilidad)+" · margen "+pct(A.margen));
     h+='</div>';
     h+='<div class="grid2">'
-      +'<div class="card"><h2>Ganancia por día</h2><div class="sub">En '+M+', todo convertido. Pasá el mouse por una barra.</div><div class="chart" id="cDia"></div><button class="toggle" data-t="tDia">Ver tabla</button><div id="tDia" style="display:none"></div></div>'
-      +'<div class="card"><h2>Margen por día</h2><div class="sub">% de ganancia sobre la venta de cada día.</div><div class="chart" id="cMar"></div><div class="aviso">Un día con margen muy alto o negativo suele ser un costo mal cargado: mandá <b>costos raros DD/MM</b> al bot.</div></div>'
+      +'<div class="card"><h2>Ganancia por día</h2><div class="sub">Solo lo facturado en dólares. Pasá el mouse por una barra.</div><div class="chart" id="cDia"></div><button class="toggle" data-t="tDia">Ver tabla</button><div id="tDia" style="display:none"></div></div>'
+      +'<div class="card"><h2>Margen por día</h2><div class="sub">% de ganancia sobre la venta en dólares de cada día.</div><div class="chart" id="cMar"></div><div class="aviso">Un día con margen muy alto o negativo suele ser un costo mal cargado: mandá <b>costos raros DD/MM</b> al bot.</div></div>'
       +'</div>';
     h+='<div class="grid2" style="margin-top:12px">'
-      +'<div class="card"><h2>Por artículo</h2><div class="sub">Los 60 más vendidos. Tocá un título para ordenar. En naranja, margen menor a 3 %.</div><div class="scroll" id="tProd"></div></div>'
-      +'<div class="card"><h2>Compras por proveedor</h2><div class="sub">En '+M+', todo convertido.</div><div id="hProv"></div></div>'
+      +'<div class="card"><h2>Por artículo</h2><div class="sub">Los 60 más vendidos en dólares. Tocá un título para ordenar. En naranja, margen menor a 3 %.</div><div class="scroll" id="tProd"></div></div>'
+      +'<div class="card"><h2>Compras por proveedor</h2><div class="sub">Compras en dólares.</div><div id="hProv"></div></div>'
       +'</div>';
     h+='<div class="card" style="margin-top:12px"><h2>Deuda de clientes (saldo neto)</h2><div class="sub">Lo que debe cada cliente, ya descontados anticipos y notas de crédito. USD y pesos por separado.</div><div id="deuda"></div></div>';
     app.innerHTML=h;
