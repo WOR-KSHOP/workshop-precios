@@ -905,7 +905,15 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
   function avisoHoja(m){if(avisado)return;avisado=true;const b=document.getElementById("wsSesion");if(b){b.textContent="⚠️ "+m.slice(0,90)+" · tocá para reintentar";b.onclick=()=>location.reload();b.style.background="#b91c1c";b.style.opacity="1"}}
   document.addEventListener("DOMContentLoaded",function(){
     const b=document.getElementById("wsSesion");
-    if(tok()){b.textContent="🔐 "+(nom()||"Sesión")+" · Salir";b.onclick=window.wsSalir;b.style.display="block"}
+    if(tok()){b.textContent="🔐 "+(nom()||"Sesión")+" · Salir";b.onclick=window.wsSalir;b.style.display="block";
+      // v72: el dueño ve el acceso al tablero de margen y deudas
+      fetchOrig(API+"/api/yo",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok()})}).then(r=>r.json()).then(j=>{
+        if(!j||!j.tablero)return;
+        const a=document.createElement("a");a.href="tablero.html";a.textContent="📈 Tablero";
+        a.style.cssText="position:fixed;right:10px;bottom:44px;z-index:9999;font:12px system-ui,-apple-system,sans-serif;background:#0f172a;color:#fff;border-radius:999px;padding:6px 12px;opacity:.85;text-decoration:none";
+        document.body.appendChild(a);
+      }).catch(()=>{});
+    }
     else{b.textContent="🔐 Entrar con Telegram";b.onclick=function(){pedirLogin()};b.style.display="block"}
   });
 })();
@@ -3926,7 +3934,23 @@ function pedBotHtml(pv,k){
     +'<div style="font-size:12px;font-weight:700">🤖 Para cargar en el bot de Telegram <span style="font-weight:400;color:var(--muted)">(anota el pedido en COMPRAS)</span></div>'
     +'<div style="display:flex;gap:6px;align-items:center;font-size:12px"><span style="color:var(--muted)">Llega:</span><input id="pl_'+k+'" value="'+escH(PED_LLEGA[pv]||"")+'" placeholder="ej: jueves 24/12 (opcional)" style="flex:1;min-width:0;padding:5px 7px;border:1px solid var(--border);border-radius:6px" oninput="pedBotUpd('+k+')"></div>'
     +'<textarea id="pb_'+k+'" readonly rows="'+(t.split("\n").length+1)+'" style="font-family:monospace;font-size:12px;padding:8px;border:1px solid var(--border);border-radius:7px;background:var(--bg2,var(--bg));color:var(--text);resize:vertical;line-height:1.5">'+escH(t)+'</textarea>'
-    +'<button id="pbb_'+k+'" onclick="copyPedBot('+k+')" style="padding:9px;background:#2563eb;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">🤖 Copiar para el bot</button></div>';
+    +'<div style="display:flex;gap:8px">'
+    +(wsHaySesion()?'<button id="pbm_'+k+'" onclick="mandarPedBot('+k+')" style="flex:1;padding:9px;background:#16a34a;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">📲 Mandar al bot</button>':'')
+    +'<button id="pbb_'+k+'" onclick="copyPedBot('+k+')" style="flex:1;padding:9px;background:#2563eb;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:700;font-size:13px">🤖 Copiar para el bot</button></div>'
+    +'<div id="pbr_'+k+'" style="font-size:12px;color:var(--muted)"></div></div>';
+}
+// v72: manda el pedido de ese proveedor al bot. El bot te muestra el borrador en Telegram; en COMPRAS se anota recién cuando tocás «Anotar».
+function wsHaySesion(){try{return!!localStorage.getItem("ws_ses")}catch(e){return false}}
+async function mandarPedBot(k){
+  const pv=pedProvs()[k];if(pv===undefined)return;
+  const b=document.getElementById('pbm_'+k),res=document.getElementById('pbr_'+k);
+  if(b){b.disabled=true;b.textContent='Mandando…'}
+  try{
+    const r=await fetch("https://bot-cianbox.matiasfrancois.workers.dev/api/pedido",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:localStorage.getItem("ws_ses")||"",texto:pedBotTxt(pv)})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){if(b)b.textContent='✓ Mandado';if(res)res.innerHTML='Abrí Telegram: el bot te mostró el borrador. Tocá <b>Anotar</b> para que quede en COMPRAS.';}
+    else{if(b){b.disabled=false;b.textContent='📲 Mandar al bot'}if(res)res.textContent='⛔ '+(j.error||('Error '+r.status))}
+  }catch(e){if(b){b.disabled=false;b.textContent='📲 Mandar al bot'}if(res)res.textContent='⛔ Sin conexión con el bot. Probá de nuevo.'}
 }
 function pedBotUpd(k){
   const pv=pedProvs()[k];if(pv===undefined)return;
