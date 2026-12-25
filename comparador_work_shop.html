@@ -1967,7 +1967,10 @@ async function loadAll(){
   ALL=Object.values(map);
   try{applyStock();renderStockCb()}catch(e){console.error("STOCK",e)}
   try{buildIncomingMap();reconcileIncoming();if(INCOMING_RECV.length)buildIncomingMap();updCaminoTab()}catch(e){console.error("COMPRAS map",e)}
-  updStats();buildTabs(res);render();buildVIPChips();
+  updStats();buildTabs(res);
+  // v73: el tablero abre el comparador ya filtrado: ...#interno&buscar=G06%2064
+  try{const mb=/[#&]buscar=([^&]+)/.exec(location.hash||"");if(mb){const q=decodeURIComponent(mb[1].replace(/\+/g," "));const i=document.getElementById("srch");if(i)i.value=q;if(typeof showPage==="function"){try{showPage("precios")}catch(e){}}history.replaceState(null,"",location.pathname+location.search+"#interno")}}catch(e){}
+  render();buildVIPChips();
   const now=new Date();
   document.getElementById("hMeta").textContent=ALL.length+" prod · "+now.getHours()+":"+String(now.getMinutes()).padStart(2,"0");
   btn.classList.remove("loading");btn.textContent="↺ Actualizar";
