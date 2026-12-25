@@ -16,6 +16,8 @@ h1{font-size:20px;margin:0}
 .sub{color:var(--text-secondary);font-size:12px}
 .ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ctl button,.ctl a{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);cursor:pointer;text-decoration:none}
+.rng{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--text-secondary)}
+.rng input{font:inherit;font-size:13px;padding:5px 6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary)}
 .ctl button.on{background:var(--text-primary);color:var(--surface-1);border-color:var(--text-primary)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
 .card{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px}
@@ -67,7 +69,9 @@ tr.bajo td{background:var(--warn-bg)}
       <div class="sub" id="sub">Work Shop · solo para el dueño</div>
     </div>
     <div class="ctl" id="ctl">
-      <button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="60">60 días</button><button data-d="90">90 días</button>
+      <button data-p="hoy">Hoy</button><button data-p="mes">Este mes</button><button data-p="mesant">Mes pasado</button>
+      <button data-d="7">7 días</button><button data-d="30">30 días</button><button data-d="90">90 días</button>
+      <span class="rng"><input type="date" id="fDesde" aria-label="Desde"> a <input type="date" id="fHasta" aria-label="Hasta"><button id="fVer">Ver</button></span>
       <button id="ref" title="Volver a leer Cianbox (si no, usa lo leído en los últimos 20 minutos)">↻ Actualizar</button>
       <a href="comparador_work_shop.html">⚖️ Comparador</a>
     </div>
@@ -92,7 +96,20 @@ tr.bajo td{background:var(--warn-bg)}
   const pct=n=>nf(n,2)+" %";
   const fc=d=>{const p=String(d).split("-");return p[2]+"/"+p[1]};
 
-  document.querySelectorAll("#ctl button[data-d]").forEach(b=>{b.onclick=()=>{DIAS=Number(b.dataset.d);try{localStorage.setItem("ws_tab_dias",DIAS)}catch(e){}cargar(false)}});
+  // Período: botones rápidos o un rango a elección (desde / hasta, hasta 12 meses).
+  let RANGO=null,PRESET=null;
+  const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  function rangoPreset(p){const h=new Date(),y=h.getFullYear(),m=h.getMonth();
+    if(p==="hoy")return{desde:iso(h),hasta:iso(h)};
+    if(p==="mes")return{desde:iso(new Date(y,m,1)),hasta:iso(h)};
+    if(p==="mesant")return{desde:iso(new Date(y,m-1,1)),hasta:iso(new Date(y,m,0))};}
+  document.querySelectorAll("#ctl button[data-d]").forEach(b=>{b.onclick=()=>{DIAS=Number(b.dataset.d);RANGO=null;PRESET=null;try{localStorage.setItem("ws_tab_dias",DIAS)}catch(e){}cargar(false)}});
+  document.querySelectorAll("#ctl button[data-p]").forEach(b=>{b.onclick=()=>{PRESET=b.dataset.p;RANGO=rangoPreset(PRESET);cargar(false)}});
+  document.getElementById("fHasta").max=iso(new Date());document.getElementById("fDesde").max=iso(new Date());
+  document.getElementById("fVer").onclick=()=>{const d=document.getElementById("fDesde").value,h=document.getElementById("fHasta").value;
+    if(!d||!h){alert("Elegí las dos fechas: desde y hasta.");return}
+    if(d>h){alert("La fecha desde tiene que ser anterior a la fecha hasta.");return}
+    PRESET=null;RANGO={desde:d,hasta:h};cargar(false)};
   document.getElementById("ref").onclick=()=>{cargar(true);cargarUrg(true)};
   // Lo urgente: tareas, pedidos, faltantes, compras, errores de facturación, caja y lo que viene.
   const ORDEN={rojo:0,amarillo:1,info:2,ok:3};
@@ -123,11 +140,13 @@ tr.bajo td{background:var(--warn-bg)}
   }
 
   async function cargar(refrescar){
-    document.querySelectorAll("#ctl button[data-d]").forEach(b=>b.classList.toggle("on",Number(b.dataset.d)===DIAS));
+    document.querySelectorAll("#ctl button[data-d]").forEach(b=>b.classList.toggle("on",!RANGO&&Number(b.dataset.d)===DIAS));
+    document.querySelectorAll("#ctl button[data-p]").forEach(b=>b.classList.toggle("on",!!RANGO&&b.dataset.p===PRESET));
+    document.getElementById("fVer").classList.toggle("on",!!RANGO&&!PRESET);
     if(!tok()){app.innerHTML='<div class="msg">Primero entrá con Telegram en el <a href="comparador_work_shop.html">comparador</a> y volvé a esta página.</div>';return}
     app.innerHTML='<div class="msg">Leyendo Cianbox… (la primera vez puede tardar unos segundos)</div>';
     try{
-      const r=await fetch(API+"/api/tablero",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok(),dias:DIAS,refrescar:!!refrescar})});
+      const r=await fetch(API+"/api/tablero",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(Object.assign({token:tok(),dias:DIAS,refrescar:!!refrescar},RANGO||{}))});
       const j=await r.json().catch(()=>({}));
       if(r.status===401){app.innerHTML='<div class="msg">Tu sesión venció. Entrá de nuevo en el <a href="comparador_work_shop.html">comparador</a>.</div>';return}
       if(!r.ok){app.innerHTML='<div class="msg">'+esc(j.error||("Error "+r.status))+'</div>';return}
@@ -138,7 +157,9 @@ tr.bajo td{background:var(--warn-bg)}
 
   function pintar(t){
     const M="USD";
-    document.getElementById("sub").textContent="Work Shop · "+fc(t.desde)+" al "+fc(t.hasta)+" · leído "+t.generado.slice(11)+" hs";
+    document.getElementById("fDesde").value=t.desde;document.getElementById("fHasta").value=t.hasta;
+    const fl=d=>{const p=String(d).split("-");return p[2]+"/"+p[1]+"/"+p[0].slice(2)};
+    document.getElementById("sub").textContent="Work Shop · "+(t.desde===t.hasta?fl(t.desde):fl(t.desde)+" al "+fl(t.hasta))+" ("+t.dias+(t.dias===1?" día":" días")+") · leído "+t.generado.slice(11)+" hs";
     const U=t.usd||{},A=t.ars||{};
     let h='<div class="kpis">'
       +kpi("Ventas en dólares",mon("USD",U.neto),"Costo "+mon("USD",U.costo))
