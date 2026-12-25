@@ -44,7 +44,18 @@ tr.bajo td{background:var(--warn-bg)}
 .hb .bar{flex:1;height:14px;position:relative}
 .hb .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--series-1);border-radius:0 4px 4px 0}
 .hb .x{width:175px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
-.urg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-bottom:14px}
+.urg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:8px}
+.uc{cursor:pointer;transition:transform .08s,box-shadow .08s}.uc:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.uc .r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--text-secondary);margin:4px 0}
+.okc{border:1px solid var(--border);background:var(--surface-1);border-radius:999px;padding:3px 10px;cursor:pointer;color:var(--good);font-weight:600}
+#md{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:40px 12px;overflow:auto}
+#md .box{background:var(--surface-1);border-radius:14px;max-width:760px;width:100%;padding:18px 20px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#md h3{margin:0;font-size:17px;display:flex;justify-content:space-between;gap:10px}
+#md ul{list-style:none;padding:0;margin:12px 0;font-size:13.5px;max-height:65vh;overflow:auto}
+#md li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--grid)}
+.cmpl{white-space:nowrap;font-size:12px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:2px 8px;color:var(--series-1)}
+#mdX{border:none;background:none;font-size:20px;cursor:pointer;color:var(--text-secondary)}
 .uc{background:var(--surface-1);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:12px;padding:12px 14px}
 .uc.rojo{border-left-color:var(--critical)}.uc.amarillo{border-left-color:#e0a100}.uc.ok{border-left-color:var(--good)}.uc.info{border-left-color:var(--series-1)}
 .uc .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px}
@@ -83,6 +94,7 @@ tr.bajo td{background:var(--warn-bg)}
   <div class="sec">📈 Margen y deudas</div>
   <div id="app"><div class="msg">Cargando…</div></div>
 </div>
+<div id="md"><div class="box"><h3><span id="mdT"></span><button id="mdX" aria-label="Cerrar">✕</button></h3><div class="sub" id="mdR"></div><ul id="mdL"></ul><div class="pie" id="mdC" style="font-size:12px;color:var(--text-secondary)"></div><div style="margin-top:10px"><a class="cmpl" href="comparador_work_shop.html#interno" target="_blank">⚖️ Abrir el comparador</a></div></div></div>
 <script>
 (function(){
   const API="https://bot-cianbox.matiasfrancois.workers.dev";
@@ -123,21 +135,50 @@ tr.bajo td{background:var(--warn-bg)}
       if(!r.ok){el.innerHTML='<div class="msg">'+esc(j.error||("Error "+r.status))+'</div>';return}
       const ahora=j.secciones.filter(x=>!x.grupo).sort((a,b)=>ORDEN[a.nivel]-ORDEN[b.nivel]);
       const caja=j.secciones.filter(x=>x.grupo==="caja"),viene=j.secciones.filter(x=>x.grupo==="viene"&&x.n);
-      el.innerHTML='<div class="urg">'+[...ahora.filter(x=>x.nivel!=="ok"),...caja,...ahora.filter(x=>x.nivel==="ok")].map(tarjeta).join("")+'</div><div class="sub" style="margin:-6px 0 12px">Revisado '+esc(j.generado.slice(11))+' hs · se vuelve a leer cada 10 minutos o con ↻ Actualizar. Tocá un comando para copiarlo y pegarlo en el bot.</div>';
+      SECS={};
+      const okk=ahora.filter(x=>x.nivel==="ok");
+      el.innerHTML='<div class="urg">'+[...ahora.filter(x=>x.nivel!=="ok"),...caja].map(tarjeta).join("")+'</div>'
+        +(okk.length?'<div class="oks">Al día: '+okk.map(chipOk).join("")+'</div>':"")
+        +'<div class="sub" style="margin:4px 0 12px">Revisado '+esc(j.generado.slice(11))+' hs · tocá una tarjeta para ver el detalle.</div>';
       document.getElementById("secViene").style.display=viene.length?"block":"none";
       document.getElementById("viene").innerHTML=viene.length?'<div class="urg">'+viene.map(tarjeta).join("")+'</div>':"";
-      document.querySelectorAll(".uc code").forEach(c=>c.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(c.textContent);c.textContent="✓ copiado";setTimeout(()=>c.textContent=c.dataset.c,1200)});
-      document.querySelectorAll(".uc .mas").forEach(b=>b.onclick=()=>{const u=b.closest(".uc").querySelector("ul");u.querySelectorAll("li[hidden]").forEach(li=>li.hidden=false);b.remove()});
     }catch(e){el.innerHTML='<div class="msg">No hay conexión con el bot. Probá de nuevo.</div>'}
   }
+  // Tarjeta compacta: título, número y una línea. El detalle se abre al tocarla.
+  let SECS={};
+  const CMP="comparador_work_shop.html#interno&buscar=";
   function tarjeta(x){
-    const l=x.lineas||[],max=x.grupo==="caja"?30:8;
-    const badge=x.n==null?"":(x.nivel==="ok"?"✓ al día":x.n);
-    const body=x.nivel==="ok"&&!x.grupo?"":'<ul>'+l.map((t,i)=>'<li'+(i>=max?" hidden":"")+'>'+esc(t)+'</li>').join("")+'</ul>';
-    return '<div class="uc '+esc(x.nivel)+'"><div class="t"><span>'+esc(x.titulo)+'</span>'+(badge!==""?'<span class="b">'+esc(badge)+'</span>':"")+'</div>'
-      +(x.resumen?'<div class="r">'+esc(x.resumen)+'</div>':"")+body
-      +'<div class="pie">'+(l.length>max&&!(x.nivel==="ok"&&!x.grupo)?'<button class="toggle mas">Ver las '+l.length+' líneas</button>':'<span></span>')+(x.comando?'<span>En el bot: <code data-c="'+esc(x.comando)+'">'+esc(x.comando)+'</code></span>':"")+'</div></div>';
+    SECS[x.id]=x;
+    const badge=x.n==null?"":x.n;
+    const l=x.lineas||[];
+    const res=(x.resumen||l.slice(0,3).find(t=>/\d/.test(t)&&t.length<110)||l[0]||"").replace(/^\s*\p{Extended_Pictographic}\uFE0F?\s*/u,"");
+    return '<div class="uc '+esc(x.nivel)+'" data-id="'+esc(x.id)+'" role="button" tabindex="0"><div class="t"><span>'+esc(x.titulo)+'</span>'+(badge!==""?'<span class="b">'+esc(badge)+'</span>':"")+'</div><div class="r">'+esc(res.slice(0,90))+'</div></div>';
   }
+  function chipOk(x){SECS[x.id]=x;return '<span class="okc" data-id="'+esc(x.id)+'" role="button" tabindex="0">✓ '+esc(x.titulo.replace(/^\S+\s/,""))+'</span>'}
+  // Del renglón saco el modelo para abrir el comparador ya filtrado (ej.: "10 x MOTOROLA MOTO G06 4/256GB · u$155" → "G06 4/256GB").
+  function modeloDe(t){
+    if(!/^\s*(📱|🔥|🛒|🔻|🚚|🔴|🟡)/u.test(t))return "";
+    let m=t.replace(/^\s*\p{Extended_Pictographic}\uFE0F?\s*/u,"").split(" · ")[0];
+    if(/^\d{1,2}\/\d{1,2}$/.test(m.trim()))m=(t.split(" · ")[1]||"");
+    m=m.replace(/^(\d+\s*(x|u\.)?\s+)/i,"").replace(/^(MOTOROLA MOTO|MOTOROLA|SAMSUNG GALAXY|SAMSUNG|XIAOMI REDMI|XIAOMI|APPLE)\s+/i,"").trim();
+    if(!m||/^(GONZALO|TOMY|LEO|FIVES|ALEJO|MAZZEO|LUCHO|SERVICEL|GUILLE|TODO)/i.test(m)){const p=t.split(" · ");m=(p[1]||"").replace(/^\d+\s+/,"").replace(/^(MOTOROLA MOTO|MOTOROLA|SAMSUNG GALAXY|SAMSUNG|XIAOMI REDMI|XIAOMI)\s+/i,"")}
+    const w=m.split(/\s+/).filter(Boolean);
+    return /^[A-Z]*\d/i.test(w[0]||"")||/PLAY|TABLET|NOTE|POCO|REDMI|IPAD/i.test(w[0]||"")?w.slice(0,2).join(" "):"";
+  }
+  function abrir(id){
+    const x=SECS[id];if(!x)return;
+    const l=x.lineas||[];
+    const items=l.map(t=>{const m=modeloDe(t);return '<li><span>'+esc(t)+'</span>'+(m?'<a class="cmpl" href="'+CMP+encodeURIComponent(m)+'" target="_blank" title="Ver '+esc(m)+' en el comparador">⚖️ '+esc(m)+'</a>':"")+'</li>'}).join("");
+    document.getElementById("mdT").textContent=x.titulo;
+    document.getElementById("mdR").textContent=x.resumen||"";
+    document.getElementById("mdL").innerHTML=items||'<li><span>Nada pendiente.</span></li>';
+    document.getElementById("mdC").innerHTML=x.comando?'En el bot: <code>'+esc(x.comando)+'</code> <button class="toggle" id="mdCopy">copiar</button>':"";
+    const cp=document.getElementById("mdCopy");if(cp)cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(x.comando);cp.textContent="✓ copiado"};
+    document.getElementById("md").style.display="flex";
+  }
+  document.addEventListener("click",ev=>{const c=ev.target.closest("[data-id]");if(c)abrir(c.dataset.id);if(ev.target.id==="md"||ev.target.id==="mdX")document.getElementById("md").style.display="none"});
+  document.addEventListener("keydown",ev=>{if(ev.key==="Escape")document.getElementById("md").style.display="none";if(ev.key==="Enter"&&ev.target.dataset&&ev.target.dataset.id)abrir(ev.target.dataset.id)});
+
 
   async function cargar(refrescar){
     document.querySelectorAll("#ctl button[data-d]").forEach(b=>b.classList.toggle("on",!RANGO&&Number(b.dataset.d)===DIAS));
