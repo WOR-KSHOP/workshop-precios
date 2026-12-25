@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Work Shop · Tablero de margen y deudas</title>
+<title>Work Shop · Tablero</title>
 <style>
 .viz-root{color-scheme:light;--surface-0:#f6f7f9;--surface-1:#ffffff;--border:#e3e6ea;--text-primary:#191919;--text-secondary:#666666;--grid:#eceef1;--series-1:#257de0;--good:#0a7d24;--critical:#c62828;--warn-bg:#fff4e5}
 @media (prefers-color-scheme:dark){.viz-root{color-scheme:dark;--surface-0:#111214;--surface-1:#191919;--border:#2c2f33;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#26292d;--series-1:#338ced;--good:#3ccf5a;--critical:#ff6b6b;--warn-bg:#3a2a12}}
@@ -42,6 +42,18 @@ tr.bajo td{background:var(--warn-bg)}
 .hb .bar{flex:1;height:14px;position:relative}
 .hb .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--series-1);border-radius:0 4px 4px 0}
 .hb .x{width:175px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-secondary)}
+.urg{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-bottom:14px}
+.uc{background:var(--surface-1);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:12px;padding:12px 14px}
+.uc.rojo{border-left-color:var(--critical)}.uc.amarillo{border-left-color:#e0a100}.uc.ok{border-left-color:var(--good)}.uc.info{border-left-color:var(--series-1)}
+.uc .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.uc .b{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--grid);white-space:nowrap}
+.uc.rojo .b{background:var(--critical);color:#fff}.uc.amarillo .b{background:#e0a100;color:#111}.uc.ok .b{background:var(--good);color:#fff}
+.uc .r{font-size:12px;color:var(--text-secondary);margin-top:3px}
+.uc ul{list-style:none;margin:8px 0 0;padding:0;font-size:12.5px;line-height:1.45}
+.uc li{padding:2px 0;border-top:1px dashed var(--grid)}
+.uc .pie{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--text-secondary)}
+.uc code{background:var(--grid);padding:1px 6px;border-radius:5px;cursor:pointer}
+.sec{font-size:16px;font-weight:700;margin:6px 0 8px}
 .msg{padding:40px 16px;text-align:center;color:var(--text-secondary)}
 .toggle{font-size:12px;color:var(--text-secondary);cursor:pointer;text-decoration:underline;background:none;border:none;padding:0}
 .aviso{font-size:12px;color:var(--text-secondary);margin-top:8px}
@@ -51,7 +63,7 @@ tr.bajo td{background:var(--warn-bg)}
 <div class="wrap">
   <header>
     <div>
-      <h1>📈 Tablero de margen y deudas</h1>
+      <h1>📈 Tablero de Work Shop</h1>
       <div class="sub" id="sub">Work Shop · solo para el dueño</div>
     </div>
     <div class="ctl" id="ctl">
@@ -60,6 +72,11 @@ tr.bajo td{background:var(--warn-bg)}
       <a href="comparador_work_shop.html">⚖️ Comparador</a>
     </div>
   </header>
+  <div class="sec">🚨 Para hacer ahora</div>
+  <div id="urg"><div class="msg">Revisando pedidos, compras, caja y errores…</div></div>
+  <div class="sec" id="secViene" style="display:none">📅 Lo que viene</div>
+  <div id="viene"></div>
+  <div class="sec">📈 Margen y deudas</div>
   <div id="app"><div class="msg">Cargando…</div></div>
 </div>
 <script>
@@ -76,7 +93,34 @@ tr.bajo td{background:var(--warn-bg)}
   const fc=d=>{const p=String(d).split("-");return p[2]+"/"+p[1]};
 
   document.querySelectorAll("#ctl button[data-d]").forEach(b=>{b.onclick=()=>{DIAS=Number(b.dataset.d);try{localStorage.setItem("ws_tab_dias",DIAS)}catch(e){}cargar(false)}});
-  document.getElementById("ref").onclick=()=>cargar(true);
+  document.getElementById("ref").onclick=()=>{cargar(true);cargarUrg(true)};
+  // Lo urgente: tareas, pedidos, faltantes, compras, errores de facturación, caja y lo que viene.
+  const ORDEN={rojo:0,amarillo:1,info:2,ok:3};
+  async function cargarUrg(refrescar){
+    const el=document.getElementById("urg");
+    if(!tok()){el.innerHTML="";return}
+    el.innerHTML='<div class="msg">Revisando pedidos, compras, caja y errores… (puede tardar hasta un minuto)</div>';
+    try{
+      const r=await fetch(API+"/api/urgente",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok(),refrescar:!!refrescar})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){el.innerHTML='<div class="msg">'+esc(j.error||("Error "+r.status))+'</div>';return}
+      const ahora=j.secciones.filter(x=>!x.grupo).sort((a,b)=>ORDEN[a.nivel]-ORDEN[b.nivel]);
+      const caja=j.secciones.filter(x=>x.grupo==="caja"),viene=j.secciones.filter(x=>x.grupo==="viene"&&x.n);
+      el.innerHTML='<div class="urg">'+[...ahora.filter(x=>x.nivel!=="ok"),...caja,...ahora.filter(x=>x.nivel==="ok")].map(tarjeta).join("")+'</div><div class="sub" style="margin:-6px 0 12px">Revisado '+esc(j.generado.slice(11))+' hs · se vuelve a leer cada 10 minutos o con ↻ Actualizar. Tocá un comando para copiarlo y pegarlo en el bot.</div>';
+      document.getElementById("secViene").style.display=viene.length?"block":"none";
+      document.getElementById("viene").innerHTML=viene.length?'<div class="urg">'+viene.map(tarjeta).join("")+'</div>':"";
+      document.querySelectorAll(".uc code").forEach(c=>c.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(c.textContent);c.textContent="✓ copiado";setTimeout(()=>c.textContent=c.dataset.c,1200)});
+      document.querySelectorAll(".uc .mas").forEach(b=>b.onclick=()=>{const u=b.closest(".uc").querySelector("ul");u.querySelectorAll("li[hidden]").forEach(li=>li.hidden=false);b.remove()});
+    }catch(e){el.innerHTML='<div class="msg">No hay conexión con el bot. Probá de nuevo.</div>'}
+  }
+  function tarjeta(x){
+    const l=x.lineas||[],max=x.grupo==="caja"?30:8;
+    const badge=x.n==null?"":(x.nivel==="ok"?"✓ al día":x.n);
+    const body=x.nivel==="ok"&&!x.grupo?"":'<ul>'+l.map((t,i)=>'<li'+(i>=max?" hidden":"")+'>'+esc(t)+'</li>').join("")+'</ul>';
+    return '<div class="uc '+esc(x.nivel)+'"><div class="t"><span>'+esc(x.titulo)+'</span>'+(badge!==""?'<span class="b">'+esc(badge)+'</span>':"")+'</div>'
+      +(x.resumen?'<div class="r">'+esc(x.resumen)+'</div>':"")+body
+      +'<div class="pie">'+(l.length>max&&!(x.nivel==="ok"&&!x.grupo)?'<button class="toggle mas">Ver las '+l.length+' líneas</button>':'<span></span>')+(x.comando?'<span>En el bot: <code data-c="'+esc(x.comando)+'">'+esc(x.comando)+'</code></span>':"")+'</div></div>';
+  }
 
   async function cargar(refrescar){
     document.querySelectorAll("#ctl button[data-d]").forEach(b=>b.classList.toggle("on",Number(b.dataset.d)===DIAS));
@@ -157,7 +201,7 @@ tr.bajo td{background:var(--warn-bg)}
       r.addEventListener("click",ev=>{r.dispatchEvent(new MouseEvent("mousemove",ev))});
     });
   }
-  cargar(false);
+  cargar(false);cargarUrg(false);
 })();
 </script>
 </body>
