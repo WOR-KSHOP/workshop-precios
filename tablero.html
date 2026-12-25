@@ -54,6 +54,8 @@ tr.bajo td{background:var(--warn-bg)}
 #md h3{margin:0;font-size:17px;display:flex;justify-content:space-between;gap:10px}
 #md ul{list-style:none;padding:0;margin:12px 0;font-size:13.5px;max-height:65vh;overflow:auto}
 #md li{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--grid)}
+.ofok{white-space:nowrap;font-size:12px;color:var(--good);font-weight:600}
+.ofb{cursor:pointer;background:var(--surface-1);color:var(--good)!important;border-color:var(--good)!important;font:inherit;font-size:12px}
 .cmpl{white-space:nowrap;font-size:12px;text-decoration:none;border:1px solid var(--border);border-radius:999px;padding:2px 8px;color:var(--series-1)}
 #mdX{border:none;background:none;font-size:20px;cursor:pointer;color:var(--text-secondary)}
 .uc{background:var(--surface-1);border:1px solid var(--border);border-left:5px solid var(--border);border-radius:12px;padding:12px 14px}
@@ -139,7 +141,7 @@ tr.bajo td{background:var(--warn-bg)}
       const okk=ahora.filter(x=>x.nivel==="ok");
       el.innerHTML='<div class="urg">'+[...ahora.filter(x=>x.nivel!=="ok"),...caja].map(tarjeta).join("")+'</div>'
         +(okk.length?'<div class="oks">Al día: '+okk.map(chipOk).join("")+'</div>':"")
-        +'<div class="sub" style="margin:4px 0 12px">Revisado '+esc(j.generado.slice(11))+' hs · tocá una tarjeta para ver el detalle.</div>';
+        +'<div class="sub" style="margin:4px 0 12px">Revisado '+esc(j.generado.slice(11))+' hs'+(j.actualizando?' · actualizando de fondo, tocá ↻ en un minuto':'')+' · tocá una tarjeta para ver el detalle.</div>';
       document.getElementById("secViene").style.display=viene.length?"block":"none";
       document.getElementById("viene").innerHTML=viene.length?'<div class="urg">'+viene.map(tarjeta).join("")+'</div>':"";
     }catch(e){el.innerHTML='<div class="msg">No hay conexión con el bot. Probá de nuevo.</div>'}
@@ -168,12 +170,18 @@ tr.bajo td{background:var(--warn-bg)}
   function abrir(id){
     const x=SECS[id];if(!x)return;
     const l=x.lineas||[];
-    const items=l.map(t=>{const m=modeloDe(t);return '<li><span>'+esc(t)+'</span>'+(m?'<a class="cmpl" href="'+CMP+encodeURIComponent(m)+'" target="_blank" title="Ver '+esc(m)+' en el comparador">⚖️ '+esc(m)+'</a>':"")+'</li>'}).join("");
+    const acc=x.acc||{};
+    const items=l.map((t,i)=>{const m=modeloDe(t),a=acc[i];
+      const bt=a?(a.ya?'<span class="ofok">✓ ofrecido '+esc(a.ya)+'</span>':'<button class="cmpl ofb" data-i="'+i+'">✅ Ofrecido</button>'):"";
+      return '<li><span>'+esc(t)+'</span>'+(m?'<a class="cmpl" href="'+CMP+encodeURIComponent(m)+'" target="_blank" title="Ver '+esc(m)+' en el comparador">⚖️ '+esc(m)+'</a>':"")+bt+'</li>'}).join("");
     document.getElementById("mdT").textContent=x.titulo;
     document.getElementById("mdR").textContent=x.resumen||"";
     document.getElementById("mdL").innerHTML=items||'<li><span>Nada pendiente.</span></li>';
     document.getElementById("mdC").innerHTML=x.comando?'En el bot: <code>'+esc(x.comando)+'</code> <button class="toggle" id="mdCopy">copiar</button>':"";
     const cp=document.getElementById("mdCopy");if(cp)cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(x.comando);cp.textContent="✓ copiado"};
+    document.querySelectorAll("#mdL .ofb").forEach(b=>b.onclick=async ev=>{ev.stopPropagation();const a=acc[b.dataset.i];b.disabled=true;b.textContent="…";
+      try{const r=await fetch(API+"/api/ofrecido",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(Object.assign({token:tok()},a))});const j=await r.json().catch(()=>({}));
+        if(r.ok){a.ya="hoy";b.outerHTML='<span class="ofok">✓ ofrecido hoy</span>'}else{b.disabled=false;b.textContent="⛔ "+(j.error||"error")}}catch(e){b.disabled=false;b.textContent="⛔ sin conexión"}});
     document.getElementById("md").style.display="flex";
   }
   document.addEventListener("click",ev=>{const c=ev.target.closest("[data-id]");if(c)abrir(c.dataset.id);if(ev.target.id==="md"||ev.target.id==="mdX")document.getElementById("md").style.display="none"});
