@@ -2061,7 +2061,7 @@ function render(){
       +'<div class="cr">'+chips+"</div>"
       +(INTERNO?cartBar(p,defQty(p),'card'):'')
       +'<button class="bcp" onclick="cp(this,\''+ct.replace(/'/g,"&#39;")+'\')">&#128203; Copiar</button>'
-      +(INTERNO?'<button class="bcp mvb" data-n="'+encodeURIComponent(p.name)+'" data-s="'+((p.stocks&&p.stocks["COSTOS"]!=null)?p.stocks["COSTOS"]:"")+'" onclick="toggleMov(this)">&#128202; Ventas y compras</button><div class="mvp"></div>':"")+'</div>'
+      +(INTERNO?'<button class="bcp mvb" data-n="'+encodeURIComponent(p.name)+'" data-s="'+((p.stocks&&p.stocks["COSTOS"]!=null)?p.stocks["COSTOS"]:"")+'" onclick="toggleMov(this)">&#128202; Ventas y compras</button><div class="mvp"></div>':"")+(INTERNO&&wsHaySesion()?'<button class="bcp" data-n="'+encodeURIComponent(p.name)+'" onclick="ofrecerCmp(this)">🎯 A quién ofrecer</button><div class="ofp" style="display:none;white-space:pre-wrap;font-size:12.5px;line-height:1.5;margin-top:6px;padding:8px 10px;border:1px solid var(--border);border-radius:8px"></div>':"")+'</div>'
   }).join("");
 }
 
@@ -3954,6 +3954,17 @@ async function mandarPedBot(k){
     if(r.ok&&j.ok){if(b)b.textContent='✓ Mandado';if(res)res.innerHTML='Abrí Telegram: el bot te mostró el borrador. Tocá <b>Anotar</b> para que quede en COMPRAS.';}
     else{if(b){b.disabled=false;b.textContent='📲 Mandar al bot'}if(res)res.textContent='⛔ '+(j.error||('Error '+r.status))}
   }catch(e){if(b){b.disabled=false;b.textContent='📲 Mandar al bot'}if(res)res.textContent='⛔ Sin conexión con el bot. Probá de nuevo.'}
+}
+// v75: a quién ofrecer este artículo (clientes que lo compran seguido y los que hace más de 30 días no lo compran, con su último precio)
+async function ofrecerCmp(btn){
+  const box=btn.nextElementSibling;
+  if(box.style.display==="block"){box.style.display="none";return}
+  box.style.display="block";box.textContent="Buscando en Cianbox…";
+  try{
+    const r=await fetch("https://bot-cianbox.matiasfrancois.workers.dev/api/ofrecer",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:localStorage.getItem("ws_ses")||"",nombre:decodeURIComponent(btn.getAttribute("data-n"))})});
+    const j=await r.json().catch(()=>({}));
+    box.textContent=r.ok?(j.texto||"Sin datos."):"⛔ "+(j.error||("Error "+r.status));
+  }catch(e){box.textContent="⛔ Sin conexión con el bot. Probá de nuevo."}
 }
 function pedBotUpd(k){
   const pv=pedProvs()[k];if(pv===undefined)return;
