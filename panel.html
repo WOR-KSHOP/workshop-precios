@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Panel · Work Shop</title>
+<style>
+  :root{--bg:#f4f6f5;--card:#fff;--ink:#1f2a26;--muted:#66736e;--line:#dfe5e2;--verde:#35684f;--verde2:#e7f0eb;--rojo:#b3261e;--azul:#1f5fae}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  button{font:inherit;cursor:pointer}
+  .oculto{display:none!important}
+  /* Login */
+  #login,#cambio{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .caja{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;width:100%;max-width:380px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
+  .caja h1{margin:0 0 4px;font-size:20px}
+  .caja p{margin:0 0 18px;color:var(--muted);font-size:14px}
+  .caja label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+  .caja input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit}
+  .caja input:focus{outline:2px solid var(--verde);border-color:transparent}
+  .btn{background:var(--verde);color:#fff;border:0;border-radius:9px;padding:10px 14px;font-weight:600}
+  .btn:disabled{opacity:.55;cursor:default}
+  .caja .btn{width:100%;margin-top:18px}
+  .err{color:var(--rojo);font-size:14px;margin-top:12px;min-height:18px}
+  /* App */
+  #app{display:grid;grid-template-columns:250px 1fr;height:100vh}
+  aside{background:var(--card);border-right:1px solid var(--line);padding:16px 12px;overflow:auto}
+  .marca{font-weight:700;font-size:17px;padding:0 6px}
+  .quien{color:var(--muted);font-size:13px;padding:2px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:10px}
+  .grupo{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 6px 6px}
+  .acc{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;color:var(--ink)}
+  .acc:hover{background:var(--verde2)}
+  .acc small{color:var(--muted)}
+  a.acc{text-decoration:none}
+  main{display:flex;flex-direction:column;height:100vh;min-width:0}
+  #chat{flex:1;overflow:auto;padding:20px 24px}
+  .msg{max-width:860px;margin:0 0 14px}
+  .msg .burbuja{white-space:pre-wrap;word-wrap:break-word;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .msg.yo{margin-left:auto;max-width:620px}
+  .msg.yo .burbuja{background:var(--verde2);border-color:#cfe0d6}
+  .msg .meta{font-size:11px;color:var(--muted);margin:3px 4px}
+  .msg.yo .meta{text-align:right}
+  .botones{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+  .fila{display:flex;gap:5px}
+  .fila button{flex:1;background:#fff;border:1px solid #c9d8d0;color:var(--verde);border-radius:9px;padding:8px 10px;font-weight:600;text-align:center}
+  .fila button:hover{background:var(--verde2)}
+  .fila button:disabled{opacity:.5;cursor:default}
+  .pensando{color:var(--muted);font-style:italic}
+  footer{border-top:1px solid var(--line);background:var(--card);padding:12px 24px}
+  #form{display:flex;gap:10px;align-items:flex-end;max-width:980px}
+  #entrada{flex:1;resize:none;min-height:46px;max-height:220px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+  #entrada:focus{outline:2px solid var(--verde);border-color:transparent}
+  .ayuda{font-size:12px;color:var(--muted);margin-top:6px}
+  .salir{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--muted);margin:14px 6px 0;width:calc(100% - 12px)}
+</style>
+</head>
+<body>
+
+<section id="login" class="oculto">
+  <form class="caja" id="fLogin" autocomplete="on">
+    <h1>Work Shop · Panel</h1>
+    <p>Entrá con tu usuario y contraseña.</p>
+    <label for="lUsuario">Usuario</label>
+    <input id="lUsuario" name="username" autocomplete="username" required>
+    <label for="lClave">Contraseña</label>
+    <input id="lClave" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn" id="bLogin">Entrar</button>
+    <div class="err" id="eLogin"></div>
+  </form>
+</section>
+
+<section id="cambio" class="oculto">
+  <form class="caja" id="fCambio">
+    <h1>Cambiá tu contraseña</h1>
+    <p>Es la primera vez que entrás (o te resetearon la clave). Elegí una nueva: al menos 8 caracteres, con letras y números.</p>
+    <label for="cActual">Contraseña actual (la temporal)</label>
+    <input id="cActual" type="password" autocomplete="current-password" required>
+    <label for="cNueva">Contraseña nueva</label>
+    <input id="cNueva" type="password" autocomplete="new-password" required>
+    <label for="cNueva2">Repetí la nueva</label>
+    <input id="cNueva2" type="password" autocomplete="new-password" required>
+    <button class="btn" id="bCambio">Guardar</button>
+    <div class="err" id="eCambio"></div>
+  </form>
+</section>
+
+<div id="app" class="oculto">
+  <aside>
+    <div class="marca">Work Shop · Panel</div>
+    <div class="quien" id="quien"></div>
+
+    <div class="grupo">Hoy</div>
+    <button class="acc" data-cmd="pendientes">📌 Pendientes</button>
+    <button class="acc" data-cmd="pendientes compras">🚚 Por llegar · Recibir</button>
+    <button class="acc" data-cmd="pedidos">🧾 Pedidos de clientes</button>
+    <button class="acc" data-cmd="caja">💼 Caja</button>
+    <button class="acc" data-cmd="deudas">📋 Deudas</button>
+    <button class="acc" data-cmd="faltantes de pedidos">🛒 Faltantes de pedidos</button>
+
+    <div class="grupo">Cargar</div>
+    <button class="acc" data-plantilla="pedido a PROVEEDOR&#10;10 A17 128/4 176&#10;llega jueves">📦 Pedido a proveedor <small>(plantilla)</small></button>
+    <button class="acc" data-plantilla="compra PROVEEDOR&#10;10 G06 64 105&#10;factura 0001-00001234">🧾 Compra en Cianbox <small>(plantilla)</small></button>
+    <button class="acc" data-plantilla="pedido CLIENTE&#10;2 A17 128/4&#10;1 G06 64">👤 Pedido de cliente <small>(plantilla)</small></button>
+    <button class="acc" data-plantilla="tarea CLIENTE o PROVEEDOR qué hacer el viernes (tarea de Thiago)">⏰ Nueva tarea <small>(plantilla)</small></button>
+    <button class="acc" data-cmd="vincular articulos">🔗 Vincular artículos</button>
+
+    <div class="grupo">Ir a</div>
+    <a class="acc" href="comparador_work_shop.html#interno" target="_blank" rel="noopener">⚖️ Comparador</a>
+    <a class="acc oculto" id="lTablero" href="tablero.html" target="_blank" rel="noopener">📈 Tablero</a>
+    <button class="acc" data-cmd="menu">🏠 Menú del bot</button>
+
+    <button class="salir" id="bSalir">Salir</button>
+  </aside>
+  <main>
+    <div id="chat"></div>
+    <footer>
+      <form id="form">
+        <textarea id="entrada" rows="1" placeholder="Escribile al bot como en Telegram (Enter envía · Shift+Enter nueva línea)"></textarea>
+        <button class="btn" id="bEnviar">Enviar</button>
+      </form>
+      <div class="ayuda">Todo lo que cargás acá pasa por el bot: mismos controles, borradores y confirmaciones que en Telegram.</div>
+    </footer>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var API = "https://bot-cianbox.matiasfrancois.workers.dev/api/panel/";
+  var CLAVE_LS = "ws_panel";
+  var $ = function(id){ return document.getElementById(id); };
+  var ses = null;
+  try { ses = JSON.parse(localStorage.getItem(CLAVE_LS) || "null"); } catch (e) { ses = null; }
+  if (ses && (!ses.exp || ses.exp < Date.now())) ses = null;
+
+  function guardar(){ try { if (ses) localStorage.setItem(CLAVE_LS, JSON.stringify(ses)); else localStorage.removeItem(CLAVE_LS); } catch (e) {} }
+  function ver(id){ ["login","cambio","app"].forEach(function(x){ $(x).classList.toggle("oculto", x !== id); }); }
+
+  async function llamar(ruta, datos){
+    var r, j;
+    try {
+      r = await fetch(API + ruta, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ token: ses && ses.token }, datos || {})) });
+      j = await r.json();
+    } catch (e) { return { error: "No hay conexión con el bot. Probá de nuevo." }; }
+    if (r.status === 401 && ruta !== "login" && ruta !== "clave") { ses = null; guardar(); ver("login"); }
+    if (r.status === 403 && j && j.cambiar) ver("cambio");
+    return j || { error: "Respuesta vacía" };
+  }
+
+  // ---- Login ----
+  $("fLogin").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    $("bLogin").disabled = true; $("eLogin").textContent = "";
+    var j = await llamar("login", { usuario: $("lUsuario").value, clave: $("lClave").value });
+    $("bLogin").disabled = false; $("lClave").value = "";
+    if (j.error) { $("eLogin").textContent = j.error; return; }
+    ses = { token: j.token, nombre: j.nombre, rol: j.rol, exp: Date.now() + 12 * 3600e3 };
+    guardar();
+    if (j.cambiar) ver("cambio"); else iniciar();
+  });
+  $("fCambio").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    $("eCambio").textContent = "";
+    if ($("cNueva").value !== $("cNueva2").value) { $("eCambio").textContent = "Las dos contraseñas nuevas no coinciden."; return; }
+    $("bCambio").disabled = true;
+    var j = await llamar("clave", { actual: $("cActual").value, nueva: $("cNueva").value });
+    $("bCambio").disabled = false;
+    if (j.error) { $("eCambio").textContent = j.error; return; }
+    ["cActual","cNueva","cNueva2"].forEach(function(x){ $(x).value = ""; });
+    iniciar();
+  });
+  $("bSalir").addEventListener("click", async function(){ await llamar("salir"); ses = null; guardar(); $("chat").innerHTML = ""; ver("login"); });
+
+  // ---- Chat ----
+  var chat = $("chat");
+  function hora(){ var d = new Date(); return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
+  function abajo(){ chat.scrollTop = chat.scrollHeight; }
+  function burbuja(texto, yo){
+    var m = document.createElement("div"); m.className = "msg" + (yo ? " yo" : "");
+    var b = document.createElement("div"); b.className = "burbuja"; b.textContent = texto;
+    var t = document.createElement("div"); t.className = "meta"; t.textContent = (yo ? (ses && ses.nombre || "Vos") : "Bot") + " · " + hora();
+    m.appendChild(b); m.appendChild(t); chat.appendChild(m); abajo();
+    return m;
+  }
+  function ponerBotones(m, filas){
+    var viejo = m.querySelector(".botones"); if (viejo) viejo.remove();
+    if (!filas || !filas.length) return;
+    var cont = document.createElement("div"); cont.className = "botones";
+    filas.forEach(function(fila){
+      var f = document.createElement("div"); f.className = "fila";
+      fila.forEach(function(bt){
+        var e = document.createElement("button"); e.type = "button"; e.textContent = bt.text;
+        if (bt.url) { e.addEventListener("click", function(){ window.open(bt.url, "_blank", "noopener"); }); }
+        else e.addEventListener("click", function(){ tocar(m, bt.callback_data, e); });
+        f.appendChild(e);
+      });
+      cont.appendChild(f);
+    });
+    m.insertBefore(cont, m.querySelector(".meta"));
+    abajo();
+  }
+  function mostrar(respuestas, origen){
+    if (!respuestas || !respuestas.length) { burbuja("(El bot no respondió nada.)"); return; }
+    respuestas.forEach(function(r){
+      if (r.edit && origen) {
+        // El bot cambió el mensaje que tocaste (casillas, borradores): se actualiza en el lugar.
+        if (r.t) origen.querySelector(".burbuja").textContent = r.t;
+        ponerBotones(origen, r.b || []);
+        return;
+      }
+      if (!r.t && !(r.b && r.b.length)) return;
+      var m = burbuja(r.t || "");
+      ponerBotones(m, r.b);
+    });
+  }
+  var ocupado = false;
+  async function enviar(texto){
+    texto = String(texto || "").trim();
+    if (!texto || ocupado) return;
+    ocupado = true; $("bEnviar").disabled = true;
+    burbuja(texto, true);
+    var p = burbuja("⏳ El bot está trabajando…"); p.querySelector(".burbuja").classList.add("pensando");
+    var j = await llamar("bot", { texto: texto });
+    p.remove(); ocupado = false; $("bEnviar").disabled = false;
+    if (j.error) { burbuja("⚠️ " + j.error); return; }
+    mostrar(j.respuestas);
+  }
+  async function tocar(m, data, boton){
+    if (ocupado || !data) return;
+    ocupado = true;
+    m.querySelectorAll(".fila button").forEach(function(x){ x.disabled = true; });
+    var p = burbuja("⏳ " + boton.textContent); p.querySelector(".burbuja").classList.add("pensando");
+    var j = await llamar("boton", { data: data });
+    p.remove(); ocupado = false;
+    m.querySelectorAll(".fila button").forEach(function(x){ x.disabled = false; });
+    if (j.error) { burbuja("⚠️ " + j.error); return; }
+    mostrar(j.respuestas, m);
+  }
+  $("form").addEventListener("submit", function(ev){ ev.preventDefault(); var t = $("entrada").value; $("entrada").value = ""; ajustar(); enviar(t); });
+  $("entrada").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("form").requestSubmit(); } });
+  function ajustar(){ var e = $("entrada"); e.style.height = "auto"; e.style.height = Math.min(e.scrollHeight, 220) + "px"; }
+  $("entrada").addEventListener("input", ajustar);
+  document.querySelectorAll("[data-cmd]").forEach(function(b){ b.addEventListener("click", function(){ enviar(b.getAttribute("data-cmd")); }); });
+  document.querySelectorAll("[data-plantilla]").forEach(function(b){ b.addEventListener("click", function(){ var e = $("entrada"); e.value = b.getAttribute("data-plantilla"); ajustar(); e.focus(); e.setSelectionRange(0, e.value.indexOf("\n") > -1 ? e.value.indexOf("\n") : e.value.length); }); });
+
+  async function iniciar(){
+    var j = await llamar("yo");
+    if (j.error) { if (!ses) ver("login"); return; }
+    if (j.cambiar) { ver("cambio"); return; }
+    ses.nombre = j.nombre; ses.rol = j.rol; guardar();
+    $("quien").textContent = j.nombre + " · " + (j.rol === "dueno" ? "dueño" : "equipo");
+    $("lTablero").classList.toggle("oculto", j.rol !== "dueno");
+    ver("app");
+    if (!chat.children.length) burbuja("Hola " + j.nombre + ". Usá los botones de la izquierda o escribile al bot como en Telegram.");
+    $("entrada").focus();
+  }
+  if (ses) iniciar(); else ver("login");
+})();
+</script>
+</body>
+</html>
