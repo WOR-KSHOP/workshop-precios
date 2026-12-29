@@ -1172,7 +1172,7 @@
         var c = el("input", { type: "checkbox", on: { change: function(){ if (this.checked) { Object.keys(SEL).forEach(function(id){ var x = COMPRAS.find(function(y){ return y.idFila === id; }); if (x && x.proveedor !== r.proveedor) delete SEL[id]; }); SEL[r.idFila] = 1; } else delete SEL[r.idFila]; pintar(); } } });
         c.checked = !!SEL[r.idFila]; if (!r.idFila || r.yaCargada) c.disabled = true;
         var llega = r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + (r.llega || "") }) : r.llega ? el("span", { class: "chip ok", text: r.llega }) : el("span", { class: "chip gris", text: "sin fecha" });
-        var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.idProd ? el("span", { class: "chip ok", text: "✓ vinculado" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
+        var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.enCianbox ? el("span", { class: "chip ok", title: "Encontré la compra en Cianbox: al recibir solo se marca, no se vuelve a cargar.", text: r.enCianbox.completa ? "🧾 ya cargada en Cianbox" : "🧾 " + r.enCianbox.unidades + " de " + r.cantidad + " en Cianbox" }) : r.idProd ? el("span", { class: "chip amarillo", title: "No encontré esta compra en Cianbox: al recibir se arma la compra para cargar.", text: "falta cargar en Cianbox" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
         tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ verArticulo({ id: r.idProd || 0, nombre: String(r.articulo).replace(/^[\s:;.,-]+/, ""), fila: r }); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
       });
     });
@@ -1184,19 +1184,23 @@
     a.innerHTML = ""; a.classList.toggle("oculto", !ids.length); if (!ids.length) return;
     var tot = filas.reduce(function(x, r){ return x + r.cantidad * r.costo; }, 0);
     a.appendChild(el("span", { text: filas[0].proveedor + " · " + ids.length + (ids.length === 1 ? " fila · " : " filas · ") + usd(tot) }));
-    a.appendChild(el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "📋 Solo marcar recibido (ya estaba en Cianbox)", on: { click: function(){ recibir("ya"); } } }));
-    a.appendChild(el("button", { class: "btn", type: "button", text: "✅ Recibir y cargar compra", on: { click: function(){ recibir("cargar"); } } }));
+    var ya = filas.filter(function(r){ return r.enCianbox && r.enCianbox.completa; }).length, falta = filas.length - ya;
+    a.appendChild(el("span", { class: "sub", style: "margin:0 0 0 auto;color:#cfd8d3", text: ya && falta ? ya + " ya en Cianbox (solo se marcan) · " + falta + " se cargan" : ya ? "Ya están en Cianbox: solo se marcan recibidas" : "No están en Cianbox: se arma la compra" }));
+    a.appendChild(el("button", { class: "btn", type: "button", text: "✅ Recibir", title: "El panel revisa Cianbox: lo ya cargado solo se marca recibido; lo demás arma la compra para confirmar.", on: { click: function(){ recibir("auto"); } } }));
+    var mano = el("select", { title: "Elegir a mano", style: "padding:6px 8px;border-radius:8px" }, [el("option", { value: "", text: "⋯" }), el("option", { value: "ya", text: "Forzar: solo marcar recibido" }), el("option", { value: "cargar", text: "Forzar: recibir y cargar compra" })]);
+    mano.addEventListener("change", function(){ if (this.value) recibir(this.value); this.value = ""; });
+    a.appendChild(mano);
     a.appendChild(el("button", { class: "btn sec", type: "button", text: "✕", on: { click: function(){ SEL = {}; pintar(); } } }));
   }
   async function recibir(modo){
     var ids = Object.keys(SEL); if (!ids.length || ocupado) return;
     var filas = COMPRAS.filter(function(r){ return SEL[r.idFila]; });
     if (modo === "ya" && !confirm("Se marcan " + ids.length + " filas de " + filas[0].proveedor + " como RECIBIDO, sin cargar nada en Cianbox. ¿Seguro?")) return;
-    abrirLado(modo === "ya" ? "📋 Recibir sin cargar" : "✅ Recibir y cargar compra");
+    abrirLado(modo === "ya" ? "📋 Recibir sin cargar" : modo === "auto" ? "✅ Recibir" : "✅ Recibir y cargar compra");
     ocupado = true; var p = burbuja("⏳ Procesando " + ids.length + " filas de " + filas[0].proveedor + "…"); p.firstChild.classList.add("pensando");
     var j = await llamar("recibir", { ids: ids, modo: modo }); p.remove(); ocupado = false;
     if (j.error) { burbuja("⚠️ " + j.error); return; }
-    mostrar(j.respuestas); if (modo === "ya") { SEL = {}; cargarCompras(); }
+    mostrar(j.respuestas); if (modo === "ya" || (modo === "auto" && !j.aCargar)) { SEL = {}; cargarCompras(); }
   }
 
   async function iniciar(){
@@ -1210,7 +1214,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 100;
+  var VERSION_PAGINA = 101;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -1337,6 +1341,11 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 101, fecha: "30/12/2026", titulo: "Recibir compras: el panel ya sabe si están cargadas en Cianbox", items: [
+      "🧾 En 📦 Compras, la columna CIANBOX dice «ya cargada en Cianbox» o «falta cargar en Cianbox», revisando las compras de Cianbox a ese proveedor y artículo desde la fecha del pedido.",
+      "✅ Hay un solo botón «Recibir»: lo que ya está en Cianbox solo se marca recibido y lo que no, arma la compra para confirmar. Si elegís filas de los dos tipos, hace las dos cosas.",
+      "⋯ Si alguna vez hace falta, al lado se puede forzar a mano cualquiera de las dos opciones."
+    ] },
     { v: 100, fecha: "30/12/2026", titulo: "Aviso cuando reponer un pedido cuesta más de lo que se vendió", items: [
       "⛔ En Pedidos de clientes, si el proveedor más barato cobra más que el precio al que se vendió, el artículo lo marca en rojo.",
       "💬 El pedido trae un botón «Mensaje para el cliente» listo para WhatsApp: el mismo equipo a costo + 5% (redondeado para arriba) o modelos parecidos que tenemos en stock (misma memoria, precio VIP cercano).",
