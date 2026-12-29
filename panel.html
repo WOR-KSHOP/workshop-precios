@@ -95,6 +95,13 @@
   .fila button:disabled{opacity:.5}
   #fLado{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
   #eLado{flex:1;resize:none;min-height:40px;max-height:160px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+  #avisoVer{position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:25;background:#fff7e0;border:1px solid #e9c46a;color:#6b4e00;border-radius:10px;padding:10px 40px 10px 14px;box-shadow:0 4px 18px rgba(0,0,0,.12);max-width:720px;font-size:14px;line-height:1.45}
+  #avisoVer button{position:absolute;right:8px;top:6px;background:none;border:0;font-size:18px;color:#6b4e00}
+  #navNov.nuevo::after{content:"•";color:#d14;font-size:22px;line-height:0;margin-left:6px}
+  .nov{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:12px 16px;margin-bottom:12px}
+  .nov h3{margin:0 0 6px;font-size:15px}
+  .nov ul{margin:4px 0 0 18px;padding:0}
+  .nov li{margin:3px 0}
   /* Modal */
   #modal{position:fixed;inset:0;background:rgba(20,30,25,.35);display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
   #modal .cuerpo{background:var(--card);border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:18px 20px}
@@ -189,10 +196,12 @@
     <button data-vista="tesoreria">💼 Caja</button>
     <button data-vista="precios">⚖️ Precios y stock</button>
     <button data-vista="gestion">⚙️ Gestión</button>
+    <button data-vista="novedades" id="navNov">🆕 Novedades</button>
     <div class="sep"></div>
     <button id="bBot">💬 Hablar con el bot</button>
   </nav>
   <main id="main"></main>
+  <div id="avisoVer" class="oculto"></div>
 </div>
 
 <aside id="lado" class="oculto">
@@ -272,7 +281,7 @@
   // Saca las frases pensadas para Telegram (vencimientos del borrador, comandos para escribir) y deja el resultado.
   function limpio(t){
     return String(t || "").split("\n").filter(function(l){ return !/^\s*(Vence en \d+ minutos\.?|Revisalo\..*|Copiá este mensaje.*|Escribí el nombre como figura.*)$/i.test(l); })
-      .map(function(l){ return l.replace(/^Cuando llegue: .*$/i, "Cuando llegue: marcalo en 📦 Compras.").replace(/\s+Vence en \d+ minutos\.?$/i, ""); })
+      .map(function(l){ return l.replace(/^Cuando llegue: .*$/i, "Cuando llegue: marcalo en 📦 Compras. Los precios VIP, WALAPP y VIP VIP se cargan ahí mismo.").replace(/\s+Vence en \d+ minutos\.?$/i, ""); })
       .join("\n").replace(/\n{3,}/g, "\n\n").trim();
   }
   function mostrar(resp, origen){
@@ -330,7 +339,7 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0; main.style.padding = "";
-    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
@@ -774,6 +783,20 @@
     Object.keys(SEL).forEach(function(id){ if (!COMPRAS.some(function(r){ return r.idFila === id; })) delete SEL[id]; });
     pintar();
   }
+  // v89: precios VIP / WALAPP / VIP VIP de cada compra, editables por cualquiera (se guardan en la base y en la planilla).
+  function celdaPrecio(r, col, k){
+    var i = el("input", { type: "number", step: "0.01", min: "0", value: r[k] == null ? "" : String(r[k]), placeholder: "—", title: col === "WALAP" ? "WALAPP" : col, style: "width:74px;text-align:right;padding:4px 6px;border:1px solid var(--line);border-radius:6px" + (r[k] == null && r.costo ? ";background:#fff7e0" : "") });
+    if (!r.idFila) i.disabled = true;
+    i.addEventListener("change", async function(){
+      var v = this.value.trim(), yo = this; if (v !== "" && !(Number(v) > 0)) { alert("Poné un precio en USD (ej.: 112)."); return; }
+      if (v !== "" && r.costo && Number(v) < r.costo && !confirm("Ese precio (u$" + v + ") es menor al costo (u$" + r.costo + "). ¿Lo guardo igual?")) { this.value = r[k] == null ? "" : r[k]; return; }
+      yo.disabled = true; var campos = {}; campos[col] = v === "" ? "" : Number(v);
+      var j = await llamar("compraeditar", { idFila: r.idFila, campos: campos }); yo.disabled = false;
+      if (j.error) { alert(j.error); yo.value = r[k] == null ? "" : r[k]; return; }
+      r[k] = v === "" ? null : Number(v); yo.style.background = "#e6f4ea"; setTimeout(function(){ yo.style.background = ""; }, 1200);
+    });
+    return i;
+  }
   function pintar(){
     var zona = $("tablaC"); if (!zona || !COMPRAS) return;
     var filas = COMPRAS.filter(function(r){ return (!filtroProv || r.proveedor === filtroProv) && (!soloAtras || r.atrasado) && (!textoF || String(r.articulo).toUpperCase().indexOf(textoF) > -1); });
@@ -782,19 +805,19 @@
     var grupos = {}; filas.forEach(function(r){ (grupos[r.proveedor] = grupos[r.proveedor] || []).push(r); });
     var orden = Object.keys(grupos).sort(function(a, b){ return (grupos[b].some(function(r){ return r.atrasado; }) ? 1 : 0) - (grupos[a].some(function(r){ return r.atrasado; }) ? 1 : 0) || a.localeCompare(b); });
     var tb = el("tbody");
-    var tabla = el("table", null, [el("thead", null, [el("tr", null, ["", "Fecha", "Cant.", "Artículo", "Costo", "Subtotal", "Llega", "Cianbox"].map(function(h, i){ return el("th", { class: i === 2 || i === 4 || i === 5 ? "num" : "", text: h }); }))]), tb]);
+    var tabla = el("table", null, [el("thead", null, [el("tr", null, ["", "Fecha", "Cant.", "Artículo", "Costo", "Subtotal", "VIP", "WALAPP", "VIP VIP", "Llega", "Cianbox"].map(function(h, i){ return el("th", { class: [2, 4, 5, 6, 7, 8].indexOf(i) > -1 ? "num" : "", text: h }); }))]), tb]);
     orden.forEach(function(pv){
       var l = grupos[pv], u = l.reduce(function(a, r){ return a + r.cantidad; }, 0), tot = l.reduce(function(a, r){ return a + r.cantidad * r.costo; }, 0);
       var todas = l.filter(function(r){ return r.idFila && !r.yaCargada; });
       var cg = el("input", { type: "checkbox", title: "Marcar todo " + pv, on: { change: function(){ var on = this.checked; Object.keys(SEL).forEach(function(id){ var r = COMPRAS.find(function(x){ return x.idFila === id; }); if (r && r.proveedor !== pv) delete SEL[id]; }); todas.forEach(function(r){ if (on) SEL[r.idFila] = 1; else delete SEL[r.idFila]; }); pintar(); } } });
       cg.checked = todas.length > 0 && todas.every(function(r){ return SEL[r.idFila]; });
-      tb.appendChild(el("tr", { class: "grupo" }, [el("td", null, [cg]), el("td", { colspan: "4" }, [el("button", { class: "link", type: "button", text: "🏪 " + pv, on: { click: function(){ bot("ficha proveedor " + pv, "📇 " + pv); } } }), "  · " + l.length + (l.length === 1 ? " renglón · " : " renglones · ") + u + " u."]), el("td", { class: "num", text: usd(tot) }), el("td", { colspan: "2" })]));
+      tb.appendChild(el("tr", { class: "grupo" }, [el("td", null, [cg]), el("td", { colspan: "4" }, [el("button", { class: "link", type: "button", text: "🏪 " + pv, on: { click: function(){ bot("ficha proveedor " + pv, "📇 " + pv); } } }), "  · " + l.length + (l.length === 1 ? " renglón · " : " renglones · ") + u + " u."]), el("td", { class: "num", text: usd(tot) }), el("td", { colspan: "5" })]));
       l.forEach(function(r){
         var c = el("input", { type: "checkbox", on: { change: function(){ if (this.checked) { Object.keys(SEL).forEach(function(id){ var x = COMPRAS.find(function(y){ return y.idFila === id; }); if (x && x.proveedor !== r.proveedor) delete SEL[id]; }); SEL[r.idFila] = 1; } else delete SEL[r.idFila]; pintar(); } } });
         c.checked = !!SEL[r.idFila]; if (!r.idFila || r.yaCargada) c.disabled = true;
         var llega = r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + (r.llega || "") }) : r.llega ? el("span", { class: "chip ok", text: r.llega }) : el("span", { class: "chip gris", text: "sin fecha" });
         var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.idProd ? el("span", { class: "chip ok", text: "✓ vinculado" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
-        tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ bot(String(r.articulo).replace(/^[\s:;.,-]+/, ""), "🔎 " + r.articulo); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", null, [llega]), el("td", null, [cb])]));
+        tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ bot(String(r.articulo).replace(/^[\s:;.,-]+/, ""), "🔎 " + r.articulo); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
       });
     });
     zona.appendChild(tabla); acciones();
@@ -826,7 +849,67 @@
     if (j.cambiar) { ver("cambio"); return; }
     ses.nombre = j.nombre; ses.rol = j.rol; guardar();
     $("quien").textContent = j.nombre + " · " + (j.rol === "dueno" ? "dueño" : "equipo");
-    ver("app"); irA("inicio"); carritoN();
+    ver("app"); irA("inicio"); carritoN(); revisarVersiones(); marcarNovedades();
+  }
+  // ===== v89: control de versiones =====
+  // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
+  var VERSION_PAGINA = 89;
+  async function revisarVersiones(){
+    var avisos = [];
+    try {
+      var r = await fetch(API.replace(/panel\/$/, "") + "version", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      var v = await r.json();
+      if (!v || !v.panel) { avisos.push("🤖 El bot (worker.js) está desactualizado: subí la última versión a GitHub (bot-cianbox)."); }
+      else {
+        if (VERSION_PAGINA < v.panel) avisos.push("🖥️ Este panel es v" + VERSION_PAGINA + " y va v" + v.panel + ": subí panel.html a GitHub (workshop-precios).");
+        if (VERSION_PAGINA > v.panel) avisos.push("🤖 El bot está atrasado (espera panel v" + v.panel + "): subí worker.js a GitHub (bot-cianbox).");
+        var pags = [["comparador_work_shop.html", "⚖️ Comparador", v.comparador], ["tablero.html", "📊 Tablero", v.tablero]];
+        for (var i = 0; i < pags.length; i++) {
+          try {
+            var t = await (await fetch(pags[i][0] + "?v=" + Date.now(), { cache: "no-store" })).text();
+            var m = /VERSION_PAGINA\s*=\s*(\d+)/.exec(t), n = m ? Number(m[1]) : 0;
+            if (n < pags[i][2]) avisos.push(pags[i][1] + (n ? " es v" + n : " es una versión vieja") + " y va v" + pags[i][2] + ": subí " + pags[i][0] + " a GitHub (workshop-precios).");
+          } catch (e) {}
+        }
+      }
+    } catch (e) { return; }
+    var a = $("avisoVer");
+    if (!avisos.length) { a.classList.add("oculto"); return; }
+    a.innerHTML = ""; a.appendChild(el("b", { text: "⚠️ Falta subir archivos" }));
+    avisos.forEach(function(x){ a.appendChild(el("div", { text: x })); });
+    a.appendChild(el("div", { style: "color:#8a6d1a;font-size:12.5px;margin-top:4px", text: "GitHub Pages tarda hasta 10 minutos en publicar: si recién lo subiste, esperá y recargá con Cmd+Shift+R." }));
+    a.appendChild(el("button", { type: "button", text: "×", title: "Cerrar", on: { click: function(){ a.classList.add("oculto"); } } }));
+    a.classList.remove("oculto");
+  }
+  // ===== v89: Novedades =====
+  var NOVEDADES = [
+    { v: 89, fecha: "30/12/2026", titulo: "Más sólido", items: [
+      "📦 COMPRAS ahora se guarda en la base del sistema. La planilla COMPRAS sigue igual y se puede editar: se sincroniza sola cada 15 minutos, en los dos sentidos.",
+      "💲 En 📦 Compras hay tres columnas nuevas: VIP, WALAPP y VIP VIP. Cualquiera las puede cargar al anotar la compra. Si el precio queda debajo del costo, el panel pregunta antes de guardar.",
+      "🧾 Las ventanas de pedido muestran solo el resultado: primero el borrador y, al confirmar, lo que quedó anotado. Si escribís solo el nombre del proveedor o del cliente en la primera línea, se completa solo.",
+      "⚠️ Si falta subir algún archivo, el panel lo avisa arriba.",
+      "🩺 Matías y Andrea reciben todos los días a las 9 el estado del sistema, y un aviso en el momento si algo se cae.",
+      "🆕 Esta sección: acá se anota cada cambio."
+    ] },
+    { v: 87, fecha: "29/12/2026", titulo: "Avisos del Inicio", items: [
+      "🏠 Cada producto de las alertas (faltantes, sin stock, stock bajo, VIP, a quién ofrecer) es un solo ítem, con ✓ Resuelto y 👤 Pasar a….",
+      "👤 «Pasar a…» crea la tarea a nombre de esa persona, y aparece en 📌 Tareas del equipo.",
+      "🎯 En «A quién ofrecer» y «Volvió a ingresar», cada cliente tiene sus botones: ✅ Ofrecido, 👤 Pasar a… y ✓ Resuelto."
+    ] },
+    { v: 86, fecha: "29/12/2026", titulo: "Cobranza y Caja", items: [
+      "👥 Cobranza: a quién cobrar, cuánto (USD y ARS por separado), desde cuándo y quién lo reclama. Con 📲 mensaje, ✍️ anotar y fecha.",
+      "💼 Caja: saldos, totales y movimientos, con filtros por fecha."
+    ] }
+  ];
+  function marcarNovedades(){ try { var visto = Number(localStorage.getItem("ws_nov_visto") || 0); $("navNov").classList.toggle("nuevo", NOVEDADES.length && NOVEDADES[0].v > visto); } catch (e) {} }
+  function vistaNovedades(){
+    main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "🆕 Novedades" }), el("span", { class: "sub", style: "margin:0", text: "Qué cambió en el sistema, versión por versión" })]));
+    NOVEDADES.forEach(function(n){
+      var ul = el("ul"); n.items.forEach(function(i){ ul.appendChild(el("li", { text: i })); });
+      main.appendChild(el("div", { class: "nov" }, [el("h3", { text: "v" + n.v + " · " + n.fecha + (n.titulo ? " · " + n.titulo : "") }), ul]));
+    });
+    try { if (NOVEDADES.length) localStorage.setItem("ws_nov_visto", String(NOVEDADES[0].v)); } catch (e) {}
+    marcarNovedades();
   }
   if (ses) iniciar(); else ver("login");
 })();
