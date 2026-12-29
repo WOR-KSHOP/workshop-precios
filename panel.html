@@ -269,19 +269,28 @@
     filas.forEach(function(fila){ var f = el("div", { class: "fila" }); fila.forEach(function(bt){ f.appendChild(el("button", { type: "button", text: bt.text, on: { click: function(){ if (bt.url) window.open(bt.url, "_blank", "noopener"); else tocar(m, bt.callback_data, this); } } })); }); cont.appendChild(f); });
     m.appendChild(cont); CUR.scrollTop = CUR.scrollHeight;
   }
+  // Saca las frases pensadas para Telegram (vencimientos del borrador, comandos para escribir) y deja el resultado.
+  function limpio(t){
+    return String(t || "").split("\n").filter(function(l){ return !/^\s*(Vence en \d+ minutos\.?|Revisalo\..*|Copiá este mensaje.*|Escribí el nombre como figura.*)$/i.test(l); })
+      .map(function(l){ return l.replace(/^Cuando llegue: .*$/i, "Cuando llegue: marcalo en 📦 Compras.").replace(/\s+Vence en \d+ minutos\.?$/i, ""); })
+      .join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
   function mostrar(resp, origen){
     if (!resp || !resp.length) { burbuja("(El bot no respondió nada.)"); return; }
     resp.forEach(function(r){
-      if (r.edit && origen) { if (r.t) origen.querySelector(".burbuja").textContent = r.t; ponerBotones(origen, r.b || []); return; }
+      if (r.edit && origen) { if (r.t) origen.querySelector(".burbuja").textContent = limpio(r.t); ponerBotones(origen, r.b || []); return; }
       if (!r.t && !(r.b && r.b.length)) return;
-      ponerBotones(burbuja(r.t || ""), r.b);
+      ponerBotones(burbuja(limpio(r.t)), r.b);
     });
   }
-  async function bot(texto, titulo, cont){
+  // v88: el panel muestra solo resultados. No repite lo que escribiste y cada consulta reemplaza a la anterior.
+  // La única excepción es «Hablar con el bot» (chat libre), que conserva la conversación.
+  async function bot(texto, titulo, cont, chat){
     texto = String(texto || "").trim(); if (!texto || ocupado) return;
     if (cont) CUR = cont; else { CUR = msgs; abrirLado(titulo || "💬 Bot"); }
-    ocupado = true; burbuja(texto, true);
-    var p = burbuja("⏳ El bot está trabajando…"); p.firstChild.classList.add("pensando");
+    ocupado = true;
+    if (chat) burbuja(texto, true); else CUR.innerHTML = "";
+    var p = burbuja(chat ? "⏳ Pensando…" : "⏳ Procesando…"); p.firstChild.classList.add("pensando");
     var j = await llamar("bot", { texto: texto }); p.remove(); ocupado = false;
     if (j.error) { burbuja("⚠️ " + j.error); return; }
     mostrar(j.respuestas); refrescarSiCompras();
@@ -293,9 +302,13 @@
     var j = await llamar("boton", { data: data }); p.remove(); ocupado = false;
     m.querySelectorAll(".fila button").forEach(function(x){ x.disabled = false; });
     if (j.error) { burbuja("⚠️ " + j.error); return; }
-    mostrar(j.respuestas, m); refrescarSiCompras();
+    var nuevos = (j.respuestas || []).filter(function(r){ return !r.edit && (r.t || (r.b && r.b.length)); });
+    var enChat = CUR === msgs && $("ladoTit").textContent.indexOf("💬") === 0;
+    if (nuevos.length && !enChat) { var ed = (j.respuestas || []).filter(function(r){ return r.edit; }); m.remove(); mostrar(nuevos); }
+    else mostrar(j.respuestas, m);
+    refrescarSiCompras();
   }
-  $("fLado").addEventListener("submit", function(ev){ ev.preventDefault(); var t = $("eLado").value; $("eLado").value = ""; bot(t); });
+  $("fLado").addEventListener("submit", function(ev){ ev.preventDefault(); var t = $("eLado").value; $("eLado").value = ""; bot(t, null, null, true); });
   $("eLado").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("fLado").requestSubmit(); } });
   $("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") { var t = this.value.trim(); if (!t) return; this.value = ""; if (/^(ficha|cliente|proveedor|deuda|pedido|a quien|qu[eé] tiene)/i.test(t)) bot(t, "🔎 " + t); else { irA("productos"); vistaProductos(t); } } });
 
