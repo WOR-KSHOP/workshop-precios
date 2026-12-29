@@ -423,7 +423,7 @@ html.embed .main{max-width:100%}
 </script>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v64</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v65</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -439,8 +439,6 @@ html.embed .main{max-width:100%}
     <div class="stab" id="tabCons" style="display:none" data-l="Consultas" onclick="sec('cons',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M8 11h6M11 8v6"/></svg><span class="nl">Consultas</span></div>
   </div>
   <div class="ngrp" data-n="Clientes"><div class="glab">Clientes</div>
-    <div class="stab" data-l="Cuentas corrientes" onclick="sec('cuentas',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M9 8h6M9 12h6"/></svg><span class="nl">Cuentas corrientes</span></div>
-    <div class="stab" data-l="Pedidos por salir" onclick="sec('pedidos',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><span class="nl">Pedidos por salir</span></div>
   </div>
   </nav>
   <div class="side-foot">Work Shop · Buenos Aires</div>
@@ -2638,7 +2636,7 @@ function segPaint(s){
   bar.style.display="";
 }
 // ── Contador de uso de solapas (por navegador) ──
-const USE_LBL={inicio:"Inicio",precios:"Todos los precios",apple:"Gama alta",pricing:"Pricing: analisis",vip:"Pricing: VIP vs Rivales",historial:"Historial",stockbajo:"Stock: bajo",stockcb:"Stock: real",camino:"Stock: en camino",reponer:"Comprar: oportunidades de reposicion",oportunidades:"Comprar: cerca de ganar",compras:"Comprar: compras rentables",cons:"Consultas",comparar:"Precios: comparar lista",cuentas:"Cuentas corrientes",pedidos:"Pedidos por salir"};
+const USE_LBL={inicio:"Inicio",precios:"Todos los precios",apple:"Gama alta",pricing:"Pricing: analisis",vip:"Pricing: VIP vs Rivales",historial:"Historial",stockbajo:"Stock: bajo",stockcb:"Stock: real",camino:"Stock: en camino",reponer:"Comprar: oportunidades de reposicion",oportunidades:"Comprar: cerca de ganar",compras:"Comprar: compras rentables",cons:"Consultas",comparar:"Precios: comparar lista"};
 function useGet(){try{const u=JSON.parse(localStorage.getItem("ws_use")||"null");if(u&&u.c)return u}catch(e){}return{since:new Date().toISOString().slice(0,10),c:{}}}
 function useCount(s){const u=useGet();u.c[s]=(u.c[s]||0)+1;try{localStorage.setItem("ws_use",JSON.stringify(u))}catch(e){}}
 function useReset(){try{localStorage.removeItem("ws_use")}catch(e){}renderInicio()}
@@ -4995,7 +4993,7 @@ function renderPricing(keepFocus){
 
 <script>
 // v89: control de versiones: si esta página no es la que espera el bot, avisa arriba qué falta subir.
-var VERSION_PAGINA = 64;
+var VERSION_PAGINA = 65;
 (function(){ try { fetch("https://bot-cianbox.matiasfrancois.workers.dev/api/version", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function(r){ return r.json(); }).then(function(v){
   if (window.top !== window.self) return; var esp = v && v["comparador"]; if (!esp || esp === VERSION_PAGINA) return;
   var d = document.createElement("div");
