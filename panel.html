@@ -908,6 +908,13 @@
     fTxt.addEventListener("input", pintar); pintar();
   }
   // ===== v94: Situación financiera (solo dueños) =====
+  function mensajeWa(titulo, texto){
+    var ta = el("textarea", { style: "width:100%;min-height:300px;font:14px/1.5 system-ui,-apple-system,sans-serif;border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-sizing:border-box" }); ta.value = texto;
+    var ok = el("span", { class: "chip ok oculto", text: "✓ Copiado" });
+    modal([el("h2", { text: titulo }), el("p", { class: "sub", text: "Podés editar el texto antes de copiarlo." }), ta, el("div", { class: "pie" }, [ok, el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } }),
+      el("button", { class: "btn sec", type: "button", text: "Abrir WhatsApp", on: { click: function(){ window.open("https://wa.me/?text=" + encodeURIComponent(ta.value), "_blank", "noopener"); } } }),
+      el("button", { class: "btn", type: "button", text: "📋 Copiar", on: { click: async function(){ try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand("copy"); } ok.classList.remove("oculto"); setTimeout(function(){ ok.classList.add("oculto"); }, 1500); } } })])]);
+  }
   // ===== v99: pedidos de clientes sin facturar · qué falta y a quién comprarlo =====
   async function vistaPedidosCli(refrescar){
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "🧾 Pedidos de clientes" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ main.innerHTML = ""; vistaPedidosCli(true); } } })]));
@@ -946,11 +953,12 @@
         c.appendChild(el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, [el("b", { text: "Nº " + p.numero }), lnk("👤 " + p.cliente, function(){ verCliente({ id: p.idCliente, nombre: p.cliente }); }), el("span", { class: "chip gris", text: p.estado }), el("span", { class: "chip " + (p.dias > 3 ? "amarillo" : "gris"), text: ddmm(p.fecha) + (p.dias != null ? " · " + p.dias + " d" : "") }), el("span", { style: "margin-left:auto;font-weight:700", text: fmon(p.moneda, p.total) })]));
         if (p.sinDetalle) c.appendChild(el("div", { class: "sub", text: "No pude leer los artículos de este pedido. Tocá Actualizar." }));
         c.appendChild(tablaF(["Cant.", "Artículo", "Precio", "Estado", ""], p.items.map(function(x){
-          var est = x.falta > 0 ? el("span", { class: "chip rojo", text: "⚠️ faltan " + x.falta + (x.conStock ? " (hay " + x.conStock + ")" : "") }) : x.comprado ? el("span", { class: "chip", style: "background:#e8f0fe;color:#1a56c4", text: "🚚 en camino · " + (x.compra ? x.compra.proveedor + (x.compra.llega ? " · " + x.compra.llega : "") : "") }) : el("span", { class: "chip ok", text: "✅ hay stock" });
+          var est = x.falta > 0 ? el("span", null, [el("span", { class: "chip rojo", text: "⚠️ faltan " + x.falta + (x.conStock ? " (hay " + x.conStock + ")" : "") })].concat(x.nuevoPrecio ? [el("div", { style: "margin-top:4px" }, [el("span", { class: "chip rojo", style: "white-space:normal", text: "⛔ reponerlo cuesta u$" + x.mejor.precio + " y se vendió a u$" + x.precio + " → ofrecer u$" + x.nuevoPrecio + " o un similar" })])] : [])) : x.comprado ? el("span", { class: "chip", style: "background:#e8f0fe;color:#1a56c4", text: "🚚 en camino · " + (x.compra ? x.compra.proveedor + (x.compra.llega ? " · " + x.compra.llega : "") : "") }) : el("span", { class: "chip ok", text: "✅ hay stock" });
           var acc = x.falta > 0 && x.mejor ? el("button", { class: "btn", type: "button", style: "padding:3px 9px;white-space:nowrap", text: "📦 Pedir " + x.falta + " a " + x.mejor.prov + " u$" + x.mejor.precio, on: { click: function(){ abrirVentana("prov", "pedido a " + x.mejor.prov + "\n" + x.falta + " " + x.mejor.nombre + " " + x.mejor.precio); } } }) : x.falta > 0 ? el("span", { class: "sub", text: "sin precio en proveedores" }) : "";
           return [x.cant, lnk(x.nombre, function(){ verArticulo({ id: x.idProd || 0, nombre: x.nombre }); }), x.precio ? fmon(p.moneda, x.precio) : "", est, acc];
         }), 9));
         if (p.obs) c.appendChild(el("div", { class: "sub", style: "margin-top:4px", text: "📝 " + p.obs }));
+        if (p.mensajeCliente) c.appendChild(el("div", { class: "barra", style: "margin-top:8px" }, [el("button", { class: "btn", type: "button", text: "💬 Mensaje para " + p.cliente, on: { click: function(){ mensajeWa("💬 Mensaje para " + p.cliente + " · pedido Nº " + p.numero, p.mensajeCliente); } } }), el("span", { class: "sub", style: "margin:0", text: "El costo de reposición supera el precio vendido: ofrecé el precio nuevo o un modelo similar con stock." })]));
         lista.appendChild(c);
       });
     };
@@ -1202,7 +1210,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 99;
+  var VERSION_PAGINA = 100;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -1329,6 +1337,11 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 100, fecha: "30/12/2026", titulo: "Aviso cuando reponer un pedido cuesta más de lo que se vendió", items: [
+      "⛔ En Pedidos de clientes, si el proveedor más barato cobra más que el precio al que se vendió, el artículo lo marca en rojo.",
+      "💬 El pedido trae un botón «Mensaje para el cliente» listo para WhatsApp: el mismo equipo a costo + 5% (redondeado para arriba) o modelos parecidos que tenemos en stock (misma memoria, precio VIP cercano).",
+      "✍️ El mensaje se puede editar antes de copiarlo o abrir WhatsApp. No muestra costos ni proveedores."
+    ] },
     { v: 99, fecha: "30/12/2026", titulo: "Pedidos de clientes desde Cianbox, con qué falta y a quién comprarlo", items: [
       "🧾 Ventas → Pedidos de clientes muestra los pedidos de Cianbox sin facturar (aprobados, pago completo, pago parcial y mercadería por llegar), uno por uno, con sus artículos.",
       "⚠️ Cada artículo dice si hay stock, si ya viene en camino (COMPRAS) o cuántos faltan, con el botón para pedírselo al proveedor más barato.",
