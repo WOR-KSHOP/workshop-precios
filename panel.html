@@ -6,58 +6,107 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Panel · Work Shop</title>
 <style>
-  :root{--bg:#f4f6f5;--card:#fff;--ink:#1f2a26;--muted:#66736e;--line:#dfe5e2;--verde:#35684f;--verde2:#e7f0eb;--rojo:#b3261e;--azul:#1f5fae}
+  :root{--bg:#f3f5f4;--card:#fff;--ink:#1d2925;--muted:#67746f;--line:#dde4e1;--verde:#35684f;--verde2:#e6efe9;--rojo:#b3261e;--rojo2:#fbe9e7;--amar:#9a6700;--amar2:#fff4d6;--azul:#1f5fae;--azul2:#e8f0fb}
   *{box-sizing:border-box}
-  body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  html,body{height:100%}
+  body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
   button{font:inherit;cursor:pointer}
+  input,select,textarea{font:inherit}
   .oculto{display:none!important}
+  .btn{background:var(--verde);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600}
+  .btn.sec{background:#fff;color:var(--verde);border:1px solid #c9d8d0}
+  .btn.peligro{background:var(--rojo)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .link{background:none;border:0;padding:0;color:var(--azul);text-align:left}
+  .link:hover{text-decoration:underline}
   /* Login */
-  #login,#cambio{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .pantalla{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
   .caja{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;width:100%;max-width:380px;box-shadow:0 6px 24px rgba(0,0,0,.06)}
   .caja h1{margin:0 0 4px;font-size:20px}
-  .caja p{margin:0 0 18px;color:var(--muted);font-size:14px}
+  .caja p{margin:0 0 16px;color:var(--muted)}
   .caja label{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
-  .caja input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit}
-  .caja input:focus{outline:2px solid var(--verde);border-color:transparent}
-  .btn{background:var(--verde);color:#fff;border:0;border-radius:9px;padding:10px 14px;font-weight:600}
-  .btn:disabled{opacity:.55;cursor:default}
-  .caja .btn{width:100%;margin-top:18px}
-  .err{color:var(--rojo);font-size:14px;margin-top:12px;min-height:18px}
-  /* App */
-  #app{display:grid;grid-template-columns:250px 1fr;height:100vh}
-  aside{background:var(--card);border-right:1px solid var(--line);padding:16px 12px;overflow:auto}
-  .marca{font-weight:700;font-size:17px;padding:0 6px}
-  .quien{color:var(--muted);font-size:13px;padding:2px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:10px}
-  .grupo{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 6px 6px}
-  .acc{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;color:var(--ink)}
-  .acc:hover{background:var(--verde2)}
-  .acc small{color:var(--muted)}
-  a.acc{text-decoration:none}
-  main{display:flex;flex-direction:column;height:100vh;min-width:0}
-  #chat{flex:1;overflow:auto;padding:20px 24px}
-  .msg{max-width:860px;margin:0 0 14px}
-  .msg .burbuja{white-space:pre-wrap;word-wrap:break-word;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-  .msg.yo{margin-left:auto;max-width:620px}
-  .msg.yo .burbuja{background:var(--verde2);border-color:#cfe0d6}
-  .msg .meta{font-size:11px;color:var(--muted);margin:3px 4px}
-  .msg.yo .meta{text-align:right}
+  .caja input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px}
+  .caja .btn{width:100%;margin-top:18px;padding:10px}
+  .err{color:var(--rojo);margin-top:12px;min-height:18px}
+  /* Estructura */
+  #app{display:grid;grid-template-columns:210px 1fr;grid-template-rows:56px 1fr;height:100vh}
+  header{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:0 18px;background:var(--card);border-bottom:1px solid var(--line)}
+  .marca{font-weight:700;font-size:16px;white-space:nowrap}
+  #buscar{flex:1;max-width:520px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+  .quien{margin-left:auto;color:var(--muted);white-space:nowrap}
+  nav{background:var(--card);border-right:1px solid var(--line);padding:12px 8px;overflow:auto}
+  nav button{display:flex;gap:10px;align-items:center;width:100%;background:none;border:0;border-radius:8px;padding:9px 12px;color:var(--ink);text-align:left}
+  nav button:hover{background:var(--verde2)}
+  nav button.activo{background:var(--verde);color:#fff}
+  nav .sep{height:1px;background:var(--line);margin:10px 6px}
+  main{overflow:auto;padding:20px 24px 90px}
+  h2{font-size:18px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 16px}
+  h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 10px}
+  /* Alertas */
+  .alertas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+  .alerta{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:12px 14px;text-align:left;color:var(--ink)}
+  .alerta:hover{box-shadow:0 2px 10px rgba(0,0,0,.07)}
+  .alerta .t{font-weight:600}
+  .alerta .n{font-size:26px;font-weight:700;line-height:1.1;margin:6px 0 2px}
+  .alerta .r{color:var(--muted);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .alerta.rojo{border-left-color:var(--rojo)} .alerta.rojo .n{color:var(--rojo)}
+  .alerta.amarillo{border-left-color:#e0a400} .alerta.amarillo .n{color:var(--amar)}
+  .alerta.ok{border-left-color:#7fb79a;opacity:.8}
+  .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .tarjeta{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .tarjeta pre{margin:0;white-space:pre-wrap;font:inherit}
+  .lista-viene div{padding:6px 0;border-bottom:1px dashed var(--line)}
+  /* Módulos (estilo pantalla de configuración) */
+  .modulos{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .modulo{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .modulo .cab{font-weight:700;margin-bottom:8px}
+  .modulo button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:6px 8px;color:var(--ink)}
+  .modulo button:hover{background:var(--verde2)}
+  /* Tabla compras */
+  .barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .barra input,.barra select{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;background:#fafbfa}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  tr.grupo td{background:var(--verde2);font-weight:600}
+  tr.sel td{background:#f4f9f6}
+  .chip{display:inline-block;border-radius:20px;padding:1px 8px;font-size:12px;white-space:nowrap}
+  .chip.rojo{background:var(--rojo2);color:var(--rojo)}
+  .chip.amarillo{background:var(--amar2);color:var(--amar)}
+  .chip.ok{background:var(--verde2);color:var(--verde)}
+  .chip.gris{background:#eef1f0;color:var(--muted)}
+  .accion{position:fixed;left:234px;right:24px;bottom:16px;background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.2)}
+  .accion .btn.sec{background:#fff}
+  /* Panel lateral del bot */
+  #lado{position:fixed;top:56px;right:0;bottom:0;width:min(560px,96vw);background:var(--card);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.08);display:flex;flex-direction:column;z-index:20}
+  #lado .cab{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:700}
+  #lado .cab button{margin-left:auto;background:none;border:0;font-size:20px;color:var(--muted)}
+  #msgs{flex:1;overflow:auto;padding:14px 16px;background:var(--bg)}
+  .msg{margin:0 0 12px}
+  .msg .burbuja{white-space:pre-wrap;word-wrap:break-word;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .msg.yo .burbuja{background:var(--verde2);border-color:#cfe0d6;margin-left:40px}
+  .pensando{color:var(--muted);font-style:italic}
   .botones{margin-top:6px;display:flex;flex-direction:column;gap:5px}
   .fila{display:flex;gap:5px}
-  .fila button{flex:1;background:#fff;border:1px solid #c9d8d0;color:var(--verde);border-radius:9px;padding:8px 10px;font-weight:600;text-align:center}
+  .fila button{flex:1;background:#fff;border:1px solid #c9d8d0;color:var(--verde);border-radius:8px;padding:7px 8px;font-weight:600}
   .fila button:hover{background:var(--verde2)}
-  .fila button:disabled{opacity:.5;cursor:default}
-  .pensando{color:var(--muted);font-style:italic}
-  footer{border-top:1px solid var(--line);background:var(--card);padding:12px 24px}
-  #form{display:flex;gap:10px;align-items:flex-end;max-width:980px}
-  #entrada{flex:1;resize:none;min-height:46px;max-height:220px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit}
-  #entrada:focus{outline:2px solid var(--verde);border-color:transparent}
-  .ayuda{font-size:12px;color:var(--muted);margin-top:6px}
-  .salir{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--muted);margin:14px 6px 0;width:calc(100% - 12px)}
+  .fila button:disabled{opacity:.5}
+  #fLado{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+  #eLado{flex:1;resize:none;min-height:40px;max-height:160px;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+  /* Modal */
+  #modal{position:fixed;inset:0;background:rgba(20,30,25,.35);display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
+  #modal .cuerpo{background:var(--card);border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:18px 20px}
+  #modal label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  #modal input,#modal select,#modal textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+  #modal .pie{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  .vacio{color:var(--muted);padding:18px;text-align:center}
 </style>
 </head>
 <body>
 
-<section id="login" class="oculto">
+<section id="login" class="pantalla oculto">
   <form class="caja" id="fLogin" autocomplete="on">
     <h1>Work Shop · Panel</h1>
     <p>Entrá con tu usuario y contraseña.</p>
@@ -70,10 +119,10 @@
   </form>
 </section>
 
-<section id="cambio" class="oculto">
+<section id="cambio" class="pantalla oculto">
   <form class="caja" id="fCambio">
     <h1>Cambiá tu contraseña</h1>
-    <p>Es la primera vez que entrás (o te resetearon la clave). Elegí una nueva: al menos 8 caracteres, con letras y números.</p>
+    <p>Elegí una nueva: al menos 8 caracteres, con letras y números.</p>
     <label for="cActual">Contraseña actual (la temporal)</label>
     <input id="cActual" type="password" autocomplete="current-password" required>
     <label for="cNueva">Contraseña nueva</label>
@@ -86,43 +135,33 @@
 </section>
 
 <div id="app" class="oculto">
-  <aside>
+  <header>
     <div class="marca">Work Shop · Panel</div>
+    <input id="buscar" placeholder="Buscar artículo, cliente o proveedor (ej.: A17 128 · ficha cliente Nazar · ficha proveedor Leo)">
     <div class="quien" id="quien"></div>
-
-    <div class="grupo">Hoy</div>
-    <button class="acc" data-cmd="pendientes">📌 Pendientes</button>
-    <button class="acc" data-cmd="pendientes compras">🚚 Por llegar · Recibir</button>
-    <button class="acc" data-cmd="pedidos">🧾 Pedidos de clientes</button>
-    <button class="acc" data-cmd="caja">💼 Caja</button>
-    <button class="acc" data-cmd="deudas">📋 Deudas</button>
-    <button class="acc" data-cmd="faltantes de pedidos">🛒 Faltantes de pedidos</button>
-
-    <div class="grupo">Cargar</div>
-    <button class="acc" data-plantilla="pedido a PROVEEDOR&#10;10 A17 128/4 176&#10;llega jueves">📦 Pedido a proveedor <small>(plantilla)</small></button>
-    <button class="acc" data-plantilla="compra PROVEEDOR&#10;10 G06 64 105&#10;factura 0001-00001234">🧾 Compra en Cianbox <small>(plantilla)</small></button>
-    <button class="acc" data-plantilla="pedido CLIENTE&#10;2 A17 128/4&#10;1 G06 64">👤 Pedido de cliente <small>(plantilla)</small></button>
-    <button class="acc" data-plantilla="tarea CLIENTE o PROVEEDOR qué hacer el viernes (tarea de Thiago)">⏰ Nueva tarea <small>(plantilla)</small></button>
-    <button class="acc" data-cmd="vincular articulos">🔗 Vincular artículos</button>
-
-    <div class="grupo">Ir a</div>
-    <a class="acc" href="comparador_work_shop.html#interno" target="_blank" rel="noopener">⚖️ Comparador</a>
-    <a class="acc oculto" id="lTablero" href="tablero.html" target="_blank" rel="noopener">📈 Tablero</a>
-    <button class="acc" data-cmd="menu">🏠 Menú del bot</button>
-
-    <button class="salir" id="bSalir">Salir</button>
-  </aside>
-  <main>
-    <div id="chat"></div>
-    <footer>
-      <form id="form">
-        <textarea id="entrada" rows="1" placeholder="Escribile al bot como en Telegram (Enter envía · Shift+Enter nueva línea)"></textarea>
-        <button class="btn" id="bEnviar">Enviar</button>
-      </form>
-      <div class="ayuda">Todo lo que cargás acá pasa por el bot: mismos controles, borradores y confirmaciones que en Telegram.</div>
-    </footer>
-  </main>
+    <button class="btn sec" id="bSalir">Salir</button>
+  </header>
+  <nav id="nav">
+    <button data-vista="inicio" class="activo">🏠 Inicio</button>
+    <button data-vista="compras">📦 Compras</button>
+    <button data-vista="ventas">🧾 Ventas</button>
+    <button data-vista="clientes">👥 Clientes y cobranza</button>
+    <button data-vista="tesoreria">💼 Caja y control</button>
+    <button data-vista="precios">⚖️ Precios y stock</button>
+    <button data-vista="gestion">⚙️ Gestión</button>
+    <div class="sep"></div>
+    <button id="bBot">💬 Hablar con el bot</button>
+  </nav>
+  <main id="main"></main>
 </div>
+
+<aside id="lado" class="oculto">
+  <div class="cab"><span id="ladoTit">Bot</span><button id="bCerrar" title="Cerrar">✕</button></div>
+  <div id="msgs"></div>
+  <form id="fLado"><textarea id="eLado" rows="1" placeholder="Respondé o escribile al bot (Enter envía)"></textarea><button class="btn">Enviar</button></form>
+</aside>
+
+<div id="modal" class="oculto"><div class="cuerpo" id="modalCuerpo"></div></div>
 
 <script>
 (function(){
@@ -130,12 +169,14 @@
   var API = "https://bot-cianbox.matiasfrancois.workers.dev/api/panel/";
   var CLAVE_LS = "ws_panel";
   var $ = function(id){ return document.getElementById(id); };
+  var el = function(tag, attrs, kids){ var e = document.createElement(tag); if (attrs) Object.keys(attrs).forEach(function(k){ if (k === "text") e.textContent = attrs[k]; else if (k === "on") Object.keys(attrs.on).forEach(function(ev){ e.addEventListener(ev, attrs.on[ev]); }); else e.setAttribute(k, attrs[k]); }); (kids || []).forEach(function(c){ if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); }); return e; };
+  var usd = function(n){ return "USD " + Math.round(Number(n) || 0).toLocaleString("es-AR"); };
   var ses = null;
   try { ses = JSON.parse(localStorage.getItem(CLAVE_LS) || "null"); } catch (e) { ses = null; }
   if (ses && (!ses.exp || ses.exp < Date.now())) ses = null;
-
   function guardar(){ try { if (ses) localStorage.setItem(CLAVE_LS, JSON.stringify(ses)); else localStorage.removeItem(CLAVE_LS); } catch (e) {} }
-  function ver(id){ ["login","cambio","app"].forEach(function(x){ $(x).classList.toggle("oculto", x !== id); }); }
+  function ver(id){ ["login","cambio","app"].forEach(function(x){ $(x).classList.toggle("oculto", x !== id); }); if (id !== "app") $("lado").classList.add("oculto"); }
+  var esDueno = function(){ return ses && ses.rol === "dueno"; };
 
   async function llamar(ruta, datos){
     var r, j;
@@ -148,101 +189,303 @@
     return j || { error: "Respuesta vacía" };
   }
 
-  // ---- Login ----
+  // ===== Login =====
   $("fLogin").addEventListener("submit", async function(ev){
-    ev.preventDefault();
-    $("bLogin").disabled = true; $("eLogin").textContent = "";
+    ev.preventDefault(); $("bLogin").disabled = true; $("eLogin").textContent = "";
     var j = await llamar("login", { usuario: $("lUsuario").value, clave: $("lClave").value });
     $("bLogin").disabled = false; $("lClave").value = "";
     if (j.error) { $("eLogin").textContent = j.error; return; }
-    ses = { token: j.token, nombre: j.nombre, rol: j.rol, exp: Date.now() + 12 * 3600e3 };
-    guardar();
+    ses = { token: j.token, nombre: j.nombre, rol: j.rol, exp: Date.now() + 12 * 3600e3 }; guardar();
     if (j.cambiar) ver("cambio"); else iniciar();
   });
   $("fCambio").addEventListener("submit", async function(ev){
-    ev.preventDefault();
-    $("eCambio").textContent = "";
+    ev.preventDefault(); $("eCambio").textContent = "";
     if ($("cNueva").value !== $("cNueva2").value) { $("eCambio").textContent = "Las dos contraseñas nuevas no coinciden."; return; }
     $("bCambio").disabled = true;
     var j = await llamar("clave", { actual: $("cActual").value, nueva: $("cNueva").value });
     $("bCambio").disabled = false;
     if (j.error) { $("eCambio").textContent = j.error; return; }
-    ["cActual","cNueva","cNueva2"].forEach(function(x){ $(x).value = ""; });
-    iniciar();
+    ["cActual","cNueva","cNueva2"].forEach(function(x){ $(x).value = ""; }); iniciar();
   });
-  $("bSalir").addEventListener("click", async function(){ await llamar("salir"); ses = null; guardar(); $("chat").innerHTML = ""; ver("login"); });
+  $("bSalir").addEventListener("click", async function(){ await llamar("salir"); ses = null; guardar(); $("msgs").innerHTML = ""; ver("login"); });
 
-  // ---- Chat ----
-  var chat = $("chat");
-  function hora(){ var d = new Date(); return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
-  function abajo(){ chat.scrollTop = chat.scrollHeight; }
-  function burbuja(texto, yo){
-    var m = document.createElement("div"); m.className = "msg" + (yo ? " yo" : "");
-    var b = document.createElement("div"); b.className = "burbuja"; b.textContent = texto;
-    var t = document.createElement("div"); t.className = "meta"; t.textContent = (yo ? (ses && ses.nombre || "Vos") : "Bot") + " · " + hora();
-    m.appendChild(b); m.appendChild(t); chat.appendChild(m); abajo();
-    return m;
-  }
+  // ===== Panel lateral del bot (para lo que todavía no tiene pantalla propia y para los borradores) =====
+  var msgs = $("msgs"), ocupado = false;
+  function abrirLado(titulo){ $("ladoTit").textContent = titulo || "Bot"; $("lado").classList.remove("oculto"); }
+  $("bCerrar").addEventListener("click", function(){ $("lado").classList.add("oculto"); });
+  $("bBot").addEventListener("click", function(){ abrirLado("💬 Bot"); $("eLado").focus(); });
+  function burbuja(texto, yo){ var m = el("div", { class: "msg" + (yo ? " yo" : "") }, [el("div", { class: "burbuja", text: texto })]); msgs.appendChild(m); msgs.scrollTop = msgs.scrollHeight; return m; }
   function ponerBotones(m, filas){
-    var viejo = m.querySelector(".botones"); if (viejo) viejo.remove();
+    var v = m.querySelector(".botones"); if (v) v.remove();
     if (!filas || !filas.length) return;
-    var cont = document.createElement("div"); cont.className = "botones";
-    filas.forEach(function(fila){
-      var f = document.createElement("div"); f.className = "fila";
-      fila.forEach(function(bt){
-        var e = document.createElement("button"); e.type = "button"; e.textContent = bt.text;
-        if (bt.url) { e.addEventListener("click", function(){ window.open(bt.url, "_blank", "noopener"); }); }
-        else e.addEventListener("click", function(){ tocar(m, bt.callback_data, e); });
-        f.appendChild(e);
-      });
-      cont.appendChild(f);
-    });
-    m.insertBefore(cont, m.querySelector(".meta"));
-    abajo();
+    var cont = el("div", { class: "botones" });
+    filas.forEach(function(fila){ var f = el("div", { class: "fila" }); fila.forEach(function(bt){ f.appendChild(el("button", { type: "button", text: bt.text, on: { click: function(){ if (bt.url) window.open(bt.url, "_blank", "noopener"); else tocar(m, bt.callback_data, this); } } })); }); cont.appendChild(f); });
+    m.appendChild(cont); msgs.scrollTop = msgs.scrollHeight;
   }
-  function mostrar(respuestas, origen){
-    if (!respuestas || !respuestas.length) { burbuja("(El bot no respondió nada.)"); return; }
-    respuestas.forEach(function(r){
-      if (r.edit && origen) {
-        // El bot cambió el mensaje que tocaste (casillas, borradores): se actualiza en el lugar.
-        if (r.t) origen.querySelector(".burbuja").textContent = r.t;
-        ponerBotones(origen, r.b || []);
-        return;
-      }
+  function mostrar(resp, origen){
+    if (!resp || !resp.length) { burbuja("(El bot no respondió nada.)"); return; }
+    resp.forEach(function(r){
+      if (r.edit && origen) { if (r.t) origen.querySelector(".burbuja").textContent = r.t; ponerBotones(origen, r.b || []); return; }
       if (!r.t && !(r.b && r.b.length)) return;
-      var m = burbuja(r.t || "");
-      ponerBotones(m, r.b);
+      ponerBotones(burbuja(r.t || ""), r.b);
     });
   }
-  var ocupado = false;
-  async function enviar(texto){
-    texto = String(texto || "").trim();
-    if (!texto || ocupado) return;
-    ocupado = true; $("bEnviar").disabled = true;
-    burbuja(texto, true);
-    var p = burbuja("⏳ El bot está trabajando…"); p.querySelector(".burbuja").classList.add("pensando");
-    var j = await llamar("bot", { texto: texto });
-    p.remove(); ocupado = false; $("bEnviar").disabled = false;
+  async function bot(texto, titulo){
+    texto = String(texto || "").trim(); if (!texto || ocupado) return;
+    abrirLado(titulo || "💬 Bot"); ocupado = true; burbuja(texto, true);
+    var p = burbuja("⏳ El bot está trabajando…"); p.firstChild.classList.add("pensando");
+    var j = await llamar("bot", { texto: texto }); p.remove(); ocupado = false;
     if (j.error) { burbuja("⚠️ " + j.error); return; }
-    mostrar(j.respuestas);
+    mostrar(j.respuestas); refrescarSiCompras();
   }
   async function tocar(m, data, boton){
-    if (ocupado || !data) return;
-    ocupado = true;
+    if (ocupado || !data) return; ocupado = true;
     m.querySelectorAll(".fila button").forEach(function(x){ x.disabled = true; });
-    var p = burbuja("⏳ " + boton.textContent); p.querySelector(".burbuja").classList.add("pensando");
-    var j = await llamar("boton", { data: data });
-    p.remove(); ocupado = false;
+    var p = burbuja("⏳ " + boton.textContent); p.firstChild.classList.add("pensando");
+    var j = await llamar("boton", { data: data }); p.remove(); ocupado = false;
     m.querySelectorAll(".fila button").forEach(function(x){ x.disabled = false; });
     if (j.error) { burbuja("⚠️ " + j.error); return; }
-    mostrar(j.respuestas, m);
+    mostrar(j.respuestas, m); refrescarSiCompras();
   }
-  $("form").addEventListener("submit", function(ev){ ev.preventDefault(); var t = $("entrada").value; $("entrada").value = ""; ajustar(); enviar(t); });
-  $("entrada").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("form").requestSubmit(); } });
-  function ajustar(){ var e = $("entrada"); e.style.height = "auto"; e.style.height = Math.min(e.scrollHeight, 220) + "px"; }
-  $("entrada").addEventListener("input", ajustar);
-  document.querySelectorAll("[data-cmd]").forEach(function(b){ b.addEventListener("click", function(){ enviar(b.getAttribute("data-cmd")); }); });
-  document.querySelectorAll("[data-plantilla]").forEach(function(b){ b.addEventListener("click", function(){ var e = $("entrada"); e.value = b.getAttribute("data-plantilla"); ajustar(); e.focus(); e.setSelectionRange(0, e.value.indexOf("\n") > -1 ? e.value.indexOf("\n") : e.value.length); }); });
+  $("fLado").addEventListener("submit", function(ev){ ev.preventDefault(); var t = $("eLado").value; $("eLado").value = ""; bot(t); });
+  $("eLado").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("fLado").requestSubmit(); } });
+  $("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") { var t = this.value.trim(); if (t) { bot(t, "🔎 " + t); this.value = ""; } } });
+
+  // ===== Modal =====
+  function modal(nodos){ var c = $("modalCuerpo"); c.innerHTML = ""; nodos.forEach(function(n){ c.appendChild(n); }); $("modal").classList.remove("oculto"); }
+  function cerrarModal(){ $("modal").classList.add("oculto"); }
+  $("modal").addEventListener("click", function(ev){ if (ev.target === this) cerrarModal(); });
+  function pedirTexto(titulo, ayuda, armar){
+    var i = el("input", { placeholder: ayuda });
+    modal([el("h2", { text: titulo }), i, el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Ver", on: { click: function(){ if (i.value.trim()) { cerrarModal(); bot(armar(i.value.trim()), titulo); } } } })])]);
+    i.focus(); i.addEventListener("keydown", function(ev){ if (ev.key === "Enter" && i.value.trim()) { cerrarModal(); bot(armar(i.value.trim()), titulo); } });
+  }
+
+  // ===== Navegación =====
+  var vistaActual = "inicio", main = $("main");
+  $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.addEventListener("click", function(){ irA(b.getAttribute("data-vista")); }); });
+  function irA(v){
+    vistaActual = v;
+    $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
+    main.innerHTML = ""; main.scrollTop = 0;
+    ({ inicio: vistaInicio, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: function(){ vistaModulos("clientes"); }, tesoreria: function(){ vistaModulos("tesoreria"); }, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+  }
+
+  // Acciones: cmd = comando del bot · vista = pantalla del panel · pedir = pide un dato antes · d = solo dueño
+  var D = true;
+  var MODULOS = {
+    compras: { t: "📦 Compras y proveedores", a: [
+      { l: "📥 Por llegar · Recibir", vista: "compras" },
+      { l: "📦 Nuevo pedido a proveedor", fn: function(){ formPedidoProv(); } },
+      { l: "🧾 Cargar compra en Cianbox", fn: function(){ formCompra(); } },
+      { l: "🔗 Vincular artículos", cmd: "vincular articulos" },
+      { l: "🔁 Reponer semana", cmd: "reponer semana" },
+      { l: "📦 Stock bajo", cmd: "stock bajo", d: D },
+      { l: "🧊 Stock inmovilizado", cmd: "stock inmovilizado", d: D },
+      { l: "🤝 Conciliación con proveedores", cmd: "conciliacion", d: D },
+      { l: "🏪 Qué tiene un proveedor más barato", pedir: ["Proveedor", "Ej.: Leo", function(x){ return "qué tiene " + x + " más barato"; }] },
+      { l: "📇 Ficha de proveedor", pedir: ["Proveedor", "Ej.: Lucho Pilar", function(x){ return "ficha proveedor " + x; }] } ] },
+    ventas: { t: "🧾 Ventas y pedidos", a: [
+      { l: "🧾 Pedidos de clientes", cmd: "pedidos" },
+      { l: "👤 Nuevo pedido de cliente", fn: function(){ formPedidoCliente(); } },
+      { l: "✅ Aprobar pedidos", cmd: "aprobar pedidos", d: D },
+      { l: "🛒 Faltantes de pedidos", cmd: "faltantes de pedidos" },
+      { l: "🔥 Vendidos sin stock", cmd: "vendidos sin stock", d: D },
+      { l: "💰 Ventas de hoy", cmd: "ventas hoy" },
+      { l: "🎯 A quién ofrecer un artículo", pedir: ["Artículo", "Ej.: A17 128/4", function(x){ return "a quien ofrecer " + x; }] },
+      { l: "💰 Comisiones", cmd: "comisiones", d: D },
+      { l: "🏆 Ranking vendedores", cmd: "ranking vendedores", d: D } ] },
+    clientes: { t: "👥 Clientes y cobranza", a: [
+      { l: "📋 Deudas", cmd: "deudas" },
+      { l: "📌 A quién cobrar primero", cmd: "prioridad cobranza" },
+      { l: "📲 Mensajes de cobro", cmd: "cobranza" },
+      { l: "📅 Promesas de pago", cmd: "promesas" },
+      { l: "🧾 Facturas impagas", cmd: "facturas impagas" },
+      { l: "😴 Clientes dormidos", cmd: "clientes dormidos" },
+      { l: "📇 Ficha de cliente", pedir: ["Cliente", "Ej.: Maxi Nazar", function(x){ return "ficha cliente " + x; }] },
+      { l: "📌 Tareas pendientes", cmd: "pendientes" },
+      { l: "➕ Nueva tarea", pedir: ["Nueva tarea", "Ej.: Megaelectro reclamar pago el viernes (tarea de Thiago)", function(x){ return "tarea " + x; }] } ] },
+    tesoreria: { t: "💼 Caja y control", a: [
+      { l: "💼 Caja (saldo)", cmd: "caja" },
+      { l: "💼 Caja hoy (movimientos)", cmd: "caja hoy" },
+      { l: "💼 Caja de la semana", cmd: "caja semana" },
+      { l: "📊 Reporte de hoy", cmd: "reporte", d: D },
+      { l: "📈 Margen de hoy", cmd: "margen hoy", d: D },
+      { l: "📈 Rentabilidad", cmd: "rentabilidad", d: D },
+      { l: "💸 Gastos del mes", cmd: "gastos", d: D },
+      { l: "🔎 Costos para revisar", cmd: "costos raros semana", d: D },
+      { l: "↩️ Notas de crédito", cmd: "revisar notas semana", d: D } ] },
+    precios: { t: "⚖️ Precios y stock", a: [
+      { l: "⚖️ Abrir el comparador", url: "comparador_work_shop.html#interno" },
+      { l: "📋 Lista VIP", cmd: "lista VIP" },
+      { l: "✅ VIP con stock", cmd: "lista disponible" },
+      { l: "📦 Lista de stock", cmd: "lista stock" },
+      { l: "🏪 Listas de proveedores", cmd: "listas de proveedores" },
+      { l: "⚖️ Comparar listados", cmd: "comparar proveedores" },
+      { l: "💲 VIP atrasado", cmd: "vip atrasado", d: D },
+      { l: "🔎 Buscar un artículo", pedir: ["Artículo", "Ej.: G06 64", function(x){ return x; }] } ] },
+    gestion: { t: "⚙️ Gestión", a: [
+      { l: "📈 Tablero de ventas", url: "tablero.html", d: D },
+      { l: "📝 Registro de cambios (hoy)", cmd: "registro hoy", d: D },
+      { l: "🧹 Datos para corregir", cmd: "calidad", d: D },
+      { l: "🩺 Estado del sistema", cmd: "salud", d: D },
+      { l: "🎯 Ofertas hechas", cmd: "ofertas", d: D },
+      { l: "👥 Responsables", cmd: "responsables", d: D },
+      { l: "🔐 Usuarios del panel", cmd: "usuarios", d: D },
+      { l: "🔔 Alertas", cmd: "alertas", d: D } ] }
+  };
+  function hacer(a){
+    if (a.vista) return irA(a.vista);
+    if (a.url) return window.open(a.url, "_blank", "noopener");
+    if (a.fn) return a.fn();
+    if (a.pedir) return pedirTexto(a.pedir[0], a.pedir[1], a.pedir[2]);
+    if (a.cmd) return bot(a.cmd, a.l);
+  }
+  function tarjetaModulo(k){
+    var m = MODULOS[k], c = el("div", { class: "modulo" }, [el("div", { class: "cab", text: m.t })]);
+    m.a.filter(function(a){ return !a.d || esDueno(); }).forEach(function(a){ c.appendChild(el("button", { type: "button", text: a.l, on: { click: function(){ hacer(a); } } })); });
+    return c;
+  }
+  function vistaModulos(k){
+    main.appendChild(el("h2", { text: MODULOS[k].t }));
+    main.appendChild(el("p", { class: "sub", text: "Cada opción abre el resultado al costado. Los borradores se confirman con sus botones, igual que en Telegram." }));
+    var g = el("div", { class: "modulos" }); g.appendChild(tarjetaModulo(k)); main.appendChild(g);
+  }
+
+  // ===== Inicio: alertas a la vista + módulos =====
+  var NIVEL = { rojo: 0, amarillo: 1, info: 2, ok: 3 };
+  async function vistaInicio(refrescar){
+    main.innerHTML = "";
+    var cab = el("div", { class: "barra" }, [el("h2", { text: "Hoy" }), el("span", { class: "sub", id: "iniGen", style: "margin:0", text: "Cargando alertas…" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ vistaInicio(true); } } })]);
+    main.appendChild(cab);
+    var zonaA = el("div", { class: "alertas" }, [el("div", { class: "vacio", text: "⏳ Calculando…" })]);
+    main.appendChild(el("h3", { text: "Para resolver" })); main.appendChild(zonaA);
+    var dos = el("div", { class: "dos" }); var tCaja = el("div", { class: "tarjeta" }), tViene = el("div", { class: "tarjeta lista-viene" });
+    dos.appendChild(tCaja); dos.appendChild(tViene);
+    main.appendChild(el("h3", { text: "Caja y lo que viene" })); main.appendChild(dos);
+    main.appendChild(el("h3", { text: "Módulos" }));
+    var g = el("div", { class: "modulos" }); Object.keys(MODULOS).forEach(function(k){ g.appendChild(tarjetaModulo(k)); }); main.appendChild(g);
+    var j = await llamar("inicio", { refrescar: !!refrescar });
+    if (vistaActual !== "inicio") return;
+    if (j.error) { zonaA.innerHTML = ""; zonaA.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    $("iniGen").textContent = "Actualizado " + (j.generado || "") + (j.actualizando ? " · actualizando…" : "");
+    var secs = j.secciones || [];
+    var alertas = secs.filter(function(x){ return !x.grupo; }).sort(function(a, b){ return (NIVEL[a.nivel] ?? 2) - (NIVEL[b.nivel] ?? 2); });
+    zonaA.innerHTML = "";
+    alertas.forEach(function(x){
+      var b = el("button", { class: "alerta " + (x.nivel || "info"), type: "button", on: { click: function(){ detalleAlerta(x); } } }, [el("div", { class: "t", text: x.titulo }), el("div", { class: "n", text: x.n == null ? "—" : String(x.n) }), el("div", { class: "r", text: x.resumen || (x.lineas || []).slice(0, 2).join(" · ") || (x.nivel === "ok" ? "Todo en orden" : "") })]);
+      zonaA.appendChild(b);
+    });
+    var caja = secs.find(function(x){ return x.id === "caja"; });
+    tCaja.innerHTML = ""; tCaja.appendChild(el("div", { class: "cab", style: "font-weight:700;margin-bottom:6px", text: "💼 Caja en vivo" })); tCaja.appendChild(el("pre", { text: caja ? (caja.lineas || []).join("\n") : "Sin datos" }));
+    tViene.innerHTML = ""; tViene.appendChild(el("div", { style: "font-weight:700;margin-bottom:6px", text: "📅 Lo que viene" }));
+    secs.filter(function(x){ return x.grupo === "viene"; }).forEach(function(x){ tViene.appendChild(el("div", null, [el("button", { class: "link", type: "button", text: x.titulo + " · " + (x.n == null ? "" : x.n), on: { click: function(){ detalleAlerta(x); } } })])); });
+  }
+  function detalleAlerta(x){
+    var nodos = [el("h2", { text: x.titulo }), el("p", { class: "sub", text: x.resumen || "" })];
+    var l = x.lineas || [];
+    nodos.push(el("div", { class: "tarjeta", style: "max-height:50vh;overflow:auto" }, [el("pre", { text: l.length ? l.join("\n") : "No hay nada para mostrar." })]));
+    var pie = el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } })]);
+    if (/prov_atras|sin_cargar|llegan/.test(x.id)) pie.appendChild(el("button", { class: "btn", type: "button", text: "📦 Ir a Compras", on: { click: function(){ cerrarModal(); irA("compras"); } } }));
+    if (x.comando && !/MODELO/.test(x.comando)) pie.appendChild(el("button", { class: "btn", type: "button", text: "Abrir en el bot", on: { click: function(){ cerrarModal(); bot(x.comando, x.titulo); } } }));
+    nodos.push(pie); modal(nodos);
+  }
+
+  // ===== Compras: tabla de lo pendiente, con casillas para recibir =====
+  var COMPRAS = null, SEL = {}, filtroProv = "", soloAtras = false, textoF = "";
+  function refrescarSiCompras(){ if (vistaActual === "compras") cargarCompras(); }
+  async function vistaCompras(){
+    main.appendChild(el("h2", { text: "📦 Compras · Por llegar y recibir" }));
+    main.appendChild(el("p", { class: "sub", text: "Marcá lo que llegó de un proveedor y elegí: solo marcar recibido (si la compra ya estaba en Cianbox) o recibir y cargar la compra." }));
+    var selP = el("select", { on: { change: function(){ filtroProv = this.value; pintar(); } } }, [el("option", { value: "", text: "Todos los proveedores" })]);
+    var chk = el("label", null, [el("input", { type: "checkbox", on: { change: function(){ soloAtras = this.checked; pintar(); } } }), " Solo atrasados"]);
+    var txt = el("input", { placeholder: "Filtrar artículo…", on: { input: function(){ textoF = this.value.toUpperCase(); pintar(); } } });
+    main.appendChild(el("div", { class: "barra" }, [selP, chk, txt,
+      el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: cargarCompras } }),
+      el("button", { class: "btn sec", type: "button", text: "🔗 Vincular artículos", on: { click: function(){ bot("vincular articulos", "🔗 Vincular artículos"); } } }),
+      el("button", { class: "btn", type: "button", text: "📦 Nuevo pedido a proveedor", on: { click: formPedidoProv } })]));
+    main.appendChild(el("div", { id: "tablaC" }, [el("div", { class: "vacio", text: "⏳ Leyendo COMPRAS…" })]));
+    main.appendChild(el("div", { id: "accionC", class: "accion oculto" }));
+    await cargarCompras();
+    var provs = [...new Set((COMPRAS || []).map(function(r){ return r.proveedor; }))].sort();
+    provs.forEach(function(p){ selP.appendChild(el("option", { value: p, text: p })); });
+  }
+  async function cargarCompras(){
+    var j = await llamar("compras");
+    if (j.error) { var t = $("tablaC"); if (t) { t.innerHTML = ""; t.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); } return; }
+    COMPRAS = j.filas || []; window.__provs = j.proveedores || [];
+    Object.keys(SEL).forEach(function(id){ if (!COMPRAS.some(function(r){ return r.idFila === id; })) delete SEL[id]; });
+    pintar();
+  }
+  function pintar(){
+    var zona = $("tablaC"); if (!zona || !COMPRAS) return;
+    var filas = COMPRAS.filter(function(r){ return (!filtroProv || r.proveedor === filtroProv) && (!soloAtras || r.atrasado) && (!textoF || String(r.articulo).toUpperCase().indexOf(textoF) > -1); });
+    zona.innerHTML = "";
+    if (!filas.length) { zona.appendChild(el("div", { class: "vacio tarjeta", text: "✅ No hay compras pendientes de recibir con ese filtro." })); acciones(); return; }
+    var grupos = {}; filas.forEach(function(r){ (grupos[r.proveedor] = grupos[r.proveedor] || []).push(r); });
+    var orden = Object.keys(grupos).sort(function(a, b){ return (grupos[b].some(function(r){ return r.atrasado; }) ? 1 : 0) - (grupos[a].some(function(r){ return r.atrasado; }) ? 1 : 0) || a.localeCompare(b); });
+    var tb = el("tbody");
+    var tabla = el("table", null, [el("thead", null, [el("tr", null, ["", "Fecha", "Cant.", "Artículo", "Costo", "Subtotal", "Llega", "Cianbox"].map(function(h, i){ return el("th", { class: i === 2 || i === 4 || i === 5 ? "num" : "", text: h }); }))]), tb]);
+    orden.forEach(function(pv){
+      var l = grupos[pv], u = l.reduce(function(a, r){ return a + r.cantidad; }, 0), tot = l.reduce(function(a, r){ return a + r.cantidad * r.costo; }, 0);
+      var todas = l.filter(function(r){ return r.idFila && !r.yaCargada; });
+      var cg = el("input", { type: "checkbox", title: "Marcar todo " + pv, on: { change: function(){ var on = this.checked; Object.keys(SEL).forEach(function(id){ var r = COMPRAS.find(function(x){ return x.idFila === id; }); if (r && r.proveedor !== pv) delete SEL[id]; }); todas.forEach(function(r){ if (on) SEL[r.idFila] = 1; else delete SEL[r.idFila]; }); pintar(); } } });
+      cg.checked = todas.length > 0 && todas.every(function(r){ return SEL[r.idFila]; });
+      tb.appendChild(el("tr", { class: "grupo" }, [el("td", null, [cg]), el("td", { colspan: "4" }, [el("button", { class: "link", type: "button", text: "🏪 " + pv, on: { click: function(){ bot("ficha proveedor " + pv, "📇 " + pv); } } }), "  · " + l.length + (l.length === 1 ? " renglón · " : " renglones · ") + u + " u."]), el("td", { class: "num", text: usd(tot) }), el("td", { colspan: "2" })]));
+      l.forEach(function(r){
+        var c = el("input", { type: "checkbox", on: { change: function(){ if (this.checked) { Object.keys(SEL).forEach(function(id){ var x = COMPRAS.find(function(y){ return y.idFila === id; }); if (x && x.proveedor !== r.proveedor) delete SEL[id]; }); SEL[r.idFila] = 1; } else delete SEL[r.idFila]; pintar(); } } });
+        c.checked = !!SEL[r.idFila]; if (!r.idFila || r.yaCargada) c.disabled = true;
+        var llega = r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + (r.llega || "") }) : r.llega ? el("span", { class: "chip ok", text: r.llega }) : el("span", { class: "chip gris", text: "sin fecha" });
+        var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.idProd ? el("span", { class: "chip ok", text: "✓ vinculado" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
+        tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ bot(String(r.articulo).replace(/^[\s:;.,-]+/, ""), "🔎 " + r.articulo); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", null, [llega]), el("td", null, [cb])]));
+      });
+    });
+    zona.appendChild(tabla); acciones();
+  }
+  function acciones(){
+    var a = $("accionC"); if (!a) return;
+    var ids = Object.keys(SEL), filas = (COMPRAS || []).filter(function(r){ return SEL[r.idFila]; });
+    a.innerHTML = ""; a.classList.toggle("oculto", !ids.length); if (!ids.length) return;
+    var tot = filas.reduce(function(x, r){ return x + r.cantidad * r.costo; }, 0);
+    a.appendChild(el("span", { text: filas[0].proveedor + " · " + ids.length + (ids.length === 1 ? " fila · " : " filas · ") + usd(tot) }));
+    a.appendChild(el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "📋 Solo marcar recibido (ya estaba en Cianbox)", on: { click: function(){ recibir("ya"); } } }));
+    a.appendChild(el("button", { class: "btn", type: "button", text: "✅ Recibir y cargar compra", on: { click: function(){ recibir("cargar"); } } }));
+    a.appendChild(el("button", { class: "btn sec", type: "button", text: "✕", on: { click: function(){ SEL = {}; pintar(); } } }));
+  }
+  async function recibir(modo){
+    var ids = Object.keys(SEL); if (!ids.length || ocupado) return;
+    var filas = COMPRAS.filter(function(r){ return SEL[r.idFila]; });
+    if (modo === "ya" && !confirm("Se marcan " + ids.length + " filas de " + filas[0].proveedor + " como RECIBIDO, sin cargar nada en Cianbox. ¿Seguro?")) return;
+    abrirLado(modo === "ya" ? "📋 Recibir sin cargar" : "✅ Recibir y cargar compra");
+    ocupado = true; var p = burbuja("⏳ Procesando " + ids.length + " filas de " + filas[0].proveedor + "…"); p.firstChild.classList.add("pensando");
+    var j = await llamar("recibir", { ids: ids, modo: modo }); p.remove(); ocupado = false;
+    if (j.error) { burbuja("⚠️ " + j.error); return; }
+    mostrar(j.respuestas); if (modo === "ya") { SEL = {}; cargarCompras(); }
+  }
+
+  // ===== Formularios que arman el mensaje para el bot =====
+  function selProv(){ var s = el("select"); (window.__provs || ["LEO","TOMY","SEBASTIAN BELGRANO","LUCHO PILAR","MAZZEO","TRONADOR","ALEJO","GASTON","SERVICEL","MAXI STORE"]).forEach(function(p){ s.appendChild(el("option", { value: p, text: p })); }); return s; }
+  async function asegurarProvs(){ if (!window.__provs) { var j = await llamar("compras"); window.__provs = j.proveedores || null; } }
+  async function formPedidoProv(){
+    await asegurarProvs();
+    var p = selProv(), ll = el("input", { placeholder: "jueves, 24/12, mañana (opcional)" }), li = el("textarea", { rows: "6", placeholder: "10 A17 128/4 176\n20 G06 64 105" });
+    modal([el("h2", { text: "📦 Nuevo pedido a proveedor" }), el("label", { text: "Proveedor" }), p, el("label", { text: "Artículos: un renglón por artículo (cantidad, modelo y costo en USD)" }), li, el("label", { text: "Cuándo llega" }), ll,
+      el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Armar borrador", on: { click: function(){ if (!li.value.trim()) return; cerrarModal(); bot("pedido a " + p.value + "\n" + li.value.trim() + (ll.value.trim() ? "\nllega " + ll.value.trim() : ""), "📦 Pedido a " + p.value); } } })])]);
+    li.focus();
+  }
+  async function formCompra(){
+    await asegurarProvs();
+    var p = selProv(), fa = el("input", { placeholder: "0001-00001234 (opcional: si no, número automático)" }), li = el("textarea", { rows: "6", placeholder: "12 G06 256 150\n10 POCO C81 PRO 128 138" });
+    modal([el("h2", { text: "🧾 Cargar compra en Cianbox" }), el("p", { class: "sub", text: "Si la mercadería está en Por llegar, mejor recibila desde la tabla de Compras: así se marca la planilla." }), el("label", { text: "Proveedor" }), p, el("label", { text: "Artículos (cantidad, modelo y costo en USD)" }), li, el("label", { text: "Factura" }), fa,
+      el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Armar borrador", on: { click: function(){ if (!li.value.trim()) return; cerrarModal(); bot("compra " + p.value + "\n" + li.value.trim() + (fa.value.trim() ? "\nfactura " + fa.value.trim() : ""), "🧾 Compra " + p.value); } } })])]);
+    li.focus();
+  }
+  function formPedidoCliente(){
+    var c = el("input", { placeholder: "Nombre del cliente como figura en Cianbox" }), li = el("textarea", { rows: "6", placeholder: "2 A17 128/4\n1 G06 64 105 (si ponés precio al final, se usa ese)" });
+    modal([el("h2", { text: "👤 Nuevo pedido de cliente" }), el("label", { text: "Cliente" }), c, el("label", { text: "Artículos: un renglón por artículo" }), li,
+      el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Armar borrador", on: { click: function(){ if (!c.value.trim() || !li.value.trim()) return; cerrarModal(); bot("pedido " + c.value.trim() + "\n" + li.value.trim(), "👤 Pedido " + c.value.trim()); } } })])]);
+    c.focus();
+  }
 
   async function iniciar(){
     var j = await llamar("yo");
@@ -250,10 +493,7 @@
     if (j.cambiar) { ver("cambio"); return; }
     ses.nombre = j.nombre; ses.rol = j.rol; guardar();
     $("quien").textContent = j.nombre + " · " + (j.rol === "dueno" ? "dueño" : "equipo");
-    $("lTablero").classList.toggle("oculto", j.rol !== "dueno");
-    ver("app");
-    if (!chat.children.length) burbuja("Hola " + j.nombre + ". Usá los botones de la izquierda o escribile al bot como en Telegram.");
-    $("entrada").focus();
+    ver("app"); irA("inicio");
   }
   if (ses) iniciar(); else ver("login");
 })();
