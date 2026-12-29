@@ -102,6 +102,13 @@
   #modal input,#modal select,#modal textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
   #modal .pie{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
   .vacio{color:var(--muted);padding:18px;text-align:center}
+  .carga{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+  .carga .tarjeta{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
+  .carga .tt{font-weight:700}
+  .carga textarea{width:100%;min-height:92px;resize:vertical;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font:13.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+  .carga textarea:focus{outline:2px solid var(--verde);border-color:transparent}
+  .carga .pie2{display:flex;align-items:center;gap:8px}
+  .carga .pie2 small{color:var(--muted);flex:1}
 </style>
 </head>
 <body>
@@ -269,16 +276,34 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0;
+    main.appendChild(barraCarga());
     ({ inicio: vistaInicio, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: function(){ vistaModulos("clientes"); }, tesoreria: function(){ vistaModulos("tesoreria"); }, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
+
+  // ===== Carga rápida a la vista: se escribe como en Telegram, en texto plano =====
+  var BORR = { cli: "", prov: "" };
+  function cajaCarga(k, titulo, ejemplo, ayuda){
+    var t = el("textarea", { id: "carga_" + k, placeholder: ejemplo, spellcheck: "false" }); t.value = BORR[k] || "";
+    t.addEventListener("input", function(){ BORR[k] = t.value; });
+    var enviar = function(){ var v = t.value.trim(); if (!v) { t.focus(); return; } t.value = ""; BORR[k] = ""; bot(v, titulo); };
+    t.addEventListener("keydown", function(ev){ if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); enviar(); } });
+    return el("div", { class: "tarjeta" }, [el("div", { class: "tt", text: titulo }), t, el("div", { class: "pie2" }, [el("small", { text: ayuda }), el("button", { class: "btn", type: "button", text: "Enviar", on: { click: enviar } })])]);
+  }
+  function barraCarga(){
+    return el("div", { class: "carga" }, [
+      cajaCarga("cli", "👤 Pedido de cliente", "pedido NOMBRE DEL CLIENTE\n2 A17 128/4\n1 G06 64 105", "Primera línea: pedido + cliente. Precio al final si querés otro. Cmd+Enter envía."),
+      cajaCarga("prov", "📦 Pedido a proveedor", "pedido a LEO\n10 G06 64 105\n20 A17 128/4 176\nllega jueves", "Primera línea: pedido a + proveedor. Cantidad, modelo y costo USD. Cmd+Enter envía.")
+    ]);
+  }
+  function enfocar(k, prefijo){ var t = $("carga_" + k); if (!t) return; main.scrollTop = 0; if (prefijo && !t.value.trim()) { t.value = prefijo; BORR[k] = prefijo; } t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
 
   // Acciones: cmd = comando del bot · vista = pantalla del panel · pedir = pide un dato antes · d = solo dueño
   var D = true;
   var MODULOS = {
     compras: { t: "📦 Compras y proveedores", a: [
       { l: "📥 Por llegar · Recibir", vista: "compras" },
-      { l: "📦 Nuevo pedido a proveedor", fn: function(){ formPedidoProv(); } },
-      { l: "🧾 Cargar compra en Cianbox", fn: function(){ formCompra(); } },
+      { l: "📦 Nuevo pedido a proveedor", fn: function(){ enfocar("prov"); } },
+      { l: "🧾 Cargar compra en Cianbox", fn: function(){ enfocar("prov", "compra "); } },
       { l: "🔗 Vincular artículos", cmd: "vincular articulos" },
       { l: "🔁 Reponer semana", cmd: "reponer semana" },
       { l: "📦 Stock bajo", cmd: "stock bajo", d: D },
@@ -288,7 +313,7 @@
       { l: "📇 Ficha de proveedor", pedir: ["Proveedor", "Ej.: Lucho Pilar", function(x){ return "ficha proveedor " + x; }] } ] },
     ventas: { t: "🧾 Ventas y pedidos", a: [
       { l: "🧾 Pedidos de clientes", cmd: "pedidos" },
-      { l: "👤 Nuevo pedido de cliente", fn: function(){ formPedidoCliente(); } },
+      { l: "👤 Nuevo pedido de cliente", fn: function(){ enfocar("cli"); } },
       { l: "✅ Aprobar pedidos", cmd: "aprobar pedidos", d: D },
       { l: "🛒 Faltantes de pedidos", cmd: "faltantes de pedidos" },
       { l: "🔥 Vendidos sin stock", cmd: "vendidos sin stock", d: D },
@@ -358,7 +383,7 @@
   var PARTES = ["a","pedidos","faltantes","sinstock","promesas","stockbajo","vip","errores","radar","ofrecer","salud","calidad","caja","pagos"];
   var SECS = {}, GEN = "", RESPS = ["THIAGO","JOSE","LAURA","MATIAS","ANDREA"];
   async function vistaInicio(refrescar){
-    main.innerHTML = "";
+    main.innerHTML = ""; main.appendChild(barraCarga());
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "Hoy" }), el("span", { class: "sub", id: "iniGen", style: "margin:0", text: "Cargando alertas…" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ vistaInicio(true); } } })]));
     main.appendChild(el("h3", { text: "Para resolver" })); main.appendChild(el("div", { class: "alertas", id: "zonaA" }, [el("div", { class: "vacio", text: "⏳ Calculando…" })]));
     main.appendChild(el("h3", { text: "Caja y lo que viene" }));
@@ -438,7 +463,7 @@
     main.appendChild(el("div", { class: "barra" }, [selP, chk, txt,
       el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: cargarCompras } }),
       el("button", { class: "btn sec", type: "button", text: "🔗 Vincular artículos", on: { click: function(){ bot("vincular articulos", "🔗 Vincular artículos"); } } }),
-      el("button", { class: "btn", type: "button", text: "📦 Nuevo pedido a proveedor", on: { click: formPedidoProv } })]));
+      el("button", { class: "btn", type: "button", text: "📦 Nuevo pedido a proveedor", on: { click: function(){ enfocar("prov"); } } })]));
     main.appendChild(el("div", { id: "tablaC" }, [el("div", { class: "vacio", text: "⏳ Leyendo COMPRAS…" })]));
     main.appendChild(el("div", { id: "accionC", class: "accion oculto" }));
     await cargarCompras();
@@ -496,30 +521,6 @@
     var j = await llamar("recibir", { ids: ids, modo: modo }); p.remove(); ocupado = false;
     if (j.error) { burbuja("⚠️ " + j.error); return; }
     mostrar(j.respuestas); if (modo === "ya") { SEL = {}; cargarCompras(); }
-  }
-
-  // ===== Formularios que arman el mensaje para el bot =====
-  function selProv(){ var s = el("select"); (window.__provs || ["LEO","TOMY","SEBASTIAN BELGRANO","LUCHO PILAR","MAZZEO","TRONADOR","ALEJO","GASTON","SERVICEL","MAXI STORE"]).forEach(function(p){ s.appendChild(el("option", { value: p, text: p })); }); return s; }
-  async function asegurarProvs(){ if (!window.__provs) { var j = await llamar("compras"); window.__provs = j.proveedores || null; } }
-  async function formPedidoProv(){
-    await asegurarProvs();
-    var p = selProv(), ll = el("input", { placeholder: "jueves, 24/12, mañana (opcional)" }), li = el("textarea", { rows: "6", placeholder: "10 A17 128/4 176\n20 G06 64 105" });
-    modal([el("h2", { text: "📦 Nuevo pedido a proveedor" }), el("label", { text: "Proveedor" }), p, el("label", { text: "Artículos: un renglón por artículo (cantidad, modelo y costo en USD)" }), li, el("label", { text: "Cuándo llega" }), ll,
-      el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Armar borrador", on: { click: function(){ if (!li.value.trim()) return; cerrarModal(); bot("pedido a " + p.value + "\n" + li.value.trim() + (ll.value.trim() ? "\nllega " + ll.value.trim() : ""), "📦 Pedido a " + p.value); } } })])]);
-    li.focus();
-  }
-  async function formCompra(){
-    await asegurarProvs();
-    var p = selProv(), fa = el("input", { placeholder: "0001-00001234 (opcional: si no, número automático)" }), li = el("textarea", { rows: "6", placeholder: "12 G06 256 150\n10 POCO C81 PRO 128 138" });
-    modal([el("h2", { text: "🧾 Cargar compra en Cianbox" }), el("p", { class: "sub", text: "Si la mercadería está en Por llegar, mejor recibila desde la tabla de Compras: así se marca la planilla." }), el("label", { text: "Proveedor" }), p, el("label", { text: "Artículos (cantidad, modelo y costo en USD)" }), li, el("label", { text: "Factura" }), fa,
-      el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Armar borrador", on: { click: function(){ if (!li.value.trim()) return; cerrarModal(); bot("compra " + p.value + "\n" + li.value.trim() + (fa.value.trim() ? "\nfactura " + fa.value.trim() : ""), "🧾 Compra " + p.value); } } })])]);
-    li.focus();
-  }
-  function formPedidoCliente(){
-    var c = el("input", { placeholder: "Nombre del cliente como figura en Cianbox" }), li = el("textarea", { rows: "6", placeholder: "2 A17 128/4\n1 G06 64 105 (si ponés precio al final, se usa ese)" });
-    modal([el("h2", { text: "👤 Nuevo pedido de cliente" }), el("label", { text: "Cliente" }), c, el("label", { text: "Artículos: un renglón por artículo" }), li,
-      el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Armar borrador", on: { click: function(){ if (!c.value.trim() || !li.value.trim()) return; cerrarModal(); bot("pedido " + c.value.trim() + "\n" + li.value.trim(), "👤 Pedido " + c.value.trim()); } } })])]);
-    c.focus();
   }
 
   async function iniciar(){
