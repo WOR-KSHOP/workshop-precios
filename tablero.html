@@ -132,9 +132,12 @@ tr.bajo td{background:var(--warn-bg)}
     if(!tok()){el.innerHTML="";return}
     el.innerHTML='<div class="msg">Revisando pedidos, compras, caja y errores… (puede tardar hasta un minuto)</div>';
     try{
-      const r=await fetch(API+"/api/urgente",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok(),refrescar:!!refrescar})});
-      const j=await r.json().catch(()=>({}));
-      if(!r.ok){el.innerHTML='<div class="msg">'+esc(j.error||("Error "+r.status))+'</div>';return}
+      // v83: se pide por partes, en paralelo (cada parte es un pedido aparte: no se pasa el límite de Cloudflare).
+      const PARTES=["a","pedidos","faltantes","sinstock","promesas","stockbajo","vip","errores","radar","ofrecer","salud","calidad","caja","pagos"];
+      const rs=await Promise.all(PARTES.map(pt=>fetch(API+"/api/urgente",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:tok(),refrescar:!!refrescar,parte:pt})}).then(async r=>({ok:r.ok,status:r.status,j:await r.json().catch(()=>({}))})).catch(()=>({ok:false,j:{error:"sin conexión"}}))));
+      const malo=rs.find(x=>!x.ok&&(x.status===401||x.status===403));
+      if(malo){el.innerHTML='<div class="msg">'+esc(malo.j.error||("Error "+malo.status))+'</div>';return}
+      const j={secciones:[].concat(...rs.filter(x=>x.ok).map(x=>x.j.secciones||[])),generado:(rs.find(x=>x.ok&&x.j.generado)||{j:{generado:""}}).j.generado||"",actualizando:rs.some(x=>x.j&&x.j.actualizando)};
       const ahora=j.secciones.filter(x=>!x.grupo).sort((a,b)=>ORDEN[a.nivel]-ORDEN[b.nivel]);
       const caja=j.secciones.filter(x=>x.grupo==="caja"),viene=j.secciones.filter(x=>x.grupo==="viene"&&x.n);
       SECS={};
