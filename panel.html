@@ -171,7 +171,7 @@
 <div id="app" class="oculto">
   <header>
     <div class="marca">Work Shop · Panel</div>
-    <input id="buscar" type="search" name="ws_buscar" autocomplete="off" spellcheck="false" placeholder="Buscar artículo, cliente o proveedor (ej.: A17 128 · ficha cliente Nazar · ficha proveedor Leo)">
+    <input id="buscar" type="search" name="ws_buscar" readonly onfocus="this.removeAttribute('readonly')" autocomplete="off" spellcheck="false" placeholder="Buscar artículo, cliente o proveedor (ej.: A17 128 · ficha cliente Nazar · ficha proveedor Leo)">
     <button class="btn hbtn" type="button" id="hCli">👤 Pedido de cliente</button>
     <button class="btn hbtn" type="button" id="hProv">📦 Pedido a proveedor</button>
     <button class="btn sec hbtn oculto" type="button" id="hCart" title="Carrito del comparador">🛒 Carrito</button>
