@@ -857,7 +857,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 91;
+  var VERSION_PAGINA = 92;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -892,11 +892,17 @@
     var ok = el("span", { class: "chip ok oculto", text: "✓ Copiado" });
     var copiar = el("button", { class: "btn", type: "button", text: "📋 Copiar", disabled: true, on: { click: async function(){ try { await navigator.clipboard.writeText(pre.textContent); } catch (e) { var r = document.createRange(); r.selectNodeContents(pre); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); document.execCommand("copy"); } ok.classList.remove("oculto"); setTimeout(function(){ ok.classList.add("oculto"); }, 2000); } } });
     var wa = el("button", { class: "btn sec", type: "button", text: "Abrir WhatsApp", disabled: true, title: "Abre WhatsApp con el texto: elegís el contacto ahí", on: { click: function(){ window.open("https://wa.me/?text=" + encodeURIComponent(pre.textContent), "_blank", "noopener"); } } });
-    modal([el("h2", { text: "📲 Estado de cuenta · " + nombre }), el("p", { class: "sub", text: "Listo para pegar en WhatsApp: las palabras entre asteriscos salen en negrita." }), pre,
+    var per = el("select", { title: "Desde cuándo se listan los pedidos y pagos", style: "padding:5px 8px;border:1px solid var(--line);border-radius:7px" }, [["7", "Últimos 7 días"], ["15", "Últimos 15 días"], ["30", "Últimos 30 días"], ["60", "Últimos 60 días"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    per.addEventListener("change", function(){ cargar(); });
+    modal([el("h2", { text: "📲 Estado de cuenta · " + nombre }), el("div", { class: "barra", style: "margin:0 0 8px" }, [per, el("span", { class: "sub", style: "margin:0", text: "Deuda anterior, pedidos y notas de crédito del período, pagos y total pendiente. Listo para WhatsApp." })]), pre,
       el("div", { class: "pie" }, [ok, el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } }), wa, copiar])]);
-    var j = await llamar("estadocuenta", { id: id, nombre: nombre });
-    if (j.error) { pre.textContent = "⚠️ " + j.error; return; }
-    pre.textContent = j.texto; copiar.disabled = false; wa.disabled = false;
+    async function cargar(){
+      pre.textContent = "⏳ Armando el estado de cuenta desde Cianbox…"; copiar.disabled = true; wa.disabled = true;
+      var j = await llamar("estadocuenta", { id: id, nombre: nombre, dias: Number(per.value) });
+      if (j.error) { pre.textContent = "⚠️ " + j.error; return; }
+      pre.textContent = j.texto; copiar.disabled = false; wa.disabled = false;
+    }
+    cargar();
   }
   // ===== v90: RMA (garantías) =====
   var RMAF = { prov: "", texto: "", cerrados: false };
@@ -912,9 +918,10 @@
     if (j.inactivo) { zona.appendChild(el("div", { class: "vacio tarjeta", text: "El RMA todavía no está activado. El dueño tiene que mandar «migrar rma» al bot." })); $("rmaSub").textContent = ""; return; }
     var F = j.filas || [], ab = F.filter(function(r){ return r.abierto; });
     var nM = ab.filter(function(r){ return /^RECIBIDO/i.test(r.estado || "RECIBIDO"); }).length, nE = ab.filter(function(r){ return /^ENVIADO/i.test(r.estado); }).length, nD = ab.filter(function(r){ return /^DEVOLVER/i.test(r.estado); }).length;
+    var nN = ab.filter(function(r){ return /^NC PENDIENTE/i.test(r.estado); }).length;
     $("rmaSub").textContent = "Pestaña " + j.hoja + (j.sync ? " · sincronizada " + j.sync.hora.slice(11) : "");
     zona.appendChild(el("div", { class: "kpis", style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px" }, [
-      kpiR("Abiertos", ab.length, ""), kpiR("📥 Para mandar al proveedor", nM, nM ? "amarillo" : ""), kpiR("🚚 En el proveedor", nE, ""), kpiR("↩️ Para devolver al cliente", nD, nD ? "amarillo" : "")]));
+      kpiR("Abiertos", ab.length, ""), kpiR("📥 Para mandar al proveedor", nM, nM ? "amarillo" : ""), kpiR("🚚 En el proveedor", nE, ""), kpiR("🧾 NC sin aplicar", nN, nN ? "amarillo" : ""), kpiR("↩️ Para devolver al cliente", nD, nD ? "amarillo" : "")]));
     var provs = []; ab.forEach(function(r){ var p = /^DEVOLVER/i.test(r.estado) ? "↩️ DEVOLVER AL CLIENTE" : (r.proveedor || "SIN PROVEEDOR"); if (provs.indexOf(p) < 0) provs.push(p); });
     var selP = el("select", { on: { change: function(){ RMAF.prov = this.value; pintarR(); } } }, [el("option", { value: "", text: "Todos los proveedores" })].concat(provs.sort().map(function(p){ return el("option", { value: p, text: p }); })));
     var txt = el("input", { placeholder: "Buscar IMEI, modelo o cliente…", value: RMAF.texto, on: { input: function(){ RMAF.texto = this.value.toUpperCase(); pintarR(); } } });
@@ -955,6 +962,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 92, fecha: "30/12/2026", titulo: "RMA y estado de cuenta, corregidos", items: [
+      "🔧 Un RMA ya no se cierra con solo emitir las notas de crédito. Queda en «🧾 NC PENDIENTE» hasta que Cianbox muestre las dos aplicadas a un saldo: la del cliente y la del proveedor.",
+      "⚠️ Si al cliente ya se le aplicó la nota de crédito y con el proveedor no se resolvió (o al revés), te llega un aviso todos los días hasta que se resuelva.",
+      "↩️ Los RMA que se habían cerrado solos con notas de crédito sin aplicar se reabren en la próxima revisión.",
+      "📲 El estado de cuenta tiene el formato de la cuenta de Mega: deuda anterior, cada pedido y nota de crédito del período (saldado, resta o pendiente), los pagos y el total pendiente al momento. Se elige el período: 7, 15, 30 o 60 días."
+    ] },
     { v: 91, fecha: "30/12/2026", titulo: "Estado de cuenta para WhatsApp", items: [
       "📲 En 👥 Cobranza y en el aviso de Inicio «Deuda para reclamar», cada cliente tiene el botón «📲 Estado de cuenta».",
       "El estado de cuenta muestra los comprobantes pendientes, los pagos de los últimos 30 días, lo que tiene a favor y el saldo a pagar, con dólares y pesos por separado.",
@@ -967,7 +980,7 @@
       "➕ Cargar RMA: un renglón por equipo, con el IMEI y la falla. El modelo, el cliente, el proveedor, el costo y el precio de venta salen solos de Cianbox.",
       "⛔ Si el equipo no es nuestro, o si se vendió hace más de 30 días, el sistema avisa al cargarlo y lo deja como DEVOLVER AL CLIENTE.",
       "📲 Lista para el proveedor: el mensaje listo para mandar, con IMEI, modelo y falla. «🚚 Ya se los mandé» los marca como ENVIADO.",
-      "✅ Cada día, a las 18:45, el sistema revisa en Cianbox las notas de crédito y las devoluciones: cuando están la del cliente y la del proveedor, el RMA se cierra solo.",
+      "✅ Cada día, a las 18:45, el sistema revisa en Cianbox las notas de crédito. El RMA se cierra solo cuando la del cliente y la del proveedor ya están aplicadas a un saldo; mientras tanto queda en 🧾 NC PENDIENTE.",
       "📋 La pestaña del mes de la planilla de RMA sigue editable y se sincroniza cada 15 minutos."
     ] },
     { v: 89, fecha: "30/12/2026", titulo: "Más sólido", items: [
