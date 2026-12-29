@@ -353,43 +353,65 @@
     var g = el("div", { class: "modulos" }); g.appendChild(tarjetaModulo(k)); main.appendChild(g);
   }
 
-  // ===== Inicio: alertas a la vista + módulos =====
+  // ===== Inicio: alertas a la vista + módulos (se calcula por partes, en paralelo) =====
   var NIVEL = { rojo: 0, amarillo: 1, info: 2, ok: 3 };
+  var PARTES = ["a","pedidos","faltantes","sinstock","promesas","stockbajo","vip","errores","radar","ofrecer","salud","calidad","caja","pagos"];
+  var SECS = {}, GEN = "", RESPS = ["THIAGO","JOSE","LAURA","MATIAS","ANDREA"];
   async function vistaInicio(refrescar){
     main.innerHTML = "";
-    var cab = el("div", { class: "barra" }, [el("h2", { text: "Hoy" }), el("span", { class: "sub", id: "iniGen", style: "margin:0", text: "Cargando alertas…" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ vistaInicio(true); } } })]);
-    main.appendChild(cab);
-    var zonaA = el("div", { class: "alertas" }, [el("div", { class: "vacio", text: "⏳ Calculando…" })]);
-    main.appendChild(el("h3", { text: "Para resolver" })); main.appendChild(zonaA);
-    var dos = el("div", { class: "dos" }); var tCaja = el("div", { class: "tarjeta" }), tViene = el("div", { class: "tarjeta lista-viene" });
-    dos.appendChild(tCaja); dos.appendChild(tViene);
-    main.appendChild(el("h3", { text: "Caja y lo que viene" })); main.appendChild(dos);
+    main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "Hoy" }), el("span", { class: "sub", id: "iniGen", style: "margin:0", text: "Cargando alertas…" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ vistaInicio(true); } } })]));
+    main.appendChild(el("h3", { text: "Para resolver" })); main.appendChild(el("div", { class: "alertas", id: "zonaA" }, [el("div", { class: "vacio", text: "⏳ Calculando…" })]));
+    main.appendChild(el("h3", { text: "Caja y lo que viene" }));
+    main.appendChild(el("div", { class: "dos" }, [el("div", { class: "tarjeta", id: "tCaja" }, [el("div", { class: "vacio", text: "⏳ Leyendo caja…" })]), el("div", { class: "tarjeta lista-viene", id: "tViene" })]));
     main.appendChild(el("h3", { text: "Módulos" }));
     var g = el("div", { class: "modulos" }); Object.keys(MODULOS).forEach(function(k){ g.appendChild(tarjetaModulo(k)); }); main.appendChild(g);
-    var j = await llamar("inicio", { refrescar: !!refrescar });
-    if (vistaActual !== "inicio") return;
-    if (j.error) { zonaA.innerHTML = ""; zonaA.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
-    $("iniGen").textContent = "Actualizado " + (j.generado || "") + (j.actualizando ? " · actualizando…" : "");
-    var secs = j.secciones || [];
+    SECS = {}; var faltan = PARTES.length;
+    PARTES.forEach(function(pt){
+      llamar("inicio", { parte: pt, refrescar: !!refrescar }).then(function(j){
+        faltan--;
+        if (vistaActual !== "inicio") return;
+        if (j && j.secciones) { j.secciones.forEach(function(x){ SECS[x.id] = x; }); GEN = j.generado || GEN; }
+        else if (j && j.error) SECS["err_" + pt] = { id: "err_" + pt, titulo: "⚠️ No pude calcular: " + pt, nivel: "amarillo", n: null, resumen: j.error };
+        pintarInicio(faltan);
+      });
+    });
+  }
+  function pintarInicio(faltan){
+    var zonaA = $("zonaA"); if (!zonaA) return;
+    var secs = Object.keys(SECS).map(function(k){ return SECS[k]; });
+    $("iniGen").textContent = (GEN ? "Actualizado " + GEN : "") + (faltan > 0 ? " · calculando " + faltan + " más…" : "");
     var alertas = secs.filter(function(x){ return !x.grupo; }).sort(function(a, b){ return (NIVEL[a.nivel] ?? 2) - (NIVEL[b.nivel] ?? 2); });
     zonaA.innerHTML = "";
+    if (!alertas.length) zonaA.appendChild(el("div", { class: "vacio", text: "⏳ Calculando…" }));
     alertas.forEach(function(x){
-      var b = el("button", { class: "alerta " + (x.nivel || "info"), type: "button", on: { click: function(){ detalleAlerta(x); } } }, [el("div", { class: "t", text: x.titulo }), el("div", { class: "n", text: x.n == null ? "—" : String(x.n) }), el("div", { class: "r", text: x.resumen || (x.lineas || []).slice(0, 2).join(" · ") || (x.nivel === "ok" ? "Todo en orden" : "") })]);
-      zonaA.appendChild(b);
+      zonaA.appendChild(el("button", { class: "alerta " + (x.nivel || "info"), type: "button", on: { click: function(){ detalleAlerta(x); } } }, [el("div", { class: "t", text: x.titulo }), el("div", { class: "n", text: x.n == null ? "—" : String(x.n) }), el("div", { class: "r", text: x.resumen || (x.lineas || []).slice(0, 2).join(" · ") || (x.nivel === "ok" ? "Todo en orden" : "") })]));
     });
-    var caja = secs.find(function(x){ return x.id === "caja"; });
-    tCaja.innerHTML = ""; tCaja.appendChild(el("div", { class: "cab", style: "font-weight:700;margin-bottom:6px", text: "💼 Caja en vivo" })); tCaja.appendChild(el("pre", { text: caja ? (caja.lineas || []).join("\n") : "Sin datos" }));
-    tViene.innerHTML = ""; tViene.appendChild(el("div", { style: "font-weight:700;margin-bottom:6px", text: "📅 Lo que viene" }));
+    var caja = SECS.caja, tCaja = $("tCaja");
+    if (caja) { tCaja.innerHTML = ""; tCaja.appendChild(el("div", { style: "font-weight:700;margin-bottom:6px", text: "💼 Caja en vivo" })); tCaja.appendChild(el("pre", { text: (caja.lineas || []).join("\n") || "Sin datos" })); }
+    var tViene = $("tViene"); tViene.innerHTML = ""; tViene.appendChild(el("div", { style: "font-weight:700;margin-bottom:6px", text: "📅 Lo que viene" }));
     secs.filter(function(x){ return x.grupo === "viene"; }).forEach(function(x){ tViene.appendChild(el("div", null, [el("button", { class: "link", type: "button", text: x.titulo + " · " + (x.n == null ? "" : x.n), on: { click: function(){ detalleAlerta(x); } } })])); });
   }
+  function selResp(actual){ var s = el("select", { style: "padding:5px 8px;border:1px solid var(--line);border-radius:7px" }, [el("option", { value: "", text: actual ? "👤 " + actual : "👤 Pasar a…" })]); RESPS.forEach(function(r){ if (r !== actual) s.appendChild(el("option", { value: r, text: r.charAt(0) + r.slice(1).toLowerCase() })); }); return s; }
   function detalleAlerta(x){
     var nodos = [el("h2", { text: x.titulo }), el("p", { class: "sub", text: x.resumen || "" })];
-    var l = x.lineas || [], hs = x.hs || [];
-    var caja = el("div", { class: "tarjeta", style: "max-height:52vh;overflow:auto;padding:4px 0" });
+    var l = x.lineas || [], hs = x.hs || [], acc = x.acc || [];
+    var caja = el("div", { class: "tarjeta", style: "max-height:56vh;overflow:auto;padding:4px 0" });
     if (!l.length) caja.appendChild(el("div", { class: "vacio", text: "No hay nada pendiente acá." }));
     l.forEach(function(linea, k){
-      var fila = el("div", { style: "display:flex;gap:10px;align-items:flex-start;padding:8px 14px;border-bottom:1px solid var(--line)" }, [el("pre", { style: "flex:1;margin:0", text: linea })]);
-      if (hs[k] && x.id !== "caja") fila.appendChild(el("button", { class: "btn sec", type: "button", style: "white-space:nowrap;padding:5px 10px", text: "✓ Resuelto", title: "Lo saca de la lista para todos. Si el dato cambia, vuelve a aparecer.", on: { click: async function(){ this.disabled = true; var j = await llamar("ocultar", { h: hs[k], sec: x.id, linea: linea }); if (j.error) { alert(j.error); this.disabled = false; return; } fila.style.opacity = ".35"; this.textContent = "✓ Oculto"; CAMBIO = true; } } }));
+      var acciones = el("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end" });
+      var fila = el("div", { style: "display:flex;gap:10px;align-items:flex-start;padding:8px 14px;border-bottom:1px solid var(--line)" }, [el("pre", { style: "flex:1;margin:0", text: linea }), acciones]);
+      var a = acc[k];
+      var hecho = function(txt){ fila.style.opacity = ".4"; acciones.innerHTML = ""; acciones.appendChild(el("span", { class: "chip ok", text: txt })); CAMBIO = true; };
+      if (a && a.tipo === "tarea") {
+        acciones.appendChild(el("button", { class: "btn", type: "button", style: "padding:5px 10px", text: "✅ Hecha", on: { click: async function(){ this.disabled = true; var j = await llamar("boton", { data: "pd:ok:" + a.rel }); if (j.error) { alert(j.error); this.disabled = false; return; } hecho("✅ cerrada"); } } }));
+        var sr = selResp(a.resp); sr.addEventListener("change", async function(){ if (!this.value) return; var r = this.value; var j = await llamar("asignar", { tipo: "tarea", rel: a.rel, resp: r }); if (j.error) { alert(j.error); return; } hecho("👤 pasada a " + r); }); acciones.appendChild(sr);
+      } else if (a && a.tipo === "cliente") {
+        var sc = selResp(a.resp); sc.addEventListener("change", async function(){ if (!this.value) return; var r = this.value; var j = await llamar("asignar", { tipo: "cliente", id: a.id, nombre: a.nombre, resp: r }); if (j.error) { alert(j.error); return; } a.resp = r; acciones.insertBefore(el("span", { class: "chip ok", text: "👤 " + r }), acciones.firstChild); CAMBIO = true; }); acciones.appendChild(sc);
+      } else {
+        var ma = /→ asignar (.+) a (\w+)\s*$/.exec(linea);
+        if (ma) { var sa = selResp(null); sa.addEventListener("change", async function(){ if (!this.value) return; var r = this.value; var j = await llamar("bot", { texto: "asignar " + ma[1] + " a " + r }); if (j.error) { alert(j.error); return; } hecho("👤 a cargo de " + r); }); acciones.appendChild(sa); }
+      }
+      if (hs[k] && x.id !== "caja" && !(a && a.tipo === "tarea")) acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "white-space:nowrap;padding:5px 10px", text: "✓ Resuelto", title: "Lo saca de la lista para todos. Si el dato cambia, vuelve a aparecer.", on: { click: async function(){ this.disabled = true; var j = await llamar("ocultar", { h: hs[k], sec: x.id, linea: linea }); if (j.error) { alert(j.error); this.disabled = false; return; } hecho("✓ oculto"); } } }));
       caja.appendChild(fila);
     });
     nodos.push(caja);
