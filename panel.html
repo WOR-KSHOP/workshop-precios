@@ -113,6 +113,22 @@
   #ventana .vpie small{color:var(--muted);flex:1}
   #vmsgs{flex:1;overflow:auto;padding:14px 18px;background:var(--bg)}
   .hbtn{white-space:nowrap}
+  .ficha{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}
+  .ficha .tarjeta h4{margin:0 0 8px;font-size:14px}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:120px}
+  .kpi .l{font-size:12px;color:var(--muted)} .kpi .v{font-size:20px;font-weight:700}
+  .mini{width:100%;border:0;border-collapse:collapse} .mini th,.mini td{padding:5px 6px;border-bottom:1px solid var(--line);font-size:13px} .mini th{background:none}
+  .barras{display:flex;align-items:flex-end;gap:6px;height:120px;padding-top:6px}
+  .barras div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:11px;color:var(--muted);height:100%}
+  .barras span.b{width:100%;background:#7fb79a;border-radius:4px 4px 0 0;min-height:2px}
+  .resultados button{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:6px}
+  .resultados button:hover{background:var(--verde2)}
+  .tablero-eq{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+  .tarea{border-bottom:1px solid var(--line);padding:8px 0} .tarea:last-child{border:0}
+  .tarea .acc2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .tarea input[type=date]{padding:4px 6px;border:1px solid var(--line);border-radius:7px}
+  iframe.embebido{border:0;width:100%;height:calc(100vh - 56px);display:block;background:#fff}
   .carga{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
   .carga .tarjeta{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
   .carga .tt{font-weight:700}
@@ -163,9 +179,12 @@
   </header>
   <nav id="nav">
     <button data-vista="inicio" class="activo">🏠 Inicio</button>
+    <button data-vista="productos">📱 Productos</button>
+    <button data-vista="comparador">⚖️ Comparador</button>
     <button data-vista="compras">📦 Compras</button>
     <button data-vista="ventas">🧾 Ventas</button>
     <button data-vista="clientes">👥 Clientes y cobranza</button>
+    <button data-vista="tareas">📌 Tareas del equipo</button>
     <button data-vista="tesoreria">💼 Caja y control</button>
     <button data-vista="precios">⚖️ Precios y stock</button>
     <button data-vista="gestion">⚙️ Gestión</button>
@@ -234,7 +253,7 @@
     if (j.error) { $("eCambio").textContent = j.error; return; }
     ["cActual","cNueva","cNueva2"].forEach(function(x){ $(x).value = ""; }); iniciar();
   });
-  $("bSalir").addEventListener("click", async function(){ await llamar("salir"); ses = null; guardar(); $("msgs").innerHTML = ""; ver("login"); });
+  $("bSalir").addEventListener("click", async function(){ try { if (ses && localStorage.getItem("ws_ses") === ses.token) { localStorage.removeItem("ws_ses"); localStorage.removeItem("ws_ses_nombre"); } } catch (e) {} await llamar("salir"); ses = null; guardar(); $("msgs").innerHTML = ""; ver("login"); });
 
   // ===== Panel lateral del bot (para lo que todavía no tiene pantalla propia y para los borradores) =====
   var msgs = $("msgs"), ocupado = false, CUR = msgs;
@@ -277,7 +296,7 @@
   }
   $("fLado").addEventListener("submit", function(ev){ ev.preventDefault(); var t = $("eLado").value; $("eLado").value = ""; bot(t); });
   $("eLado").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("fLado").requestSubmit(); } });
-  $("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") { var t = this.value.trim(); if (t) { bot(t, "🔎 " + t); this.value = ""; } } });
+  $("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") { var t = this.value.trim(); if (!t) return; this.value = ""; if (/^(ficha|cliente|proveedor|deuda|pedido|a quien|qu[eé] tiene)/i.test(t)) bot(t, "🔎 " + t); else { irA("productos"); vistaProductos(t); } } });
 
   // ===== Modal =====
   function modal(nodos){ var c = $("modalCuerpo"); c.innerHTML = ""; nodos.forEach(function(n){ c.appendChild(n); }); $("modal").classList.remove("oculto"); }
@@ -296,8 +315,8 @@
   function irA(v){
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
-    main.innerHTML = ""; main.scrollTop = 0;
-    ({ inicio: vistaInicio, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: function(){ vistaModulos("clientes"); }, tesoreria: function(){ vistaModulos("tesoreria"); }, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+    main.innerHTML = ""; main.scrollTop = 0; main.style.padding = "";
+    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: function(){ vistaModulos("clientes"); }, tesoreria: function(){ vistaModulos("tesoreria"); }, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
@@ -370,7 +389,8 @@
       { l: "🔎 Costos para revisar", cmd: "costos raros semana", d: D },
       { l: "↩️ Notas de crédito", cmd: "revisar notas semana", d: D } ] },
     precios: { t: "⚖️ Precios y stock", a: [
-      { l: "⚖️ Abrir el comparador", url: "comparador_work_shop.html#interno" },
+      { l: "⚖️ Abrir el comparador", vista: "comparador" },
+      { l: "📱 Ficha completa de un artículo", vista: "productos" },
       { l: "📋 Lista VIP", cmd: "lista VIP" },
       { l: "✅ VIP con stock", cmd: "lista disponible" },
       { l: "📦 Lista de stock", cmd: "lista stock" },
@@ -379,7 +399,8 @@
       { l: "💲 VIP atrasado", cmd: "vip atrasado", d: D },
       { l: "🔎 Buscar un artículo", pedir: ["Artículo", "Ej.: G06 64", function(x){ return x; }] } ] },
     gestion: { t: "⚙️ Gestión", a: [
-      { l: "📈 Tablero de ventas", url: "tablero.html", d: D },
+      { l: "📈 Tablero de ventas", vista: "tablero", d: D },
+      { l: "📌 Tareas del equipo", vista: "tareas" },
       { l: "📝 Registro de cambios (hoy)", cmd: "registro hoy", d: D },
       { l: "🧹 Datos para corregir", cmd: "calidad", d: D },
       { l: "🩺 Estado del sistema", cmd: "salud", d: D },
@@ -477,6 +498,103 @@
     if (/prov_atras|sin_cargar|llegan/.test(x.id)) pie.appendChild(el("button", { class: "btn", type: "button", text: "📦 Ir a Compras", on: { click: function(){ cerrarModal(); irA("compras"); } } }));
     if (x.comando && !/MODELO/.test(x.comando)) pie.appendChild(el("button", { class: "btn", type: "button", text: "Abrir en el bot", on: { click: function(){ cerrarModal(); bot(x.comando, x.titulo); } } }));
     nodos.push(pie); modal(nodos);
+  }
+
+  // ===== Páginas propias adentro del panel (comparador, tablero) con la misma sesión =====
+  function vistaEmbebida(src){
+    try { localStorage.setItem("ws_ses", ses.token); localStorage.setItem("ws_ses_nombre", ses.nombre || ""); } catch (e) {}
+    main.style.padding = "0";
+    main.appendChild(el("iframe", { class: "embebido", src: src, title: "Work Shop" }));
+  }
+
+  // ===== Productos: ficha completa con todo cruzado =====
+  var usd2 = function(n){ return n == null ? "—" : "USD " + (Math.round(Number(n) * 100) / 100).toLocaleString("es-AR"); };
+  var fcorta = function(f){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ""); return m ? m[3] + "/" + m[2] + "/" + m[1].slice(2) : (f || ""); };
+  function vistaProductos(q){
+    main.innerHTML = "";
+    main.appendChild(el("h2", { text: "📱 Productos" }));
+    main.appendChild(el("p", { class: "sub", text: "Buscá un artículo y ves todo junto: stock, costo, listas, proveedores, lo que viene en camino, compras, ventas y a quién ofrecerlo." }));
+    var i = el("input", { placeholder: "Ej.: A17 128 · G06 64 · note 17 pro 256", style: "width:100%;max-width:520px;padding:9px 12px;border:1px solid var(--line);border-radius:9px" });
+    var res = el("div", { class: "resultados", style: "max-width:620px;margin-top:10px" });
+    main.appendChild(i); main.appendChild(res); main.appendChild(el("div", { id: "fichaP" }));
+    var buscar = async function(){ var t = i.value.trim(); if (t.length < 2) return; res.innerHTML = ""; res.appendChild(el("div", { class: "vacio", text: "⏳ Buscando…" })); var j = await llamar("buscarprod", { q: t }); res.innerHTML = ""; if (j.error) { res.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; } if (!j.items.length) { res.appendChild(el("div", { class: "vacio", text: "No encontré artículos con eso." })); return; } if (j.items.length === 1) return verFicha(j.items[0].id); j.items.forEach(function(p){ res.appendChild(el("button", { type: "button", text: p.nombre + (p.stock != null ? "  ·  stock " + p.stock : ""), on: { click: function(){ res.innerHTML = ""; verFicha(p.id); } } })); }); };
+    i.addEventListener("keydown", function(ev){ if (ev.key === "Enter") buscar(); });
+    if (q) { i.value = q; buscar(); } else i.focus();
+  }
+  async function verFicha(id){
+    var z = $("fichaP"); if (!z) return; z.innerHTML = ""; z.appendChild(el("div", { class: "vacio", text: "⏳ Juntando todo lo del artículo…" }));
+    var p = await llamar("producto", { id: id }); z.innerHTML = "";
+    if (p.error) { z.appendChild(el("div", { class: "vacio", text: "⚠️ " + p.error })); return; }
+    var vip = p.listas.VIP, costo = p.costo;
+    z.appendChild(el("h2", { style: "margin-top:18px", text: p.nombre }));
+    var k = el("div", { class: "kpis" });
+    var kp = function(l, v){ k.appendChild(el("div", { class: "kpi" }, [el("div", { class: "l", text: l }), el("div", { class: "v", text: v })])); };
+    kp("Stock", String(p.stock ?? "—")); kp("Costo", usd2(costo)); kp("VIP", usd2(vip)); kp("VIP VIP", usd2(p.listas["VIP VIP"])); kp("WALAPP", usd2(p.listas.WALAPP));
+    if (p.dueno && costo && vip) kp("Recargo VIP", (Math.round((vip - costo) / costo * 1000) / 10) + "%");
+    var enCamino = (p.pendiente || []).reduce(function(a, r){ return a + r.cantidad; }, 0); kp("En camino", String(enCamino));
+    z.appendChild(k);
+    var acc = el("div", { class: "barra" }, [
+      el("button", { class: "btn", type: "button", text: "📦 Pedir a un proveedor", on: { click: function(){ abrirVentana("prov", "pedido a " + ((p.proveedores[0] || {}).proveedor || "PROVEEDOR") + "\n10 " + p.nombre + " " + ((p.proveedores[0] || {}).precio || "")); } } }),
+      el("button", { class: "btn sec", type: "button", text: "👤 Agregar a un pedido de cliente", on: { click: function(){ abrirVentana("cli", "pedido CLIENTE\n1 " + p.nombre); } } }),
+      el("button", { class: "btn sec", type: "button", text: "🎯 A quién ofrecer (bot)", on: { click: function(){ bot("a quien ofrecer #" + p.id, "🎯 " + p.nombre); } } }),
+      el("button", { class: "btn sec", type: "button", text: "⚖️ Ver en el comparador", on: { click: function(){ irA("comparador"); var f = main.querySelector("iframe"); if (f) f.src = "comparador_work_shop.html#interno&buscar=" + encodeURIComponent((p.planilla.nombres[0] || p.nombre)); } } })]);
+    z.appendChild(acc);
+    var g = el("div", { class: "ficha" }); z.appendChild(g);
+    var tarjeta = function(t, nodo){ var c = el("div", { class: "tarjeta" }, [el("h4", { text: t }), nodo]); g.appendChild(c); };
+    var tabla = function(cab, filas){ if (!filas.length) return el("div", { class: "vacio", style: "padding:8px", text: "Sin datos." }); return el("table", { class: "mini" }, [el("thead", null, [el("tr", null, cab.map(function(h){ return el("th", { text: h }); }))]), el("tbody", null, filas.map(function(f){ return el("tr", null, f.map(function(c){ return c instanceof Node ? el("td", null, [c]) : el("td", { text: String(c) }); })); }))]); };
+    // Proveedores
+    var mejor = p.proveedores[0];
+    tarjeta("⚖️ Proveedores (comparador)", tabla(["Proveedor", "Precio", "vs mejor", vip ? "Deja " + p.recargoMin + "% vs VIP" : ""], p.proveedores.map(function(x){ var ok = vip ? (x.precio * (1 + p.recargoMin / 100) <= vip ? "✅" : "❌") : ""; return [el("button", { class: "link", type: "button", text: x.proveedor, title: x.como, on: { click: function(){ abrirVentana("prov", "pedido a " + x.proveedor + "\n10 " + p.nombre + " " + x.precio); } } }), usd2(x.precio), mejor && x.precio > mejor.precio ? "+" + usd2(x.precio - mejor.precio) : "el mejor", ok]; })));
+    // Pendiente
+    tarjeta("🚚 Pendiente de recibir (COMPRAS)", tabla(["Pedido", "Proveedor", "Cant.", "Costo", "Llega"], (p.pendiente || []).map(function(r){ return [r.fecha || "", r.proveedor, r.cantidad, usd2(r.costo), r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + r.llega }) : (r.llega || "sin fecha")]; })));
+    // Compras
+    tarjeta("🧾 Compras en Cianbox (12 meses)", tabla(["Fecha", "Proveedor", "Unid.", "Costo unit."], (p.compras || []).map(function(r){ return [fcorta(r.fecha), r.proveedor, r.unidades, (r.moneda === "ARS" ? "ARS " : "USD ") + (Math.round((r.costo || 0) * 100) / 100).toLocaleString("es-AR")]; })));
+    // Ventas por mes
+    var vm = (p.ventasMes || []).filter(function(x){ return x.moneda !== "ARS"; }), max = Math.max.apply(null, vm.map(function(x){ return x.unidades; }).concat([1]));
+    var bar = el("div", { class: "barras" }, vm.map(function(x){ return el("div", { title: x.unidades + " u. · " + usd2(x.neto) }, [el("span", { text: String(x.unidades) }), el("span", { class: "b", style: "height:" + Math.round(x.unidades / max * 90) + "px" }), el("span", { text: x.mes.slice(5) + "/" + x.mes.slice(2, 4) })]); }));
+    var totU = vm.reduce(function(a, x){ return a + x.unidades; }, 0), totN = vm.reduce(function(a, x){ return a + x.neto; }, 0);
+    var ars = (p.ventasMes || []).filter(function(x){ return x.moneda === "ARS"; });
+    tarjeta("📈 Ventas por mes (USD)", el("div", null, [vm.length ? bar : el("div", { class: "vacio", text: "Sin ventas en USD en 12 meses." }), el("div", { class: "sub", style: "margin:8px 0 0", text: "12 meses: " + totU + " u. · " + usd2(totN) + (ars.length ? " · además en pesos: " + ars.reduce(function(a, x){ return a + x.unidades; }, 0) + " u." : "") })]));
+    // Clientes
+    var c = p.clientes || { frecuentes: [], sinComprar: [] };
+    var filaCli = function(x){ return [x.nombre, x.veces, x.u, fcorta(x.ultima), (x.moneda === "ARS" ? "ARS " : "USD ") + Math.round(x.precio || 0).toLocaleString("es-AR"), x.diasSin > 30 ? el("span", { class: "chip amarillo", text: "hace " + x.diasSin + " d" }) : el("span", { class: "chip ok", text: "hace " + x.diasSin + " d" })]; };
+    tarjeta("🔁 Lo compran seguido (" + (c.dias || 120) + " días)", tabla(["Cliente", "Veces", "Unid.", "Última", "Precio", ""], c.frecuentes.map(filaCli)));
+    tarjeta("😴 No lo compran hace más de 30 días", tabla(["Cliente", "Veces", "Unid.", "Última", "Precio", ""], c.sinComprar.map(filaCli)));
+  }
+
+  // ===== Tareas del equipo: por persona =====
+  async function vistaTareas(){
+    main.appendChild(el("h2", { text: "📌 Tareas del equipo" }));
+    main.appendChild(el("p", { class: "sub", text: esDueno() ? "Todas las tareas, por persona. Cerrá, pasá o cambiá la fecha desde acá." : "Tus tareas y las que no tienen responsable." }));
+    var filtro = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["todas", "Todas"], ["vencida", "Vencidas"], ["hoy", "Para hoy"], ["proxima", "Próximas"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    main.appendChild(el("div", { class: "barra" }, [filtro, el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: function(){ irA("tareas"); } } }), el("button", { class: "btn", type: "button", text: "➕ Nueva tarea", on: { click: function(){ pedirTexto("➕ Nueva tarea", "Ej.: Megaelectro reclamar pago el viernes (tarea de Laura)", function(x){ return "tarea " + x; }); } } })]));
+    var zona = el("div", { class: "tablero-eq" }, [el("div", { class: "vacio", text: "⏳ Leyendo tareas…" })]); main.appendChild(zona);
+    var j = await llamar("tareas"); if (vistaActual !== "tareas") return;
+    if (j.error) { zona.innerHTML = ""; zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    var pintarT = function(){
+      zona.innerHTML = "";
+      var f = filtro.value, l = j.tareas.filter(function(t){ return f === "todas" || t.estado === f; });
+      var grupos = {}; (j.responsables || []).forEach(function(r){ grupos[r] = []; }); grupos["SIN ASIGNAR"] = [];
+      l.forEach(function(t){ (grupos[t.resp || "SIN ASIGNAR"] = grupos[t.resp || "SIN ASIGNAR"] || []).push(t); });
+      Object.keys(grupos).forEach(function(r){
+        var ts = grupos[r]; if (!ts.length && !esDueno()) return;
+        var venc = ts.filter(function(t){ return t.estado === "vencida"; }).length;
+        var card = el("div", { class: "tarjeta" }, [el("h4", { style: "margin:0 0 6px", text: (r === "SIN ASIGNAR" ? "❔ Sin asignar" : "👤 " + r.charAt(0) + r.slice(1).toLowerCase()) + " · " + ts.length + (venc ? " · 🔴 " + venc + " vencidas" : "") })]);
+        if (!ts.length) card.appendChild(el("div", { class: "vacio", style: "padding:6px", text: "Nada pendiente." }));
+        ts.forEach(function(t){
+          var chip = t.estado === "vencida" ? el("span", { class: "chip rojo", text: "vencida " + fcorta(t.fecha) }) : t.estado === "hoy" ? el("span", { class: "chip amarillo", text: "hoy" }) : el("span", { class: "chip gris", text: fcorta(t.fecha) });
+          var item = el("div", { class: "tarea" }, [el("div", null, [chip, " ", el("b", { text: t.nombre }), " · " + t.accion])]);
+          var acc = el("div", { class: "acc2" });
+          var marcar = function(txt){ item.style.opacity = ".4"; acc.innerHTML = ""; acc.appendChild(el("span", { class: "chip ok", text: txt })); };
+          acc.appendChild(el("button", { class: "btn", type: "button", style: "padding:4px 10px", text: "✅ Hecha", on: { click: async function(){ this.disabled = true; var r2 = await llamar("boton", { data: "pd:ok:" + t.id }); if (r2.error) { alert(r2.error); this.disabled = false; return; } marcar("✅ cerrada"); } } }));
+          var sr = selResp(t.resp); sr.addEventListener("change", async function(){ if (!this.value) return; var v = this.value, r2 = await llamar("asignar", { tipo: "tarea", rel: t.id, resp: v }); if (r2.error) { alert(r2.error); return; } marcar("👤 pasada a " + v); }); acc.appendChild(sr);
+          var fd = el("input", { type: "date", value: t.fecha, title: "Cambiar la fecha" }); fd.addEventListener("change", async function(){ var r2 = await llamar("reprogramar", { rel: t.id, fecha: this.value }); if (r2.error) { alert(r2.error); return; } marcar("📅 " + fcorta(this.value)); }); acc.appendChild(fd);
+          item.appendChild(acc); card.appendChild(item);
+        });
+        zona.appendChild(card);
+      });
+    };
+    filtro.addEventListener("change", pintarT); pintarT();
   }
 
   // ===== Compras: tabla de lo pendiente, con casillas para recibir =====
