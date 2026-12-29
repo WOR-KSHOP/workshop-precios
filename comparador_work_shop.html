@@ -415,9 +415,15 @@ html.embed .main{max-width:100%}
 </head>
 <body>
 <script>try{if(window.top!==window.self||/embed/.test(location.hash))document.documentElement.classList.add("embed")}catch(e){document.documentElement.classList.add("embed")}</script>
+<script>
+// v63: Chrome llenaba el buscador con el usuario guardado ("matias"). Los buscadores arrancan de solo lectura
+// (Chrome no los llena) y, por si igual lo hace, se limpian los que quedaron autocompletados.
+(function(){function limpiar(){["srch","vipSrch","opSrch","catSrch","ccSrch"].forEach(function(id){var e=document.getElementById(id);if(!e)return;var auto=false;try{auto=e.matches(":-webkit-autofill")||e.matches(":autofill")}catch(x){}if(auto&&!/[#&]buscar=/.test(location.hash)){e.value="";}});}
+[300,1000,2500].forEach(function(t){setTimeout(limpiar,t)});})();
+</script>
 <div class="app">
 <aside class="side">
-  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v62</small></span></div>
+  <div class="brand"><span class="mark">WS</span><span class="bname">Work Shop<small>Comparador · v63</small></span></div>
   <nav class="nav">
   <div class="ngrp" data-n="Resumen"><div class="glab">Resumen</div>
     <div class="stab" id="tabInicio" data-l="Inicio" onclick="sec('inicio',this)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg><span class="nl">Inicio</span></div>
@@ -472,7 +478,7 @@ html.embed .main{max-width:100%}
     </div>
     <div id="eb" style="display:none" class="eb"></div>
     <div class="ctrl">
-      <div class="sw"><span class="si">&#128269;</span><input type="search" id="srch" name="ws_buscar_producto" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Buscar producto..." oninput="render()"></div>
+      <div class="sw"><span class="si">&#128269;</span><input type="search" id="srch" name="ws_buscar_producto" readonly onfocus="this.removeAttribute('readonly')" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Buscar producto..." oninput="render()"></div>
       <select id="bF" onchange="render()"><option value="">Todas las marcas</option><option value="SAMSUNG">Samsung</option><option value="MOTOROLA">Motorola</option><option value="XIAOMI">Xiaomi</option><option value="IPHONE">iPhone</option><option value="INFINIX">Infinix</option><option value="NOKIA">Nokia</option></select>
       <select id="stF" onchange="render()"><option value="all">Con y sin stock</option><option value="yes">Solo con stock WS</option><option value="no">Sin stock WS</option></select>
       <select id="wF" onchange="render()"><option value="all">Todos</option><option value="ws">WS mejor precio</option><option value="other">Otros ganan</option></select>
@@ -492,7 +498,7 @@ html.embed .main{max-width:100%}
       <div class="stat stat-click" onclick="toggleSinVIP()"><div class="sl">Sin stock propio</div><div class="sv" id="vipSinVIP" style="color:var(--orange)">-</div><div class="ss" id="vipSinVIPLabel">solo en rivales · ver</div></div>
     </div>
     <div class="ctrl">
-      <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_vipSrch" id="vipSrch" placeholder="Buscar producto..." oninput="renderVIPTab()"></div>
+      <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_vipSrch" id="vipSrch" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar producto..." oninput="renderVIPTab()"></div>
       <select id="vipF" onchange="renderVIPTab()">
         <option value="all">Todos los productos VIP</option>
         <option value="ganamos">Solo donde ganamos a todos</option>
@@ -528,7 +534,7 @@ html.embed .main{max-width:100%}
       <div class="stat stat-click" onclick="showStatDetail('constock')" title="Ver artículos con stock WS"><div class="sl">Con stock WS</div><div class="sv" id="oCon" style="color:var(--green)">-</div><div class="ss">en COSTOS · ver →</div></div>
     </div>
     <div class="ctrl" style="margin-bottom:12px">
-      <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_opSrch" id="opSrch" placeholder="Buscar en oportunidades..." oninput="renderOp()"></div>
+      <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_opSrch" id="opSrch" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar en oportunidades..." oninput="renderOp()"></div>
       <span class="cb" id="opCnt">-</span>
     </div>
     <div id="opList" class="pl"></div>
@@ -536,7 +542,7 @@ html.embed .main{max-width:100%}
     <div style="margin-top:24px;border-top:2px solid var(--border);padding-top:20px">
       <div style="font-size:15px;font-weight:700;margin-bottom:14px">&#128230; Catálogo completo por marca</div>
       <div class="ctrl" style="margin-bottom:16px">
-        <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_catSrch" id="catSrch" placeholder="Buscar en catálogo..." oninput="renderCatalogo()"></div>
+        <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_catSrch" id="catSrch" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar en catálogo..." oninput="renderCatalogo()"></div>
         <select id="catBF" onchange="renderCatalogo()">
           <option value="">Todas las marcas</option>
           <option value="IPHONE">iPhone</option>
@@ -565,7 +571,7 @@ html.embed .main{max-width:100%}
       <div class="stat"><div class="sl">Deuda total</div><div class="sv" id="ccD" style="color:var(--red)">-</div><div class="ss">a cobrar</div></div>
     </div>
     <div class="ctrl">
-      <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_ccSrch" id="ccSrch" placeholder="Buscar cliente..." oninput="renderCC()"></div>
+      <div class="sw"><span class="si">&#128269;</span><input type="search" autocomplete="off" name="ws_ccSrch" id="ccSrch" readonly onfocus="this.removeAttribute('readonly')" placeholder="Buscar cliente..." oninput="renderCC()"></div>
     </div>
     <div id="ccList" class="pl"></div>
   </div>
