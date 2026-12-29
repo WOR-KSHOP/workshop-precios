@@ -892,7 +892,7 @@
     var ok = el("span", { class: "chip ok oculto", text: "✓ Copiado" });
     var copiar = el("button", { class: "btn", type: "button", text: "📋 Copiar", disabled: true, on: { click: async function(){ try { await navigator.clipboard.writeText(pre.textContent); } catch (e) { var r = document.createRange(); r.selectNodeContents(pre); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); document.execCommand("copy"); } ok.classList.remove("oculto"); setTimeout(function(){ ok.classList.add("oculto"); }, 2000); } } });
     var wa = el("button", { class: "btn sec", type: "button", text: "Abrir WhatsApp", disabled: true, title: "Abre WhatsApp con el texto: elegís el contacto ahí", on: { click: function(){ window.open("https://wa.me/?text=" + encodeURIComponent(pre.textContent), "_blank", "noopener"); } } });
-    var per = el("select", { title: "Desde cuándo se listan los pedidos y pagos", style: "padding:5px 8px;border:1px solid var(--line);border-radius:7px" }, [["7", "Últimos 7 días"], ["15", "Últimos 15 días"], ["30", "Últimos 30 días"], ["60", "Últimos 60 días"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    var per = el("select", { title: "Desde cuándo se listan los pedidos y pagos", style: "padding:5px 8px;border:1px solid var(--line);border-radius:7px" }, [["1", "Compras de hoy"], ["7", "Últimos 7 días"], ["15", "Últimos 15 días"], ["30", "Últimos 30 días"], ["60", "Últimos 60 días"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
     per.addEventListener("change", function(){ cargar(); });
     modal([el("h2", { text: "📲 Estado de cuenta · " + nombre }), el("div", { class: "barra", style: "margin:0 0 8px" }, [per, el("span", { class: "sub", style: "margin:0", text: "Deuda anterior, pedidos y notas de crédito del período, pagos y total pendiente. Listo para WhatsApp." })]), pre,
       el("div", { class: "pie" }, [ok, el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } }), wa, copiar])]);
@@ -966,7 +966,7 @@
       "🔧 Un RMA ya no se cierra con solo emitir las notas de crédito. Queda en «🧾 NC PENDIENTE» hasta que Cianbox muestre las dos aplicadas a un saldo: la del cliente y la del proveedor.",
       "⚠️ Si al cliente ya se le aplicó la nota de crédito y con el proveedor no se resolvió (o al revés), te llega un aviso todos los días hasta que se resuelva.",
       "↩️ Los RMA que se habían cerrado solos con notas de crédito sin aplicar se reabren en la próxima revisión.",
-      "📲 El estado de cuenta tiene el formato de la cuenta de Mega: deuda anterior, cada pedido y nota de crédito del período (saldado, resta o pendiente), los pagos y el total pendiente al momento. Se elige el período: 7, 15, 30 o 60 días."
+      "📲 El estado de cuenta tiene el formato de la cuenta de Megaelectro: primero la deuda anterior, con cada comprobante; después cada pedido del período con el detalle (cantidad, artículo, unitario y total); al final el total pendiente y, si hay, los RMA en curso. Viene con las compras de hoy, y se puede elegir 7, 15, 30 o 60 días."
     ] },
     { v: 91, fecha: "30/12/2026", titulo: "Estado de cuenta para WhatsApp", items: [
       "📲 En 👥 Cobranza y en el aviso de Inicio «Deuda para reclamar», cada cliente tiene el botón «📲 Estado de cuenta».",
