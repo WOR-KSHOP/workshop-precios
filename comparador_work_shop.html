@@ -767,7 +767,7 @@ html.embed .main{max-width:100%}
     <div id="skMsg2" style="font-size:12px;margin-bottom:10px"></div>
     <div id="skCfg" style="display:none;margin-bottom:12px" class="pc">
       <label for="skUrl" style="font-size:13px;font-weight:600">Link del conector (termina en /exec?k=tu-clave)</label>
-      <input id="skUrl" type="password" autocomplete="off" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;margin:6px 0">
+      <input id="skUrl" type="text" autocomplete="off" spellcheck="false" style="-webkit-text-security:disc;width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;margin:6px 0">
       <button class="btnR" onclick="saveLive()">Guardar y probar</button> <button class="btnR" onclick="dropLive()">Quitar</button>
       <div class="sm" id="skMsg" role="status" style="margin-top:6px">Se guarda solo en este navegador.</div>
     </div>
@@ -1577,7 +1577,7 @@ function updMovBanner(){
   let h="<b>&#9888;&#65039; No hay ventas ni compras: este navegador no est&aacute; conectado a Cianbox.</b> ";
   if(!hasTk)h+="Este navegador no tiene la clave de Cianbox (se guarda por navegador). Pegala ac&aacute; una sola vez: ";
   else h+="Cianbox no respondi&oacute;"+(MOV_AVISO?" ("+escH(MOV_AVISO.slice(0,80))+")":"")+". Pod&eacute;s reintentar o pegar la clave de nuevo: ";
-  h+='<input id="movTokIn" type="password" placeholder="clave de Cianbox" style="padding:5px 8px;border:1px solid #d9b36b;border-radius:6px;font-size:13px;min-width:210px;margin:0 4px 0 2px"> <button onclick="movConectar()" style="padding:5px 12px;border:0;border-radius:6px;background:#2f5bea;color:#fff;font-size:13px;cursor:pointer">Conectar Cianbox</button>';
+  h+='<input id="movTokIn" type="text" autocomplete="off" spellcheck="false" placeholder="clave de Cianbox" style="-webkit-text-security:disc;padding:5px 8px;border:1px solid #d9b36b;border-radius:6px;font-size:13px;min-width:210px;margin:0 4px 0 2px"> <button onclick="movConectar()" style="padding:5px 12px;border:0;border-radius:6px;background:#2f5bea;color:#fff;font-size:13px;cursor:pointer">Conectar Cianbox</button>';
   if(hasTk)h+=' <button onclick="loadAll()" style="padding:5px 12px;border:1px solid #d9b36b;border-radius:6px;background:#fff;color:#7a4b00;font-size:13px;cursor:pointer">Reintentar</button>';
   b.innerHTML=h;b.style.display="block";
 }
@@ -1994,6 +1994,7 @@ async function loadAll(){
   try{buildIncomingMap();reconcileIncoming();if(INCOMING_RECV.length)buildIncomingMap();updCaminoTab()}catch(e){console.error("COMPRAS map",e)}
   updStats();buildTabs(res);
   // v73: el tablero abre el comparador ya filtrado: ...#interno&buscar=G06%2064
+  try{if(/[#&]carrito\b/.test(location.hash||""))setTimeout(()=>{try{verPed()}catch(e){}},600)}catch(e){}
   try{const mb=/[#&]buscar=([^&]+)/.exec(location.hash||"");if(mb){const q=decodeURIComponent(mb[1].replace(/\+/g," "));const i=document.getElementById("srch");if(i)i.value=q;if(typeof showPage==="function"){try{showPage("precios")}catch(e){}}history.replaceState(null,"",location.pathname+location.search+"#interno")}}catch(e){}
   render();buildVIPChips();
   const now=new Date();
@@ -3891,6 +3892,7 @@ function updCart(){
   const lbl=document.getElementById('cart-lbl');
   if(fab){fab.style.display=n>0?'flex':'none';if(lbl)lbl.textContent='Pedido ('+n+' u.)';}
   try{cbSyncAll()}catch(e){}
+  try{if(window.parent!==window)window.parent.postMessage({ws:"cart",n:n},location.origin)}catch(e){}
 }
 function closeSP(){document.getElementById('sp-modal').style.display='none';}
 function closePM(){document.getElementById('ped-modal').style.display='none';}
@@ -3972,6 +3974,10 @@ function wsHaySesion(){try{return!!localStorage.getItem("ws_ses")}catch(e){retur
 async function mandarPedBot(k){
   const pv=pedProvs()[k];if(pv===undefined)return;
   const b=document.getElementById('pbm_'+k),res=document.getElementById('pbr_'+k);
+  // v62: dentro del panel, el borrador se abre en la ventana de pedidos del panel (no por Telegram).
+  if(document.documentElement.classList.contains("embed")&&window.parent!==window){
+    try{window.parent.postMessage({ws:"panel-bot",texto:pedBotTxt(pv),titulo:"📦 Pedido a "+pv},location.origin);if(res)res.innerHTML='Listo: el borrador se abrió en el panel. Tocá <b>Anotar en COMPRAS</b> ahí.';try{document.getElementById('ped-modal').style.display='none'}catch(e){}return}catch(e){}
+  }
   if(b){b.disabled=true;b.textContent='Mandando…'}
   try{
     const r=await fetch("https://bot-cianbox.matiasfrancois.workers.dev/api/pedido",{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:localStorage.getItem("ws_ses")||"",texto:pedBotTxt(pv)})});
