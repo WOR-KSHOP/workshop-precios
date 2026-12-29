@@ -335,7 +335,11 @@
     $("ventana").classList.remove("oculto"); $("vTexto").focus();
   }
   function cerrarVentana(){ if (VK) BORR[VK] = $("vTexto").value; $("ventana").classList.add("oculto"); CUR = msgs; }
-  function enviarVentana(){ var v = $("vTexto").value.trim(); if (!v) { $("vTexto").focus(); return; } $("vTexto").value = ""; BORR[VK] = ""; bot(v, VCFG[VK].t, $("vmsgs")); }
+  function enviarVentana(){ var v = $("vTexto").value.trim(); if (!v) { $("vTexto").focus(); return; }
+    // v88: si la primera línea es solo el nombre, se completa sola: «SMART PLUS» → «pedido a SMART PLUS» (o «pedido CLIENTE»).
+    var RE_INI = /^(pedido|pedile|pedir|nuevo pedido|anotar|compra|cargar compra|recib)/i;
+    v = v.replace(/\n\s*\n+/g, "\n");
+    if (!RE_INI.test(v)) v = (VK === "prov" ? "pedido a " : "pedido ") + v; $("vTexto").value = ""; BORR[VK] = ""; bot(v, VCFG[VK].t, $("vmsgs")); }
   $("vEnviar").addEventListener("click", enviarVentana);
   $("vTexto").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); enviarVentana(); } });
   $("vCerrar").addEventListener("click", cerrarVentana);
