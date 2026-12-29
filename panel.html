@@ -102,6 +102,17 @@
   #modal input,#modal select,#modal textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
   #modal .pie{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
   .vacio{color:var(--muted);padding:18px;text-align:center}
+  #ventana{position:fixed;inset:0;background:rgba(20,30,25,.35);display:flex;align-items:center;justify-content:center;z-index:25;padding:20px}
+  #ventana .vv{background:var(--card);border-radius:14px;width:min(820px,100%);height:min(86vh,900px);display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+  #ventana .vcab{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
+  #ventana .vcab button{margin-left:auto;background:none;border:0;font-size:22px;color:var(--muted)}
+  #ventana .ventrada{padding:12px 18px;border-bottom:1px solid var(--line)}
+  #ventana textarea{width:100%;min-height:120px;resize:vertical;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+  #ventana textarea:focus{outline:2px solid var(--verde);border-color:transparent}
+  #ventana .vpie{display:flex;align-items:center;gap:10px;margin-top:8px}
+  #ventana .vpie small{color:var(--muted);flex:1}
+  #vmsgs{flex:1;overflow:auto;padding:14px 18px;background:var(--bg)}
+  .hbtn{white-space:nowrap}
   .carga{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
   .carga .tarjeta{display:flex;flex-direction:column;gap:6px;padding:12px 14px}
   .carga .tt{font-weight:700}
@@ -145,6 +156,8 @@
   <header>
     <div class="marca">Work Shop · Panel</div>
     <input id="buscar" placeholder="Buscar artículo, cliente o proveedor (ej.: A17 128 · ficha cliente Nazar · ficha proveedor Leo)">
+    <button class="btn hbtn" type="button" id="hCli">👤 Pedido de cliente</button>
+    <button class="btn hbtn" type="button" id="hProv">📦 Pedido a proveedor</button>
     <div class="quien" id="quien"></div>
     <button class="btn sec" id="bSalir">Salir</button>
   </header>
@@ -167,6 +180,13 @@
   <div id="msgs"></div>
   <form id="fLado"><textarea id="eLado" rows="1" placeholder="Respondé o escribile al bot (Enter envía)"></textarea><button class="btn">Enviar</button></form>
 </aside>
+
+<div id="ventana" class="oculto"><div class="vv">
+  <div class="vcab"><span id="vTit">Pedido</span><button id="vCerrar" type="button" title="Cerrar">✕</button></div>
+  <div class="ventrada"><textarea id="vTexto" spellcheck="false"></textarea>
+    <div class="vpie"><small id="vAyuda"></small><button class="btn" type="button" id="vEnviar">Enviar</button></div></div>
+  <div id="vmsgs"></div>
+</div></div>
 
 <div id="modal" class="oculto"><div class="cuerpo" id="modalCuerpo"></div></div>
 
@@ -217,17 +237,17 @@
   $("bSalir").addEventListener("click", async function(){ await llamar("salir"); ses = null; guardar(); $("msgs").innerHTML = ""; ver("login"); });
 
   // ===== Panel lateral del bot (para lo que todavía no tiene pantalla propia y para los borradores) =====
-  var msgs = $("msgs"), ocupado = false;
+  var msgs = $("msgs"), ocupado = false, CUR = msgs;
   function abrirLado(titulo){ $("ladoTit").textContent = titulo || "Bot"; $("lado").classList.remove("oculto"); }
   $("bCerrar").addEventListener("click", function(){ $("lado").classList.add("oculto"); });
   $("bBot").addEventListener("click", function(){ abrirLado("💬 Bot"); $("eLado").focus(); });
-  function burbuja(texto, yo){ var m = el("div", { class: "msg" + (yo ? " yo" : "") }, [el("div", { class: "burbuja", text: texto })]); msgs.appendChild(m); msgs.scrollTop = msgs.scrollHeight; return m; }
+  function burbuja(texto, yo){ var m = el("div", { class: "msg" + (yo ? " yo" : "") }, [el("div", { class: "burbuja", text: texto })]); CUR.appendChild(m); CUR.scrollTop = CUR.scrollHeight; return m; }
   function ponerBotones(m, filas){
     var v = m.querySelector(".botones"); if (v) v.remove();
     if (!filas || !filas.length) return;
     var cont = el("div", { class: "botones" });
     filas.forEach(function(fila){ var f = el("div", { class: "fila" }); fila.forEach(function(bt){ f.appendChild(el("button", { type: "button", text: bt.text, on: { click: function(){ if (bt.url) window.open(bt.url, "_blank", "noopener"); else tocar(m, bt.callback_data, this); } } })); }); cont.appendChild(f); });
-    m.appendChild(cont); msgs.scrollTop = msgs.scrollHeight;
+    m.appendChild(cont); CUR.scrollTop = CUR.scrollHeight;
   }
   function mostrar(resp, origen){
     if (!resp || !resp.length) { burbuja("(El bot no respondió nada.)"); return; }
@@ -237,16 +257,17 @@
       ponerBotones(burbuja(r.t || ""), r.b);
     });
   }
-  async function bot(texto, titulo){
+  async function bot(texto, titulo, cont){
     texto = String(texto || "").trim(); if (!texto || ocupado) return;
-    abrirLado(titulo || "💬 Bot"); ocupado = true; burbuja(texto, true);
+    if (cont) CUR = cont; else { CUR = msgs; abrirLado(titulo || "💬 Bot"); }
+    ocupado = true; burbuja(texto, true);
     var p = burbuja("⏳ El bot está trabajando…"); p.firstChild.classList.add("pensando");
     var j = await llamar("bot", { texto: texto }); p.remove(); ocupado = false;
     if (j.error) { burbuja("⚠️ " + j.error); return; }
     mostrar(j.respuestas); refrescarSiCompras();
   }
   async function tocar(m, data, boton){
-    if (ocupado || !data) return; ocupado = true;
+    if (ocupado || !data) return; ocupado = true; CUR = m.parentNode || msgs;
     m.querySelectorAll(".fila button").forEach(function(x){ x.disabled = true; });
     var p = burbuja("⏳ " + boton.textContent); p.firstChild.classList.add("pensando");
     var j = await llamar("boton", { data: data }); p.remove(); ocupado = false;
@@ -276,26 +297,33 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0;
-    main.appendChild(barraCarga());
     ({ inicio: vistaInicio, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: function(){ vistaModulos("clientes"); }, tesoreria: function(){ vistaModulos("tesoreria"); }, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
-  // ===== Carga rápida a la vista: se escribe como en Telegram, en texto plano =====
-  var BORR = { cli: "", prov: "" };
-  function cajaCarga(k, titulo, ejemplo, ayuda){
-    var t = el("textarea", { id: "carga_" + k, placeholder: ejemplo, spellcheck: "false" }); t.value = BORR[k] || "";
-    t.addEventListener("input", function(){ BORR[k] = t.value; });
-    var enviar = function(){ var v = t.value.trim(); if (!v) { t.focus(); return; } t.value = ""; BORR[k] = ""; bot(v, titulo); };
-    t.addEventListener("keydown", function(ev){ if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); enviar(); } });
-    return el("div", { class: "tarjeta" }, [el("div", { class: "tt", text: titulo }), t, el("div", { class: "pie2" }, [el("small", { text: ayuda }), el("button", { class: "btn", type: "button", text: "Enviar", on: { click: enviar } })])]);
+  // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
+  var VK = null, BORR = { cli: "", prov: "" };
+  var VCFG = {
+    cli: { t: "👤 Pedido de cliente", ej: "pedido NOMBRE DEL CLIENTE\n2 A17 128/4\n1 G06 64 105", ay: "Primera línea: pedido + cliente. Un renglón por artículo; precio al final si querés otro. Cmd+Enter envía." },
+    prov: { t: "📦 Pedido a proveedor", ej: "pedido a LEO\n10 G06 64 105\n20 A17 128/4 176\nllega jueves", ay: "Primera línea: pedido a + proveedor. Cantidad, modelo y costo en USD. «compra PROVEEDOR» carga la compra en Cianbox. Cmd+Enter envía." }
+  };
+  function abrirVentana(k, prefijo){
+    if (VK && VK !== k) BORR[VK] = $("vTexto").value;
+    if (VK !== k) $("vmsgs").innerHTML = "";
+    VK = k; var c = VCFG[k];
+    $("vTit").textContent = c.t; $("vTexto").placeholder = c.ej; $("vAyuda").textContent = c.ay;
+    $("vTexto").value = BORR[k] || (prefijo || "");
+    $("ventana").classList.remove("oculto"); $("vTexto").focus();
   }
-  function barraCarga(){
-    return el("div", { class: "carga" }, [
-      cajaCarga("cli", "👤 Pedido de cliente", "pedido NOMBRE DEL CLIENTE\n2 A17 128/4\n1 G06 64 105", "Primera línea: pedido + cliente. Precio al final si querés otro. Cmd+Enter envía."),
-      cajaCarga("prov", "📦 Pedido a proveedor", "pedido a LEO\n10 G06 64 105\n20 A17 128/4 176\nllega jueves", "Primera línea: pedido a + proveedor. Cantidad, modelo y costo USD. Cmd+Enter envía.")
-    ]);
-  }
-  function enfocar(k, prefijo){ var t = $("carga_" + k); if (!t) return; main.scrollTop = 0; if (prefijo && !t.value.trim()) { t.value = prefijo; BORR[k] = prefijo; } t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+  function cerrarVentana(){ if (VK) BORR[VK] = $("vTexto").value; $("ventana").classList.add("oculto"); CUR = msgs; }
+  function enviarVentana(){ var v = $("vTexto").value.trim(); if (!v) { $("vTexto").focus(); return; } $("vTexto").value = ""; BORR[VK] = ""; bot(v, VCFG[VK].t, $("vmsgs")); }
+  $("vEnviar").addEventListener("click", enviarVentana);
+  $("vTexto").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); enviarVentana(); } });
+  $("vCerrar").addEventListener("click", cerrarVentana);
+  $("ventana").addEventListener("click", function(ev){ if (ev.target === this) cerrarVentana(); });
+  document.addEventListener("keydown", function(ev){ if (ev.key === "Escape" && !$("ventana").classList.contains("oculto")) cerrarVentana(); });
+  $("hCli").addEventListener("click", function(){ abrirVentana("cli"); });
+  $("hProv").addEventListener("click", function(){ abrirVentana("prov"); });
+  function enfocar(k, prefijo){ abrirVentana(k, prefijo); }
 
   // Acciones: cmd = comando del bot · vista = pantalla del panel · pedir = pide un dato antes · d = solo dueño
   var D = true;
@@ -383,7 +411,7 @@
   var PARTES = ["a","pedidos","faltantes","sinstock","promesas","stockbajo","vip","errores","radar","ofrecer","salud","calidad","caja","pagos"];
   var SECS = {}, GEN = "", RESPS = ["THIAGO","JOSE","LAURA","MATIAS","ANDREA"];
   async function vistaInicio(refrescar){
-    main.innerHTML = ""; main.appendChild(barraCarga());
+    main.innerHTML = "";
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "Hoy" }), el("span", { class: "sub", id: "iniGen", style: "margin:0", text: "Cargando alertas…" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ vistaInicio(true); } } })]));
     main.appendChild(el("h3", { text: "Para resolver" })); main.appendChild(el("div", { class: "alertas", id: "zonaA" }, [el("div", { class: "vacio", text: "⏳ Calculando…" })]));
     main.appendChild(el("h3", { text: "Caja y lo que viene" }));
