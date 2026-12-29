@@ -193,6 +193,7 @@
     <button data-vista="ventas">🧾 Ventas</button>
     <button data-vista="clientes">👥 Cobranza</button>
     <button data-vista="tareas">📌 Tareas del equipo</button>
+    <button data-vista="rma">🔧 RMA (garantías)</button>
     <button data-vista="tesoreria">💼 Caja</button>
     <button data-vista="precios">⚖️ Precios y stock</button>
     <button data-vista="gestion">⚙️ Gestión</button>
@@ -339,13 +340,14 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0; main.style.padding = "";
-    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, rma: vistaRma, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
-  var VK = null, BORR = { cli: "", prov: "" };
+  var VK = null, BORR = { cli: "", prov: "", rma: "" };
   var VCFG = {
     cli: { t: "👤 Pedido de cliente", ej: "pedido NOMBRE DEL CLIENTE\n2 A17 128/4\n1 G06 64 105", ay: "Primera línea: pedido + cliente. Un renglón por artículo; precio al final si querés otro. Cmd+Enter envía." },
+    rma: { t: "🔧 Cargar RMA (garantía)", ej: "rma\n860539078531742 no prende\n355015656953 pantalla con líneas", ay: "Un renglón por equipo: IMEI y la falla. El modelo, el cliente, el proveedor, el costo y la garantía salen solos de Cianbox. Si el equipo no es nuestro, poné el cliente en la primera línea. Cmd+Enter envía." },
     prov: { t: "📦 Pedido a proveedor", ej: "pedido a LEO\n10 G06 64 105\n20 A17 128/4 176\nllega jueves", ay: "Primera línea: pedido a + proveedor. Cantidad, modelo y costo en USD. «compra PROVEEDOR» carga la compra en Cianbox. Cmd+Enter envía." }
   };
   function abrirVentana(k, prefijo){
@@ -361,7 +363,8 @@
     // v88: si la primera línea es solo el nombre, se completa sola: «SMART PLUS» → «pedido a SMART PLUS» (o «pedido CLIENTE»).
     var RE_INI = /^(pedido|pedile|pedir|nuevo pedido|anotar|compra|cargar compra|recib)/i;
     v = v.replace(/\n\s*\n+/g, "\n");
-    if (!RE_INI.test(v)) v = (VK === "prov" ? "pedido a " : "pedido ") + v; $("vTexto").value = ""; BORR[VK] = ""; bot(v, VCFG[VK].t, $("vmsgs")); }
+    if (VK === "rma") { if (!/^(nuevo\s+)?(rma|garant)/i.test(v)) v = "rma\n" + v; }
+    else if (!RE_INI.test(v)) v = (VK === "prov" ? "pedido a " : "pedido ") + v; $("vTexto").value = ""; BORR[VK] = ""; bot(v, VCFG[VK].t, $("vmsgs")); }
   $("vEnviar").addEventListener("click", enviarVentana);
   $("vTexto").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); enviarVentana(); } });
   $("vCerrar").addEventListener("click", cerrarVentana);
@@ -853,7 +856,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 89;
+  var VERSION_PAGINA = 90;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -881,8 +884,71 @@
     a.appendChild(el("button", { type: "button", text: "×", title: "Cerrar", on: { click: function(){ a.classList.add("oculto"); } } }));
     a.classList.remove("oculto");
   }
+  // ===== v90: RMA (garantías) =====
+  var RMAF = { prov: "", texto: "", cerrados: false };
+  async function vistaRma(){
+    main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "🔧 RMA · garantías" }), el("span", { class: "sub", id: "rmaSub", style: "margin:0", text: "Cargando…" }),
+      el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ irA("rma"); } } }),
+      el("button", { class: "btn sec", type: "button", text: "🔎 Revisar en Cianbox", title: "Busca notas de crédito y devoluciones de cada IMEI abierto", on: { click: function(){ bot("revisar rma", "🔧 Revisión de RMA"); } } }),
+      el("button", { class: "btn", type: "button", text: "➕ Cargar RMA", on: { click: function(){ abrirVentana("rma"); } } })]));
+    var zona = el("div", null, [el("div", { class: "vacio", text: "⏳ Leyendo RMA…" })]); main.appendChild(zona);
+    var j = await llamar("rma", { cerrados: RMAF.cerrados });
+    zona.innerHTML = "";
+    if (j.error) { zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    if (j.inactivo) { zona.appendChild(el("div", { class: "vacio tarjeta", text: "El RMA todavía no está activado. El dueño tiene que mandar «migrar rma» al bot." })); $("rmaSub").textContent = ""; return; }
+    var F = j.filas || [], ab = F.filter(function(r){ return r.abierto; });
+    var nM = ab.filter(function(r){ return /^RECIBIDO/i.test(r.estado || "RECIBIDO"); }).length, nE = ab.filter(function(r){ return /^ENVIADO/i.test(r.estado); }).length, nD = ab.filter(function(r){ return /^DEVOLVER/i.test(r.estado); }).length;
+    $("rmaSub").textContent = "Pestaña " + j.hoja + (j.sync ? " · sincronizada " + j.sync.hora.slice(11) : "");
+    zona.appendChild(el("div", { class: "kpis", style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px" }, [
+      kpiR("Abiertos", ab.length, ""), kpiR("📥 Para mandar al proveedor", nM, nM ? "amarillo" : ""), kpiR("🚚 En el proveedor", nE, ""), kpiR("↩️ Para devolver al cliente", nD, nD ? "amarillo" : "")]));
+    var provs = []; ab.forEach(function(r){ var p = /^DEVOLVER/i.test(r.estado) ? "↩️ DEVOLVER AL CLIENTE" : (r.proveedor || "SIN PROVEEDOR"); if (provs.indexOf(p) < 0) provs.push(p); });
+    var selP = el("select", { on: { change: function(){ RMAF.prov = this.value; pintarR(); } } }, [el("option", { value: "", text: "Todos los proveedores" })].concat(provs.sort().map(function(p){ return el("option", { value: p, text: p }); })));
+    var txt = el("input", { placeholder: "Buscar IMEI, modelo o cliente…", value: RMAF.texto, on: { input: function(){ RMAF.texto = this.value.toUpperCase(); pintarR(); } } });
+    var cc = el("label", null, [el("input", { type: "checkbox", on: { change: function(){ RMAF.cerrados = this.checked; irA("rma"); } } }), " Ver también los cerrados (30 días)"]); cc.firstChild.checked = RMAF.cerrados;
+    zona.appendChild(el("div", { class: "barra" }, [selP, txt, cc]));
+    var tablaZ = el("div"); zona.appendChild(tablaZ);
+    function pintarR(){
+      tablaZ.innerHTML = "";
+      var l = F.filter(function(r){ var g = /^DEVOLVER/i.test(r.estado) ? "↩️ DEVOLVER AL CLIENTE" : (r.proveedor || "SIN PROVEEDOR"); return (!RMAF.prov || g === RMAF.prov) && (!RMAF.texto || (r.imei + " " + r.modelo + " " + r.cliente).toUpperCase().indexOf(RMAF.texto) > -1); });
+      if (!l.length) { tablaZ.appendChild(el("div", { class: "vacio tarjeta", text: "✅ No hay RMA con ese filtro." })); return; }
+      var g = {}; l.forEach(function(r){ var k = !r.abierto ? "✅ CERRADOS" : /^DEVOLVER/i.test(r.estado) ? "↩️ DEVOLVER AL CLIENTE" : (r.proveedor || "SIN PROVEEDOR"); (g[k] = g[k] || []).push(r); });
+      var tb = el("tbody");
+      tablaZ.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Fecha", "Días", "IMEI", "Modelo", "Cliente", "Falla", "Costo", "Estado", "Nota de crédito", "Observaciones"].map(function(h, i){ return el("th", { class: i === 1 || i === 6 ? "num" : "", text: h }); }))]), tb]));
+      Object.keys(g).sort(function(a, b){ return (a.indexOf("CERRADOS") > -1) - (b.indexOf("CERRADOS") > -1) || g[b].length - g[a].length; }).forEach(function(k){
+        var rs = g[k], esProv = k.indexOf("DEVOLVER") < 0 && k.indexOf("CERRADOS") < 0 && k !== "SIN PROVEEDOR";
+        var acc = el("span", { style: "margin-left:10px;display:inline-flex;gap:6px" });
+        if (esProv) {
+          acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 9px", text: "📲 Lista para " + k, on: { click: function(){ bot("lista rma " + k, "📲 RMA para " + k); } } }));
+          if (rs.some(function(r){ return /^RECIBIDO/i.test(r.estado || "RECIBIDO"); })) acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 9px", text: "🚚 Ya se los mandé", on: { click: function(){ if (confirm("¿Marco como ENVIADO todo lo RECIBIDO de " + k + "?")) bot("rma enviado " + k, "🚚 RMA a " + k).then(function(){ setTimeout(function(){ irA("rma"); }, 400); }); } } }));
+        }
+        tb.appendChild(el("tr", { class: "grupo" }, [el("td", { colspan: "10" }, [el("b", { text: (esProv ? "🏪 " : "") + k + " · " + rs.length }), acc])]));
+        rs.forEach(function(r){
+          var sel = el("select", { style: "padding:4px 6px;border:1px solid var(--line);border-radius:6px" }, (j.estados || []).map(function(e){ var o = el("option", { value: e, text: e }); if (String(r.estado || "RECIBIDO").toUpperCase().indexOf(e) === 0) o.selected = true; return o; }));
+          sel.addEventListener("change", async function(){ var v = this.value, yo = this; yo.disabled = true; var x = await llamar("rmaeditar", { idFila: r.idFila, campos: { ESTADO: v } }); yo.disabled = false; if (x.error) { alert(x.error); return; } r.estado = v; yo.style.background = "#e6f4ea"; });
+          var obs = el("input", { value: r.obs || "", placeholder: "—", style: "width:100%;min-width:140px;padding:4px 6px;border:1px solid var(--line);border-radius:6px" });
+          obs.addEventListener("change", async function(){ var yo = this; var x = await llamar("rmaeditar", { idFila: r.idFila, campos: { OBSERVACIONES: yo.value } }); if (x.error) { alert(x.error); return; } yo.style.background = "#e6f4ea"; setTimeout(function(){ yo.style.background = ""; }, 1200); });
+          var gchip = r.garantia === "no_nuestro" ? el("span", { class: "chip rojo", text: "no es nuestro" }) : r.garantia === "vencida" ? el("span", { class: "chip amarillo", text: "sin garantía" }) : null;
+          var d = r.dias == null ? "" : String(r.dias);
+          tb.appendChild(el("tr", null, [el("td", { text: r.fecha || "" }), el("td", { class: "num" }, [el("span", { class: "chip " + ((/^RECIBIDO/i.test(r.estado || "RECIBIDO") && r.dias > 3) || (/^ENVIADO/i.test(r.estado) && r.dias > 20) ? "rojo" : "gris"), text: d })]),
+            el("td", null, [el("button", { class: "link", type: "button", text: r.imei, title: "Ver en Cianbox", on: { click: function(){ bot("ficha " + r.modelo, "📱 " + r.modelo); } } })]), el("td", null, [document.createTextNode(r.modelo || "?"), gchip ? el("div", null, [gchip]) : ""]),
+            el("td", null, [el("button", { class: "link", type: "button", text: r.cliente || "?", on: { click: function(){ bot("ficha cliente " + r.cliente, "📇 " + r.cliente); } } })]), el("td", { style: "max-width:240px", text: r.falla || "" }), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "" }),
+            el("td", null, [sel]), el("td", { style: "font-size:12.5px;color:var(--muted)", text: r.nc || "" }), el("td", null, [obs])]));
+        });
+      });
+    }
+    pintarR();
+  }
+  function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 90, fecha: "30/12/2026", titulo: "RMA (garantías)", items: [
+      "🔧 Nueva pantalla RMA (garantías), a cargo de José: lo abierto agrupado por proveedor, con los días que lleva y el estado de cada equipo.",
+      "➕ Cargar RMA: un renglón por equipo, con el IMEI y la falla. El modelo, el cliente, el proveedor, el costo y el precio de venta salen solos de Cianbox.",
+      "⛔ Si el equipo no es nuestro, o si se vendió hace más de 30 días, el sistema avisa al cargarlo y lo deja como DEVOLVER AL CLIENTE.",
+      "📲 Lista para el proveedor: el mensaje listo para mandar, con IMEI, modelo y falla. «🚚 Ya se los mandé» los marca como ENVIADO.",
+      "✅ Cada día, a las 18:45, el sistema revisa en Cianbox las notas de crédito y las devoluciones: cuando están la del cliente y la del proveedor, el RMA se cierra solo.",
+      "📋 La pestaña del mes de la planilla de RMA sigue editable y se sincroniza cada 15 minutos."
+    ] },
     { v: 89, fecha: "30/12/2026", titulo: "Más sólido", items: [
       "📦 COMPRAS ahora se guarda en la base del sistema. La planilla COMPRAS sigue igual y se puede editar: se sincroniza sola cada 15 minutos, en los dos sentidos.",
       "💲 En 📦 Compras hay tres columnas nuevas: VIP, WALAPP y VIP VIP. Cualquiera las puede cargar al anotar la compra. Si el precio queda debajo del costo, el panel pregunta antes de guardar.",
