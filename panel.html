@@ -171,7 +171,7 @@
 <div id="app" class="oculto">
   <header>
     <div class="marca">Work Shop · Panel</div>
-    <input id="buscar" placeholder="Buscar artículo, cliente o proveedor (ej.: A17 128 · ficha cliente Nazar · ficha proveedor Leo)">
+    <input id="buscar" type="search" name="ws_buscar" autocomplete="off" spellcheck="false" placeholder="Buscar artículo, cliente o proveedor (ej.: A17 128 · ficha cliente Nazar · ficha proveedor Leo)">
     <button class="btn hbtn" type="button" id="hCli">👤 Pedido de cliente</button>
     <button class="btn hbtn" type="button" id="hProv">📦 Pedido a proveedor</button>
     <div class="quien" id="quien"></div>
@@ -183,9 +183,9 @@
     <button data-vista="comparador">⚖️ Comparador</button>
     <button data-vista="compras">📦 Compras</button>
     <button data-vista="ventas">🧾 Ventas</button>
-    <button data-vista="clientes">👥 Clientes y cobranza</button>
+    <button data-vista="clientes">👥 Cobranza</button>
     <button data-vista="tareas">📌 Tareas del equipo</button>
-    <button data-vista="tesoreria">💼 Caja y control</button>
+    <button data-vista="tesoreria">💼 Caja</button>
     <button data-vista="precios">⚖️ Precios y stock</button>
     <button data-vista="gestion">⚙️ Gestión</button>
     <div class="sep"></div>
@@ -316,7 +316,7 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0; main.style.padding = "";
-    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: function(){ vistaModulos("clientes"); }, tesoreria: function(){ vistaModulos("tesoreria"); }, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
@@ -595,6 +595,88 @@
       });
     };
     filtro.addEventListener("change", pintarT); pintarT();
+  }
+
+  // ===== Cobranza: a quién cobrar, a la vista =====
+  var fmon = function(m, n){ return (m === "ARS" ? "ARS " : "USD ") + Math.round(Number(n) || 0).toLocaleString("es-AR"); };
+  var ddmm = function(f){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ""); return m ? m[3] + "/" + m[2] : ""; };
+  function chips(lista){ return el("div", { class: "barra", style: "margin:0 0 14px" }, lista.map(function(a){ return el("button", { class: "btn sec", type: "button", style: "padding:5px 10px", text: a[0], on: { click: function(){ bot(a[1], a[0]); } } }); })); }
+  async function vistaCobranza(){
+    main.appendChild(el("h2", { text: "👥 Cobranza" }));
+    main.appendChild(el("p", { class: "sub", text: "Quién debe, cuánto, desde cuándo y quién lo reclama. Ordenado por saldo en dólares." }));
+    var kz = el("div", { class: "kpis" }); main.appendChild(kz);
+    var fResp = el("select", null, [el("option", { value: "", text: "Todos los responsables" }), el("option", { value: "-", text: "Sin responsable" })].concat(RESPS.map(function(r){ return el("option", { value: r, text: r.charAt(0) + r.slice(1).toLowerCase() }); })));
+    var fViejo = el("select", null, [["0", "Toda la deuda"], ["15", "Más de 15 días"], ["30", "Más de 30 días"], ["60", "Más de 60 días"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    var fTxt = el("input", { type: "search", autocomplete: "off", placeholder: "Buscar cliente…" });
+    main.appendChild(el("div", { class: "barra" }, [fTxt, fResp, fViejo, el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: function(){ irA("clientes"); } } })]));
+    main.appendChild(chips([["📅 Promesas de pago", "promesas"], ["🧾 Facturas impagas", "facturas impagas"], ["😴 Clientes dormidos", "clientes dormidos"]]));
+    var zona = el("div", null, [el("div", { class: "vacio", text: "⏳ Leyendo la deuda de Cianbox…" })]); main.appendChild(zona);
+    var j = await llamar("cobranza"); if (vistaActual !== "clientes") return;
+    if (j.error) { zona.innerHTML = ""; zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    var pintarC = function(){
+      var t = fTxt.value.trim().toUpperCase(), r = fResp.value, d = Number(fViejo.value);
+      var l = j.filas.filter(function(x){ return (!t || x.nombre.toUpperCase().indexOf(t) > -1) && (!r || (r === "-" ? !x.resp : x.resp === r)) && (!d || (x.dias || 0) > d); });
+      var tU = l.reduce(function(a, x){ return a + (x.saldos.USD || 0); }, 0), tA = l.reduce(function(a, x){ return a + (x.saldos.ARS || 0); }, 0);
+      kz.innerHTML = "";
+      [["A cobrar USD", fmon("USD", tU)], ["A cobrar ARS", fmon("ARS", tA)], ["Clientes", String(l.length)], ["Sin responsable", String(l.filter(function(x){ return !x.resp; }).length)]].forEach(function(k){ kz.appendChild(el("div", { class: "kpi" }, [el("div", { class: "l", text: k[0] }), el("div", { class: "v", text: k[1] })])); });
+      zona.innerHTML = "";
+      if (!l.length) { zona.appendChild(el("div", { class: "vacio tarjeta", text: "Nadie para cobrar con ese filtro." })); return; }
+      var tb = el("tbody");
+      l.forEach(function(x){
+        var sr = selResp(x.resp); sr.addEventListener("change", async function(){ if (!this.value) return; var v = this.value, r2 = await llamar("asignar", { tipo: "cliente", id: x.id, nombre: x.nombre, resp: v }); if (r2.error) { alert(r2.error); return; } x.resp = v; pintarC(); });
+        var diasChip = el("span", { class: "chip " + ((x.dias || 0) > 30 ? "rojo" : (x.dias || 0) > 15 ? "amarillo" : "gris"), text: x.dias == null ? "—" : x.dias + " días" });
+        var prox = x.fechaProx ? el("div", null, [el("span", { class: "chip " + (x.fechaProx < j.hoy ? "rojo" : x.fechaProx === j.hoy ? "amarillo" : "gris"), text: ddmm(x.fechaProx) }), " " + (x.proxima || "")]) : el("span", { class: "sub", text: "—" });
+        var fd = el("input", { type: "date", title: "Recordar reclamar ese día", style: "padding:4px 6px;border:1px solid var(--line);border-radius:7px" });
+        fd.addEventListener("change", async function(){ var v = this.value; if (!v) return; var r2 = await llamar("bot", { texto: "recordame " + x.nombre + " el " + v.slice(8, 10) + "/" + v.slice(5, 7) + ": reclamar pago" }); if (r2.error) { alert(r2.error); return; } x.fechaProx = v; x.proxima = "reclamar pago"; pintarC(); });
+        var acc = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [
+          el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Mensaje", title: "Mensaje de cobro listo para mandar", on: { click: function(){ CUR = msgs; abrirLado("📲 " + x.nombre); var m = burbuja("📲 Mensaje de cobro · " + x.nombre, true); tocar(m, "ma:" + x.id + ":cobrar", { textContent: "Armando el mensaje…" }); } } }),
+          el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "✍️ Anotar", title: "Anotar qué te dijo", on: { click: function(){ pedirTexto("✍️ " + x.nombre, "Ej.: paga el viernes la mitad", function(v){ return "contacté " + x.nombre + ": " + v; }); } } }),
+          fd]);
+        tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.nombre, on: { click: function(){ bot("ficha cliente " + x.nombre, "📇 " + x.nombre); } } })]), el("td", { class: "num", text: x.saldos.USD ? fmon("USD", x.saldos.USD) : "" }), el("td", { class: "num", text: x.saldos.ARS ? fmon("ARS", x.saldos.ARS) : "" }), el("td", null, [diasChip]), el("td", null, [sr]), el("td", null, [prox]), el("td", null, [acc])]));
+      });
+      zona.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Cliente", "Saldo USD", "Saldo ARS", "Desde", "Responsable", "Próxima acción", ""].map(function(h, k){ return el("th", { class: k === 1 || k === 2 ? "num" : "", text: h }); }))]), tb]));
+    };
+    [fTxt, fResp, fViejo].forEach(function(e){ e.addEventListener(e === fTxt ? "input" : "change", pintarC); }); pintarC();
+  }
+
+  // ===== Caja: saldos y movimientos a la vista =====
+  var isoHoy = function(d){ d = d || new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  var masDias = function(iso, n){ var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoHoy(d); };
+  async function vistaCaja(desde, hasta){
+    var hoy = isoHoy(); desde = desde || hoy; hasta = hasta || hoy;
+    main.innerHTML = "";
+    main.appendChild(el("h2", { text: "💼 Caja" }));
+    main.appendChild(el("p", { class: "sub", text: "Caja Oficina $ Pesos y Caja Oficina u$ Dólares. Pesos y dólares siempre por separado." }));
+    var lunes = (function(){ var d = new Date(hoy + "T12:00:00"); var w = (d.getDay() + 6) % 7; return masDias(hoy, -w); })();
+    var per = [["Hoy", hoy, hoy], ["Ayer", masDias(hoy, -1), masDias(hoy, -1)], ["Esta semana", lunes, hoy], ["7 días", masDias(hoy, -6), hoy], ["30 días", masDias(hoy, -29), hoy]];
+    var fd = el("input", { type: "date", value: desde }), fh = el("input", { type: "date", value: hasta });
+    var barra = el("div", { class: "barra" }, per.map(function(p){ return el("button", { class: "btn " + (p[1] === desde && p[2] === hasta ? "" : "sec"), type: "button", style: "padding:6px 12px", text: p[0], on: { click: function(){ vistaCaja(p[1], p[2]); } } }); }).concat([el("span", { class: "sub", style: "margin:0 0 0 8px", text: "Desde" }), fd, el("span", { class: "sub", style: "margin:0", text: "hasta" }), fh, el("button", { class: "btn sec", type: "button", text: "Ver", on: { click: function(){ vistaCaja(fd.value, fh.value); } } })]));
+    main.appendChild(barra);
+    if (esDueno()) main.appendChild(chips([["📊 Reporte de hoy", "reporte"], ["📈 Margen de hoy", "margen hoy"], ["📈 Rentabilidad", "rentabilidad"], ["💸 Gastos del mes", "gastos"], ["🔎 Costos para revisar", "costos raros semana"], ["↩️ Notas de crédito", "revisar notas semana"]]));
+    var zona = el("div", null, [el("div", { class: "vacio", text: "⏳ Leyendo las cajas…" })]); main.appendChild(zona);
+    var j = await llamar("caja", { desde: desde, hasta: hasta }); if (vistaActual !== "tesoreria") return;
+    zona.innerHTML = "";
+    if (j.error && !(j.cajas || []).length) { zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    var k = el("div", { class: "kpis" });
+    (j.cajas || []).forEach(function(c){ k.appendChild(el("div", { class: "kpi", style: "min-width:220px" }, [el("div", { class: "l", text: c.nombre + " · saldo hoy" }), el("div", { class: "v", text: fmon(c.moneda, c.efectivo) }), c.cheques ? el("div", { class: "l", text: "+ cheques " + fmon(c.moneda, c.cheques) }) : null])); });
+    ["USD", "ARS"].forEach(function(m){ var t = (j.totales || []).find(function(x){ return x.moneda === m; }); if (t) k.appendChild(el("div", { class: "kpi", style: "min-width:220px" }, [el("div", { class: "l", text: m + " en el período" }), el("div", { style: "font-weight:600;color:var(--verde)", text: "Entró " + fmon(m, t.ingresos) }), el("div", { style: "font-weight:600;color:var(--rojo)", text: "Salió " + fmon(m, t.egresos) }), el("div", { class: "l", text: "Neto " + fmon(m, t.neto) })])); });
+    zona.appendChild(k);
+    var fS = el("select", null, [["", "Ingresos y egresos"], ["ingreso", "Solo ingresos"], ["egreso", "Solo egresos"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    var fM = el("select", null, [["", "USD y ARS"], ["USD", "Solo USD"], ["ARS", "Solo ARS"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    var fT = el("input", { type: "search", autocomplete: "off", placeholder: "Buscar cliente, proveedor o tipo…" });
+    zona.appendChild(el("div", { class: "barra" }, [fT, fS, fM]));
+    var tz = el("div"); zona.appendChild(tz);
+    var varios = desde !== hasta;
+    var pintarM = function(){
+      var t = fT.value.trim().toUpperCase();
+      var l = (j.movs || []).filter(function(m){ return (!fS.value || m.sentido === fS.value) && (!fM.value || m.moneda === fM.value) && (!t || (m.quien + " " + m.tipo + " " + m.detalle).toUpperCase().indexOf(t) > -1); });
+      tz.innerHTML = "";
+      if (!l.length) { tz.appendChild(el("div", { class: "vacio tarjeta", text: "Sin movimientos con ese filtro." })); return; }
+      var sum = {}; l.forEach(function(m){ sum[m.moneda] = (sum[m.moneda] || 0) + m.total; });
+      tz.appendChild(el("div", { class: "sub", text: l.length + " movimientos · " + Object.keys(sum).map(function(m){ return "neto " + fmon(m, sum[m]); }).join(" · ") }));
+      tz.appendChild(el("table", null, [el("thead", null, [el("tr", null, [varios ? "Fecha" : "", "Hora", "Tipo", "Cliente / proveedor", "Importe"].filter(function(h, i){ return i || varios; }).map(function(h){ return el("th", { class: h === "Importe" ? "num" : "", text: h }); }))]), el("tbody", null, l.map(function(m){ var celdas = []; if (varios) celdas.push(el("td", { text: ddmm(m.fecha) })); celdas.push(el("td", { text: m.hora }), el("td", { text: m.tipo }), el("td", { text: m.quien + (m.detalle ? " · " + m.detalle : "") }), el("td", { class: "num", style: "font-weight:600;color:" + (m.total < 0 ? "var(--rojo)" : "var(--verde)"), text: fmon(m.moneda, m.total) })); return el("tr", null, celdas); }))]));
+    };
+    [fS, fM].forEach(function(e){ e.addEventListener("change", pintarM); }); fT.addEventListener("input", pintarM); pintarM();
   }
 
   // ===== Compras: tabla de lo pendiente, con casillas para recibir =====
