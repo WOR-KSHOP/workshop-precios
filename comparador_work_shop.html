@@ -642,7 +642,7 @@ body{font-family:"IBM Plex Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",san
     <div id="cmpFresh"></div>
     <div class="cm-in">
       <div class="cm-row">
-        <input type="text" id="cmpNom" list="cmpNomL" placeholder="Qui&eacute;n la manda (opcional, ej: SERVICELL)" autocomplete="off">
+        <input type="text" id="cmpNom" list="cmpNomL" placeholder="Qui&eacute;n la manda (opcional, ej: SERVICEL)" autocomplete="off">
         <datalist id="cmpNomL"></datalist>
         <button class="cm-btn pri" onclick="cmpRun()">Comparar</button>
         <button class="cm-btn" onclick="cmpClear()">Limpiar</button>
@@ -938,11 +938,11 @@ const SH=[
   {n:"VIP",               g:"2103310165",ws:false,co:false,p:"vertical" },
   {n:"LALO",              g:"376933543", ws:false,co:false,p:"vertical" },
   {n:"GUILLE GAMES",      g:"221847934", ws:false,co:false,p:"vertical" },
-  {n:"MATIAS BELGRANO",   g:"457070983", ws:false,co:false,p:"vertical" },
-  {n:"GASTON TOMY",       g:"1697227894",ws:false,co:false,p:"vertical" },
+  {n:"MAXI STORE",        g:"457070983", ws:false,co:false,p:"vertical" },
+  {n:"GASTON",            g:"1697227894",ws:false,co:false,p:"vertical" },
   {n:"ALEJO",             g:"1580662582",ws:false,co:false,p:"vertical" },
   {n:"LUCHO PILAR",       g:"1980722139",ws:false,co:false,p:"vertical" },
-  {n:"SERVICELL",         g:"125678359", ws:false,co:false,p:"inline"   },
+  {n:"SERVICEL",          g:"125678359", ws:false,co:false,p:"inline"   },
   {n:"MAZZEO",            g:"803403481", ws:false,co:false,p:"inline"   },
   {n:"URQUIZA",           g:"1411427043",ws:false,co:false,p:"vertical" },
   {n:"TRONADOR",          g:"1291580792",ws:false,co:false,p:"vertical" },
@@ -963,7 +963,7 @@ const PED_GID="890878891";
 let CC_DATA=[],PED_DATA=[];
 let ALL=[],MAR=0,PRV="ALL",ERR=[];
 let ENTRANDO=[],ENTRANDO_MAP={};
-let PEDIDO=[];try{PEDIDO=JSON.parse(localStorage.getItem("ws_pedido")||"[]").filter(x=>x&&x.name&&x.prov&&x.qty>0)}catch(e){PEDIDO=[]}
+let PEDIDO=[];try{PEDIDO=JSON.parse(localStorage.getItem("ws_pedido")||"[]").filter(x=>x&&x.name&&x.prov&&x.qty>0).map(x=>({...x,prov:({"GASTON TOMY":"GASTON","MATIAS BELGRANO":"MAXI STORE","SERVICELL":"SERVICEL"})[x.prov]||x.prov}))}catch(e){PEDIDO=[]}
 let PED_PRICES=true;
 window.addEventListener("load",function(){try{updCart()}catch(e){}});
 let HIST={}; // {gamaAltaKey → [{fecha, prod, prov, precio, tipo}]}
@@ -2689,7 +2689,7 @@ function srchOK(q,text){
 // ══ Historial unificado (HISTORIAL UNIFICADO): frescura de cada lista, cambios de precio y modelos que dejaron de estar ══
 function mkKeyRO(name){const base=mkKey0(name),gm=/\b([45])G\b/.exec(String(name).toUpperCase());if(!gm)return base;const s=GMAP[base];return s&&Object.keys(s).length>1?base+" "+gm[1]+"G":base} // igual que mkKey pero sin registrar variantes nuevas
 var HU={snap:{},dates:{},ready:false,loading:false,n:0};
-const HU_ALIAS={"GASTON DE TOMY":"GASTON TOMY","MAXI-STORE":"MATIAS BELGRANO","MAXI STORE":"MATIAS BELGRANO"};
+const HU_ALIAS={"GASTON DE TOMY":"GASTON","GASTON TOMY":"GASTON","MAXI-STORE":"MAXI STORE","MATIAS BELGRANO":"MAXI STORE","SERVICELL":"SERVICEL","FIVES":"SEBASTIAN BELGRANO"}; // nombres viejos → unificados (29/12/2026)
 function huIso(f){const m=String(f||"").match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);return m?m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"):""}
 function huToday(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function huDays(a,b){return Math.round((new Date(b+"T12:00:00")-new Date(a+"T12:00:00"))/86400000)}
@@ -3928,7 +3928,7 @@ function renderPed(){
 
 // ── v58: pedido en el formato del bot de Telegram ("pedido PROVEEDOR" + "cantidad modelo a precio") ──
 var PED_LLEGA={};
-function pedBotProv(pv){const M={"GASTON DE TOMY":"GASTON","SERVICELL":"SERVICEL"};return M[pv]||pv}
+function pedBotProv(pv){const M={"GASTON DE TOMY":"GASTON","GASTON TOMY":"GASTON","SERVICELL":"SERVICEL","MATIAS BELGRANO":"MAXI STORE"};return M[pv]||pv}
 function pedBotNom(n){ // marca + modelo + memoria (+ cargador/NFC/importado); sin colores
   n=String(n||"").replace(/^[\s|•·■▪▫●◾◼◆◇▶►*#>\-–—]+/,"").replace(/\s+/g," ").trim();
   const m=/^(.*?\d{1,4}\s*(?:GB|TB))\b(.*)$/i.exec(n);
