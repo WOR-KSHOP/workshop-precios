@@ -324,7 +324,7 @@
   $("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") { var t = this.value.trim(); if (!t) return; this.value = ""; if (/^(ficha|cliente|proveedor|deuda|pedido|a quien|qu[eé] tiene)/i.test(t)) bot(t, "🔎 " + t); else { irA("productos"); vistaProductos(t); } } });
 
   // ===== Modal =====
-  function modal(nodos){ var c = $("modalCuerpo"); c.innerHTML = ""; nodos.forEach(function(n){ c.appendChild(n); }); $("modal").classList.remove("oculto"); }
+  function modal(nodos){ var c = $("modalCuerpo"); c.innerHTML = ""; c.style.maxWidth = ""; nodos.forEach(function(n){ c.appendChild(n); }); $("modal").classList.remove("oculto"); }
   var CAMBIO = false;
   function cerrarModal(){ $("modal").classList.add("oculto"); if (CAMBIO) { CAMBIO = false; if (vistaActual === "inicio") vistaInicio(false); } }
   $("modal").addEventListener("click", function(ev){ if (ev.target === this) cerrarModal(); });
@@ -532,6 +532,7 @@
       var acciones = el("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end" });
       var fila = el("div", { style: "display:flex;gap:10px;align-items:flex-start;padding:9px 14px" }, [el("pre", { style: "flex:1;margin:0;white-space:pre-wrap", text: b.x }), acciones]);
       var cont = el("div", { style: "border-bottom:1px solid var(--line)" }, [fila]);
+      if (b.prod) { var nomArt = String(b.x).replace(/^[^A-Za-z0-9ÁÉÍÓÚÑ]+/, "").split(" · ")[0].replace(/\s*[—:].*$/, "").trim(); if (nomArt) acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:4px 9px;white-space:nowrap", text: "🔎 Ver artículo", title: "Ficha completa: costo, proveedores, precio VIP, ventas y lo abierto", on: { click: function(){ fichaArticulo({ nombre: nomArt }); } } })); }
       botones(acciones, fila, b, b.x, false);
       if (b.subs && b.subs.length) {
         var subs = el("div", { style: "padding:0 14px 8px 34px" }); fila._subs = subs;
@@ -593,6 +594,7 @@
   }
 
   // ===== Productos: ficha completa con todo cruzado =====
+  var hoyISO = function(){ var d = new Date(Date.now() - 3 * 3600e3); return d.toISOString().slice(0, 10); };
   var usd2 = function(n){ return n == null ? "—" : "USD " + (Math.round(Number(n) * 100) / 100).toLocaleString("es-AR"); };
   var fcorta = function(f){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(f || ""); return m ? m[3] + "/" + m[2] + "/" + m[1].slice(2) : (f || ""); };
   function vistaProductos(q){
@@ -610,6 +612,62 @@
     var z = $("fichaP"); if (!z) return; z.innerHTML = ""; z.appendChild(el("div", { class: "vacio", text: "⏳ Juntando todo lo del artículo…" }));
     var p = await llamar("producto", { id: id }); z.innerHTML = "";
     if (p.error) { z.appendChild(el("div", { class: "vacio", text: "⚠️ " + p.error })); return; }
+    pintarFicha(p, z, {});
+  }
+  // v95: ficha única del artículo. Se abre igual desde Compras, RMA, Inicio, Productos: Cianbox + comparador + COMPRAS + bot.
+  async function fichaArticulo(o){
+    var z = el("div", null, [el("div", { class: "vacio", text: "⏳ Juntando Cianbox, comparador y compras de " + (o.nombre || "el artículo") + "…" })]);
+    modal([z]); $("modalCuerpo").style.maxWidth = "1180px";
+    var p = await llamar("producto", { id: o.id || 0, nombre: o.nombre || "" }); z.innerHTML = "";
+    if (p.error) { z.appendChild(el("h2", { text: "📱 " + (o.nombre || "") })); z.appendChild(el("div", { class: "vacio", text: "⚠️ " + p.error })); z.appendChild(el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } })])); return; }
+    z.appendChild(el("div", { style: "display:flex;justify-content:flex-end" }, [el("button", { class: "btn sec", type: "button", text: "✕ Cerrar", on: { click: cerrarModal } })]));
+    pintarFicha(p, z, o);
+  }
+  function tarjetaDecision(p, o){
+    var d = p.decision; if (!d) return null;
+    var c = el("div", { class: "tarjeta", style: "margin:0 0 12px;border-color:#2f5d46" });
+    c.appendChild(el("h4", { style: "margin:0 0 8px", text: "💲 Para decidir el precio de venta" }));
+    var g = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px" }); c.appendChild(g);
+    var col = function(t, filas){ var t2 = el("table", { class: "mini" }, [el("tbody", null, filas.filter(Boolean).map(function(f){ return el("tr", null, [el("td", { text: f[0] }), el("td", { class: "num", style: "font-weight:600;white-space:nowrap" }, [f[1] instanceof Node ? f[1] : document.createTextNode(f[1])])]); }))]); g.appendChild(el("div", null, [el("div", { style: "font-weight:700;margin-bottom:4px;color:var(--muted);font-size:12px;text-transform:uppercase", text: t }), t2])); };
+    col("Lo que nos cuesta", [
+      ["Costo Cianbox", usd2(d.costoCianbox)],
+      d.ultimaCompra ? ["Última compra (" + fcorta(d.ultimaCompra.fecha) + " · " + d.ultimaCompra.proveedor + ")", usd2(d.ultimaCompra.costo)] : null,
+      d.compraPendiente ? ["Por llegar (" + d.compraPendiente.cantidad + " u. · " + d.compraPendiente.proveedor + ")", usd2(d.compraPendiente.costo)] : null,
+      d.mejorProveedor ? ["Hoy lo más barato (" + d.mejorProveedor.proveedor + ")", usd2(d.mejorProveedor.precio)] : ["Hoy lo más barato", "sin listas"],
+      ["Costo de referencia (el mayor)", usd2(d.base)],
+    ]);
+    col("Precio de venta", [
+      ["VIP actual (Cianbox)", usd2(d.vipCbx)],
+      d.vipPlanilla != null ? ["VIP en la planilla", usd2(d.vipPlanilla)] : null,
+      d.recargoVip != null ? ["Recargo del VIP sobre la referencia", d.recargoVip + "%"] : null,
+      [p.dueno ? "Mínimo (" + p.recargoMin + "% sobre la referencia)" : "Precio mínimo", usd2(d.minimo)],
+    ].concat((d.sugeridos || []).map(function(x){ return [x.recargo != null ? "Sugerido +" + x.recargo + "%" : "Sugerido", usd2(x.precio)]; })));
+    col("A cuánto se vendió (120 días)", [
+      ["Promedio a clientes", usd2(d.ventas.promedio)],
+      d.ventas.ultimo ? ["Último (" + d.ventas.ultimo.cliente + " · " + fcorta(d.ventas.ultimo.fecha) + ")", usd2(d.ventas.ultimo.precio)] : null,
+      d.ventas.min != null ? ["Rango", usd2(d.ventas.min) + " – " + usd2(d.ventas.max)] : null,
+      ["Vende por mes (3 meses)", d.rotacion.uMes + " u."],
+      ["Stock + en camino", (d.rotacion.stock ?? "—") + " + " + d.rotacion.enCamino],
+      ["Alcanza para", d.rotacion.diasStock == null ? "—" : d.rotacion.diasStock + " días"],
+    ]);
+    if (d.avisos && d.avisos.length) c.appendChild(el("div", { style: "display:flex;flex-direction:column;gap:5px;margin-top:10px" }, d.avisos.map(function(a){ return el("div", null, [el("span", { class: "chip " + a.t, style: "white-space:normal;text-align:left", text: a.x })]); })));
+    // Guardar el precio elegido: si vino de una fila de COMPRAS, se anota ahí (VIP / WALAPP / VIP VIP), como en la tabla.
+    if (o && o.fila && o.fila.idFila) {
+      var r = o.fila;
+      c.appendChild(el("div", { class: "barra", style: "margin-top:12px;align-items:center" }, [el("b", { text: "Anotar en COMPRAS (" + (r.proveedor || "") + " · " + r.fecha + "):" }), "VIP", celdaPrecio(r, "VIP", "vip"), "WALAPP", celdaPrecio(r, "WALAP", "walapp"), "VIP VIP", celdaPrecio(r, "VIP VIP", "vipvip")]));
+    }
+    return c;
+  }
+  function tarjetaRelacionado(p){
+    var r = p.relacionado; if (!r || (!r.tareas.length && !r.rma.length && !(p.pendiente || []).length)) return null;
+    var c = el("div", { class: "tarjeta", style: "margin:0 0 12px" }, [el("h4", { style: "margin:0 0 6px", text: "🔗 Abierto sobre este artículo" })]);
+    r.tareas.forEach(function(t){ c.appendChild(el("div", { style: "padding:3px 0" }, [el("span", { class: "chip " + (t.fecha < hoyISO() ? "rojo" : "gris"), text: "📌 " + fcorta(t.fecha) }), " ", el("b", { text: t.resp ? t.resp.charAt(0) + t.resp.slice(1).toLowerCase() : "Sin asignar" }), " · " + t.nombre + (t.accion && t.accion !== t.nombre ? " · " + t.accion : "")])); });
+    r.rma.forEach(function(x){ c.appendChild(el("div", { style: "padding:3px 0" }, [el("span", { class: "chip amarillo", text: "🔧 RMA " + x.estado }), " " + (x.cliente || "?") + " → " + (x.proveedor || "?") + " · IMEI " + x.imei])); });
+    (p.pendiente || []).forEach(function(x){ c.appendChild(el("div", { style: "padding:3px 0" }, [el("span", { class: "chip " + (x.atrasado ? "rojo" : "gris"), text: "🚚 " + (x.fecha || "") }), " " + x.cantidad + " u. de " + x.proveedor + " a " + usd2(x.costo)])); });
+    return c;
+  }
+  function pintarFicha(p, z, o){
+    o = o || {};
     var vip = p.listas.VIP, costo = p.costo;
     z.appendChild(el("h2", { style: "margin-top:18px", text: p.nombre }));
     var k = el("div", { class: "kpis" });
@@ -624,6 +682,12 @@
       el("button", { class: "btn sec", type: "button", text: "🎯 A quién ofrecer (bot)", on: { click: function(){ bot("a quien ofrecer #" + p.id, "🎯 " + p.nombre); } } }),
       el("button", { class: "btn sec", type: "button", text: "⚖️ Ver en el comparador", on: { click: function(){ irA("comparador"); var f = main.querySelector("iframe"); if (f) f.src = "comparador_work_shop.html#interno&buscar=" + encodeURIComponent((p.planilla.nombres[0] || p.nombre)); } } })]);
     z.appendChild(acc);
+    var dc = tarjetaDecision(p, o); if (dc) z.appendChild(dc);
+    var rl = tarjetaRelacionado(p); if (rl) z.appendChild(rl);
+    // Lo que dice el bot (solo el resultado).
+    var cb = el("div", { class: "msgs", style: "max-height:none;padding:0" });
+    z.appendChild(el("div", { class: "tarjeta", style: "margin:0 0 12px" }, [el("h4", { style: "margin:0 0 6px", text: "🤖 Análisis del bot" }), cb]));
+    setTimeout(function(){ bot("Analizá el precio de venta de " + p.nombre + " (artículo #" + p.id + "): costo, proveedores del comparador, precio VIP, a cuánto lo vendimos y stock. Recomendá un precio VIP en USD en pocas líneas.", null, cb); }, 50);
     var g = el("div", { class: "ficha" }); z.appendChild(g);
     var tarjeta = function(t, nodo){ var c = el("div", { class: "tarjeta" }, [el("h4", { text: t }), nodo]); g.appendChild(c); };
     var tabla = function(cab, filas){ if (!filas.length) return el("div", { class: "vacio", style: "padding:8px", text: "Sin datos." }); return el("table", { class: "mini" }, [el("thead", null, [el("tr", null, cab.map(function(h){ return el("th", { text: h }); }))]), el("tbody", null, filas.map(function(f){ return el("tr", null, f.map(function(c){ return c instanceof Node ? el("td", null, [c]) : el("td", { text: String(c) }); })); }))]); };
@@ -930,7 +994,7 @@
         c.checked = !!SEL[r.idFila]; if (!r.idFila || r.yaCargada) c.disabled = true;
         var llega = r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + (r.llega || "") }) : r.llega ? el("span", { class: "chip ok", text: r.llega }) : el("span", { class: "chip gris", text: "sin fecha" });
         var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.idProd ? el("span", { class: "chip ok", text: "✓ vinculado" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
-        tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ bot(String(r.articulo).replace(/^[\s:;.,-]+/, ""), "🔎 " + r.articulo); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
+        tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ fichaArticulo({ id: r.idProd || 0, nombre: String(r.articulo).replace(/^[\s:;.,-]+/, ""), fila: r }); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
       });
     });
     zona.appendChild(tabla); acciones();
@@ -967,7 +1031,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 94;
+  var VERSION_PAGINA = 95;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -1083,7 +1147,7 @@
           var gchip = r.garantia === "no_nuestro" ? el("span", { class: "chip rojo", text: "no es nuestro" }) : r.garantia === "vencida" ? el("span", { class: "chip amarillo", text: "sin garantía" }) : null;
           var d = r.dias == null ? "" : String(r.dias);
           tb.appendChild(el("tr", null, [el("td", { text: r.fecha || "" }), el("td", { class: "num" }, [el("span", { class: "chip " + ((/^RECIBIDO/i.test(r.estado || "RECIBIDO") && r.dias > 3) || (/^ENVIADO/i.test(r.estado) && r.dias > 20) ? "rojo" : "gris"), text: d })]),
-            el("td", null, [el("button", { class: "link", type: "button", text: r.imei, title: "Ver en Cianbox", on: { click: function(){ bot("ficha " + r.modelo, "📱 " + r.modelo); } } })]), el("td", null, [document.createTextNode(r.modelo || "?"), gchip ? el("div", null, [gchip]) : ""]),
+            el("td", null, [el("button", { class: "link", type: "button", text: r.imei, title: "Ver en Cianbox", on: { click: function(){ fichaArticulo({ nombre: r.modelo }); } } })]), el("td", null, [document.createTextNode(r.modelo || "?"), gchip ? el("div", null, [gchip]) : ""]),
             el("td", null, [el("button", { class: "link", type: "button", text: r.cliente || "?", on: { click: function(){ bot("ficha cliente " + r.cliente, "📇 " + r.cliente); } } })]), el("td", { style: "max-width:240px", text: r.falla || "" }), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "" }),
             el("td", null, [sel]), el("td", { style: "font-size:12.5px;color:var(--muted)", text: r.nc || "" }), el("td", null, [obs])]));
         });
@@ -1094,6 +1158,15 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 95, fecha: "30/12/2026", titulo: "Ficha completa del artículo para decidir el precio", items: [
+      "📱 Tocar un artículo en 📦 Compras, 🔧 RMA o 🏠 Inicio (botón 🔎 Ver artículo) abre siempre la misma ficha completa, sin la pantalla del bot.",
+      "💲 Arriba de todo, «Para decidir el precio de venta»: costo de Cianbox, última compra, lo que viene en camino, lo más barato del comparador hoy, el precio VIP actual, el mínimo y precios sugeridos.",
+      "📈 También muestra a cuánto se lo vendimos a los clientes en los últimos 120 días, cuánto se vende por mes y para cuántos días alcanza el stock.",
+      "⚠️ Avisos automáticos: VIP por debajo del costo de reposición, sin VIP cargado, VIP de Cianbox distinto al de la planilla, mucho stock o sin ventas.",
+      "🔗 «Abierto sobre este artículo»: las tareas del equipo, los RMA abiertos y las compras pendientes de ese mismo producto.",
+      "🤖 El análisis del bot aparece dentro de la ficha, solo con el resultado.",
+      "✍️ Si la abriste desde una fila de Compras, podés anotar ahí mismo el VIP, WALAPP y VIP VIP de esa compra."
+    ] },
     { v: 94, fecha: "30/12/2026", titulo: "Cobranza sin pantallas del bot y situación financiera", items: [
       "👥 Cobranza tiene tres pestañas propias: Deudores, Promesas de pago y Clientes dormidos. Ninguna abre la pantalla del bot.",
       "▸ Tocando el nombre de un deudor se despliegan los comprobantes que forman su saldo, con el mismo número que la columna de saldo. Ya no hay dos saldos distintos.",
