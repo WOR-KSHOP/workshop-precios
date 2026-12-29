@@ -1010,6 +1010,7 @@ function nn(s){
   r=r.replace(/(\d+)\s*GB\s*\/\s*(\d+)\s*GB/gi,"$1/$2GB");
   r=r.replace(/(\d+)\s*GB\s*RAM/gi,"$1GB");  // preserva GB para que mkKey pueda leer la memoria
   r=r.replace(/(\d+)\s*RAM\s*\/\s*(\d+)\s*GB/gi,"$1/$2GB");
+  if(/\bSLIM\b/.test(r)&&!/CARG/.test(r))r=r.replace(/\bSLIM\b/,"S/CARGADOR");  // SLIM = sin cargador
   r=r.replace(/\b(DS|SS|GLOBAL|SLIM|IMPORTADO|NACIONAL|EUR|BR|US|CH|INDIA|NFC|ESIM|L\.P|CX\.F|3P)\b/g,"");  // C/CARGADOR y S/CARGADOR se conservan: son artículos distintos
   r=r.replace(/\s+/g," ").trim();
   return r;
@@ -1483,7 +1484,7 @@ function mkKey0(name){
   k=k.replace(/\bSSD\b/g," "); if(/^APPLE WATCH/.test(k))k=k.replace(/\bCASE\b/g," "); // palabras de relleno
   // "C/CARGADOR" es el mismo articulo que el modelo base (en Cianbox es un solo producto); "S/CARGADOR" sigue siendo aparte
   let cg="";
-  if(/\bS\s*\/\s*CARG|\bSIN\s+CARG/.test(k))cg=" SCARG";
+  if(/\bS\s*\/\s*CARG|\bSIN\s+CARG|\bSLIM\b/.test(k))cg=" SCARG";  // SLIM = sin cargador
   // "NUEVO SIN SELLAR", "SELLADO", "SIN ABRIR", "CAJA CERRADA": es el equipo nuevo de siempre (OPENBOX / CAJA ABIERTA / CAJA ROTA siguen siendo aparte)
   k=k.replace(/\b(?:NUEV[OA]S?\s+)?SIN\s+SELLAR\b|\b(?:NUEV[OA]S?\s+)?SELLAD[OA]S?\b|\b(?:NUEV[OA]S?\s+)?SIN\s+ABRIR\b|\bCAJA\s+CERRADA\b|\bNUEV[OA]S?\b|\bNEW\b/g," ");
   const mem=[];
