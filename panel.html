@@ -398,6 +398,7 @@
   window.addEventListener("message", function(ev){
     if (ev.origin !== location.origin || !ev.data || typeof ev.data !== "object") return;
     if (ev.data.ws === "cart") carritoN(Number(ev.data.n) || 0);
+    if (ev.data.ws === "solo-alto") document.querySelectorAll("iframe").forEach(function(f){ if (f.contentWindow === ev.source) f.style.height = Math.min(Math.max(Number(ev.data.alto) || 200, 120), 1400) + "px"; });
     if (ev.data.ws === "panel-bot" && ev.data.texto) { abrirVentana("prov"); $("vTexto").value = ""; bot(String(ev.data.texto).slice(0, 4000), String(ev.data.titulo || "📦 Pedido a proveedor"), $("vmsgs")); }
   });
   window.addEventListener("storage", function(ev){ if (ev.key === "ws_pedido") carritoN(); });
@@ -699,6 +700,10 @@
       el("button", { class: "btn sec", type: "button", text: "🎯 A quién ofrecer (bot)", on: { click: function(){ bot("a quien ofrecer #" + p.id, "🎯 " + p.nombre); } } }),
       el("button", { class: "btn sec", type: "button", text: "⚖️ Ver en el comparador", on: { click: function(){ irA("comparador"); var f = main.querySelector("iframe"); if (f) f.src = "comparador_work_shop.html#interno&buscar=" + encodeURIComponent((p.planilla.nombres[0] || p.nombre)); } } })]);
     z.appendChild(acc);
+    // v97: la misma tarjeta del comparador (VIP, proveedores, en camino, última compra y venta, margen, agregar al carrito).
+    var qCmp = (p.planilla && p.planilla.nombres && p.planilla.nombres[0]) || p.nombre;
+    var fr = el("iframe", { src: "comparador_work_shop.html?f=" + p.id + "#interno&buscar=" + encodeURIComponent(qCmp) + "&solo", title: "Comparador", style: "width:100%;height:360px;border:0;display:block;background:transparent" });
+    z.appendChild(el("div", { class: "tarjeta", style: "margin:0 0 12px;padding:10px 12px" }, [el("h4", { style: "margin:0 0 6px", text: "⚖️ En el comparador" }), fr]));
     var dc = tarjetaDecision(p, o); if (dc) z.appendChild(dc);
     var rl = tarjetaRelacionado(p); if (rl) z.appendChild(rl);
     // Lo que dice el bot (solo el resultado).
@@ -1120,7 +1125,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 96;
+  var VERSION_PAGINA = 97;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -1247,6 +1252,10 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 97, fecha: "30/12/2026", titulo: "La tarjeta del comparador, en todos lados", items: [
+      "⚖️ La ficha de cualquier artículo (desde Compras, RMA, Inicio, Productos, la ficha de un cliente o de un proveedor) muestra arriba la misma tarjeta del comparador: VIP, todos los proveedores con su precio, lo que viene en camino, última compra, última venta y margen real.",
+      "🛒 Desde esa tarjeta se puede agregar al carrito igual que en el comparador."
+    ] },
     { v: 96, fecha: "30/12/2026", titulo: "Fichas de cliente y proveedor · Situación financiera por moneda", items: [
       "📊 Situación financiera: arriba todo en dólares (posición, a quién apurar, proveedores y compras por llegar) y abajo todo en pesos.",
       "▸ Cada renglón se despliega: tocá «Clientes con cuenta corriente», «Mercadería en la oficina» o «Deuda con proveedores» y ves quiénes son.",

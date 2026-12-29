@@ -2001,6 +2001,7 @@ async function loadAll(){
   try{if(/[#&]carrito\b/.test(location.hash||""))setTimeout(()=>{try{verPed()}catch(e){}},600)}catch(e){}
   try{const mb=/[#&]buscar=([^&]+)/.exec(location.hash||"");if(mb){const q=decodeURIComponent(mb[1].replace(/\+/g," "));const i=document.getElementById("srch");if(i)i.value=q;if(typeof showPage==="function"){try{showPage("precios")}catch(e){}}history.replaceState(null,"",location.pathname+location.search+"#interno")}}catch(e){}
   render();buildVIPChips();
+  try{if(window.__SOLO)soloAislar()}catch(e){}
   const now=new Date();
   document.getElementById("hMeta").textContent=ALL.length+" prod · "+now.getHours()+":"+String(now.getMinutes()).padStart(2,"0");
   btn.classList.remove("loading");btn.textContent="↺ Actualizar";
@@ -2047,6 +2048,17 @@ function fpSel(v){PRV=v;render()}
 function fp(n,el){PRV=n;document.querySelectorAll(".pt").forEach(t=>t.classList.remove("active"));el.classList.add("active");render()}
 function setM(v,el){MAR=v;document.querySelectorAll(".mb").forEach(b=>b.classList.remove("active"));el.classList.add("active");render()}
 
+// v66: modo «solo tarjeta» (#interno&buscar=X&solo): el panel muestra la tarjeta del artículo dentro de su ficha.
+window.__SOLO=/[#&]solo\b/.test(location.hash||"");
+if(window.__SOLO){document.documentElement.classList.add("solo");const st=document.createElement("style");st.textContent="html.solo body{visibility:hidden}";document.head.appendChild(st);setTimeout(()=>{try{soloAislar()}catch(e){}},15000)}
+function soloAislar(){
+  const pl=document.getElementById("pList");if(!pl)return;
+  let n=pl;while(n&&n!==document.body){const pa=n.parentNode;if(!pa)break;[...pa.children].forEach(c=>{if(c!==n&&c.tagName!=="SCRIPT"&&c.tagName!=="STYLE")c.style.display="none"});n.style.display="";n.style.width="100%";n.style.maxWidth="none";n.style.flex="1 1 auto";if(getComputedStyle(pa).display==="grid"){pa.style.gridTemplateColumns="1fr";n.style.gridColumn="1 / -1"}n=pa}
+  document.body.style.background="transparent";document.body.style.margin="0";document.body.style.visibility="visible";
+  [pl,pl.parentNode].forEach(x=>{if(x){x.style.padding="0";x.style.margin="0"}});
+  const alto=()=>{try{parent.postMessage({ws:"solo-alto",alto:document.documentElement.scrollHeight,q:location.search},location.origin)}catch(e){}};
+  alto();try{new ResizeObserver(alto).observe(document.body)}catch(e){setInterval(alto,800)}
+}
 function render(){
   const sr=document.getElementById("srch").value.toLowerCase().trim();
   const br=document.getElementById("bF").value.toUpperCase();
@@ -4993,7 +5005,7 @@ function renderPricing(keepFocus){
 
 <script>
 // v89: control de versiones: si esta página no es la que espera el bot, avisa arriba qué falta subir.
-var VERSION_PAGINA = 65;
+var VERSION_PAGINA = 66;
 (function(){ try { fetch("https://bot-cianbox.matiasfrancois.workers.dev/api/version", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function(r){ return r.json(); }).then(function(v){
   if (window.top !== window.self) return; var esp = v && v["comparador"]; if (!esp || esp === VERSION_PAGINA) return;
   var d = document.createElement("div");
