@@ -561,6 +561,7 @@
         acciones.appendChild(el("button", { class: "btn", type: "button", style: "padding:5px 10px", text: "✅ Hecha", on: { click: async function(){ this.disabled = true; var j = await llamar("boton", { data: "pd:ok:" + a.rel }); if (j.error) { alert(j.error); this.disabled = false; return; } hecho("✅ cerrada"); } } }));
         var sr = selResp(a.resp); sr.addEventListener("change", async function(){ if (!this.value) return; var r = this.value; var j = await llamar("asignar", { tipo: "tarea", rel: a.rel, resp: r }); if (j.error) { alert(j.error); return; } hecho("👤 pasada a " + r); }); acciones.appendChild(sr);
       } else if (a && a.tipo === "cliente") {
+        if (x.id === "cobrar") acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:5px 10px;white-space:nowrap", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(a.id, a.nombre); } } }));
         var sc = selResp(a.resp); sc.addEventListener("change", async function(){ if (!this.value) return; var r = this.value; var j = await llamar("asignar", { tipo: "cliente", id: a.id, nombre: a.nombre, resp: r }); if (j.error) { alert(j.error); return; } a.resp = r; acciones.insertBefore(el("span", { class: "chip ok", text: "👤 " + r }), acciones.firstChild); CAMBIO = true; }); acciones.appendChild(sc);
       } else {
         var ma = /→ asignar (.+) a (\w+)\s*$/.exec(linea);
@@ -710,7 +711,7 @@
         var fd = el("input", { type: "date", title: "Recordar reclamar ese día", style: "padding:4px 6px;border:1px solid var(--line);border-radius:7px" });
         fd.addEventListener("change", async function(){ var v = this.value; if (!v) return; var r2 = await llamar("bot", { texto: "recordame " + x.nombre + " el " + v.slice(8, 10) + "/" + v.slice(5, 7) + ": reclamar pago" }); if (r2.error) { alert(r2.error); return; } x.fechaProx = v; x.proxima = "reclamar pago"; pintarC(); });
         var acc = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [
-          el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Mensaje", title: "Mensaje de cobro listo para mandar", on: { click: function(){ CUR = msgs; abrirLado("📲 " + x.nombre); var m = burbuja("📲 Mensaje de cobro · " + x.nombre, true); tocar(m, "ma:" + x.id + ":cobrar", { textContent: "Armando el mensaje…" }); } } }),
+          el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", title: "Estado de cuenta listo para copiar y pegar en WhatsApp", on: { click: function(){ estadoCuenta(x.id, x.nombre); } } }),
           el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "✍️ Anotar", title: "Anotar qué te dijo", on: { click: function(){ pedirTexto("✍️ " + x.nombre, "Ej.: paga el viernes la mitad", function(v){ return "contacté " + x.nombre + ": " + v; }); } } }),
           fd]);
         tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.nombre, on: { click: function(){ bot("ficha cliente " + x.nombre, "📇 " + x.nombre); } } })]), el("td", { class: "num", text: x.saldos.USD ? fmon("USD", x.saldos.USD) : "" }), el("td", { class: "num", text: x.saldos.ARS ? fmon("ARS", x.saldos.ARS) : "" }), el("td", null, [diasChip]), el("td", null, [sr]), el("td", null, [prox]), el("td", null, [acc])]));
@@ -856,7 +857,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 90;
+  var VERSION_PAGINA = 91;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -883,6 +884,19 @@
     a.appendChild(el("div", { style: "color:#8a6d1a;font-size:12.5px;margin-top:4px", text: "GitHub Pages tarda hasta 10 minutos en publicar: si recién lo subiste, esperá y recargá con Cmd+Shift+R." }));
     a.appendChild(el("button", { type: "button", text: "×", title: "Cerrar", on: { click: function(){ a.classList.add("oculto"); } } }));
     a.classList.remove("oculto");
+  }
+  // ===== v91: estado de cuenta listo para WhatsApp =====
+  // Se arma con los datos de Cianbox al momento: pendientes, pagos de 30 días y saldo (USD y pesos por separado).
+  async function estadoCuenta(id, nombre){
+    var pre = el("pre", { style: "white-space:pre-wrap;margin:0;font:14px/1.5 system-ui,-apple-system,sans-serif;background:#f6f8f6;border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:52vh;overflow:auto", text: "⏳ Armando el estado de cuenta desde Cianbox…" });
+    var ok = el("span", { class: "chip ok oculto", text: "✓ Copiado" });
+    var copiar = el("button", { class: "btn", type: "button", text: "📋 Copiar", disabled: true, on: { click: async function(){ try { await navigator.clipboard.writeText(pre.textContent); } catch (e) { var r = document.createRange(); r.selectNodeContents(pre); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); document.execCommand("copy"); } ok.classList.remove("oculto"); setTimeout(function(){ ok.classList.add("oculto"); }, 2000); } } });
+    var wa = el("button", { class: "btn sec", type: "button", text: "Abrir WhatsApp", disabled: true, title: "Abre WhatsApp con el texto: elegís el contacto ahí", on: { click: function(){ window.open("https://wa.me/?text=" + encodeURIComponent(pre.textContent), "_blank", "noopener"); } } });
+    modal([el("h2", { text: "📲 Estado de cuenta · " + nombre }), el("p", { class: "sub", text: "Listo para pegar en WhatsApp: las palabras entre asteriscos salen en negrita." }), pre,
+      el("div", { class: "pie" }, [ok, el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } }), wa, copiar])]);
+    var j = await llamar("estadocuenta", { id: id, nombre: nombre });
+    if (j.error) { pre.textContent = "⚠️ " + j.error; return; }
+    pre.textContent = j.texto; copiar.disabled = false; wa.disabled = false;
   }
   // ===== v90: RMA (garantías) =====
   var RMAF = { prov: "", texto: "", cerrados: false };
@@ -941,6 +955,13 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 91, fecha: "30/12/2026", titulo: "Estado de cuenta para WhatsApp", items: [
+      "📲 En 👥 Cobranza y en el aviso de Inicio «Deuda para reclamar», cada cliente tiene el botón «📲 Estado de cuenta».",
+      "El estado de cuenta muestra los comprobantes pendientes, los pagos de los últimos 30 días, lo que tiene a favor y el saldo a pagar, con dólares y pesos por separado.",
+      "📋 «Copiar» lo deja listo para pegar en WhatsApp, con negritas incluidas. «Abrir WhatsApp» abre el texto para que elijas el contacto.",
+      "En Telegram, el mensaje de cobro tiene el mismo formato.",
+      "⚖️ Del comparador se sacaron las solapas «Cuentas corrientes» y «Pedidos por salir». La deuda está en 👥 Cobranza y los pedidos en 🏠 Inicio."
+    ] },
     { v: 90, fecha: "30/12/2026", titulo: "RMA (garantías)", items: [
       "🔧 Nueva pantalla RMA (garantías), a cargo de José: lo abierto agrupado por proveedor, con los días que lleva y el estado de cada equipo.",
       "➕ Cargar RMA: un renglón por equipo, con el IMEI y la falla. El modelo, el cliente, el proveedor, el costo y el precio de venta salen solos de Cianbox.",
