@@ -773,6 +773,7 @@
     main.appendChild(el("div", { class: "barra" }, [selP, chk, txt,
       el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: cargarCompras } }),
       el("button", { class: "btn sec", type: "button", text: "🔗 Vincular artículos", on: { click: function(){ bot("vincular articulos", "🔗 Vincular artículos"); } } }),
+      el("button", { class: "btn sec", type: "button", text: "📲 Estado de cuenta proveedor", on: { click: function(){ estadoProv(); } } }),
       el("button", { class: "btn", type: "button", text: "📦 Nuevo pedido a proveedor", on: { click: function(){ enfocar("prov"); } } })]));
     main.appendChild(el("div", { id: "tablaC" }, [el("div", { class: "vacio", text: "⏳ Leyendo COMPRAS…" })]));
     main.appendChild(el("div", { id: "accionC", class: "accion oculto" }));
@@ -857,7 +858,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 92;
+  var VERSION_PAGINA = 93;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -903,6 +904,28 @@
       pre.textContent = j.texto; copiar.disabled = false; wa.disabled = false;
     }
     cargar();
+  }
+  // ===== v93: estado de cuenta con un proveedor (mismo formato que el de clientes) =====
+  async function estadoProv(idSel){
+    var pre = el("pre", { style: "white-space:pre-wrap;margin:0;font:14px/1.5 system-ui,-apple-system,sans-serif;background:#f6f8f6;border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:52vh;overflow:auto", text: "Elegí el proveedor." });
+    var ok = el("span", { class: "chip ok oculto", text: "✓ Copiado" });
+    var selP = el("select", { style: "padding:5px 8px;border:1px solid var(--line);border-radius:7px" }, [el("option", { value: "", text: "Elegí el proveedor…" })]);
+    var per = el("select", { style: "padding:5px 8px;border:1px solid var(--line);border-radius:7px" }, [["3", "Detalle de los últimos 3 días"], ["1", "Detalle solo de hoy"], ["7", "Detalle de 7 días"], ["15", "Detalle de 15 días"], ["30", "Detalle de 30 días"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    var copiar = el("button", { class: "btn", type: "button", text: "📋 Copiar", disabled: true, on: { click: async function(){ try { await navigator.clipboard.writeText(pre.textContent); } catch (e) { var r = document.createRange(); r.selectNodeContents(pre); var sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); document.execCommand("copy"); } ok.classList.remove("oculto"); setTimeout(function(){ ok.classList.add("oculto"); }, 2000); } } });
+    var wa = el("button", { class: "btn sec", type: "button", text: "Abrir WhatsApp", disabled: true, on: { click: function(){ window.open("https://wa.me/?text=" + encodeURIComponent(pre.textContent), "_blank", "noopener"); } } });
+    modal([el("h2", { text: "📲 Estado de cuenta con un proveedor" }), el("div", { class: "barra", style: "margin:0 0 8px" }, [selP, per]), el("p", { class: "sub", text: "Deuda anterior, compras con detalle, notas de crédito, pagos, notas de crédito a favor nuestro sin aplicar y total a pagar." }), pre,
+      el("div", { class: "pie" }, [ok, el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } }), wa, copiar])]);
+    var l = await llamar("estadoprov", {});
+    (l.lista || []).forEach(function(x){ var o = el("option", { value: String(x.id), text: x.nombre }); if (String(x.id) === String(idSel)) o.selected = true; selP.appendChild(o); });
+    async function cargar(){
+      if (!selP.value) return;
+      pre.textContent = "⏳ Armando el estado de cuenta desde Cianbox…"; copiar.disabled = true; wa.disabled = true;
+      var j = await llamar("estadoprov", { id: Number(selP.value), dias: Number(per.value) });
+      if (j.error) { pre.textContent = "⚠️ " + j.error; return; }
+      pre.textContent = j.texto; copiar.disabled = false; wa.disabled = false;
+    }
+    selP.addEventListener("change", cargar); per.addEventListener("change", cargar);
+    if (idSel) cargar();
   }
   // ===== v90: RMA (garantías) =====
   var RMAF = { prov: "", texto: "", cerrados: false };
@@ -962,6 +985,11 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 93, fecha: "30/12/2026", titulo: "Estado de cuenta con proveedores", items: [
+      "📲 En 📦 Compras está el botón «Estado de cuenta proveedor». Tiene el mismo formato que el de clientes: deuda anterior, compras con detalle, notas de crédito, pagos y total a pagar.",
+      "🧾 También muestra las notas de crédito a favor de Work Shop que el proveedor todavía no aplicó, para reclamarlas.",
+      "En Telegram: «estado de cuenta proveedor TOMY» (o «… TOMY 7 dias»)."
+    ] },
     { v: 92, fecha: "30/12/2026", titulo: "RMA y estado de cuenta, corregidos", items: [
       "🔧 Un RMA ya no se cierra con solo emitir las notas de crédito. Queda en «🧾 NC PENDIENTE» hasta que Cianbox muestre las dos aplicadas a un saldo: la del cliente y la del proveedor.",
       "⚠️ Si al cliente ya se le aplicó la nota de crédito y con el proveedor no se resolvió (o al revés), te llega un aviso todos los días hasta que se resuelva.",
