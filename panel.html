@@ -272,6 +272,20 @@
   function abrirLado(titulo){ $("ladoTit").textContent = titulo || "Bot"; $("lado").classList.remove("oculto"); }
   $("bCerrar").addEventListener("click", function(){ $("lado").classList.add("oculto"); });
   $("bBot").addEventListener("click", function(){ abrirLado("💬 Bot"); $("eLado").focus(); });
+  // v103: los resultados se muestran dentro de la pantalla, arriba de la lista, nunca en un panel desplegable.
+  // El panel del costado queda solo para «Hablar con el bot».
+  function resultadoInline(titulo){
+    var vieja = $("resIn"); if (vieja) vieja.remove();
+    var cuerpo = el("div", { class: "msgs", style: "max-height:none;overflow:visible;padding:0;background:transparent" });
+    var card = el("div", { id: "resIn", class: "tarjeta", style: "margin:0 0 14px;border-color:#2f5d46;padding:12px 14px" }, [
+      el("div", { style: "display:flex;align-items:center;gap:8px;margin-bottom:6px" }, [el("b", { text: titulo || "Resultado" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto;padding:2px 9px", text: "✕", title: "Cerrar", on: { click: function(){ card.remove(); } } })]), cuerpo]);
+    var kids = [].slice.call(main.children), ref = null;
+    for (var i = 0; i < kids.length; i++) { var k = kids[i]; if (k.tagName === "H2" || k.classList.contains("barra") || k.classList.contains("sub") || k.tagName === "P") continue; ref = k; break; }
+    if (ref) main.insertBefore(card, ref); else main.appendChild(card);
+    $("lado").classList.add("oculto");
+    try { card.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
+    return cuerpo;
+  }
   function burbuja(texto, yo){ var m = el("div", { class: "msg" + (yo ? " yo" : "") }, [el("div", { class: "burbuja", text: texto })]); CUR.appendChild(m); CUR.scrollTop = CUR.scrollHeight; return m; }
   function ponerBotones(m, filas){
     var v = m.querySelector(".botones"); if (v) v.remove();
@@ -298,7 +312,7 @@
   // La única excepción es «Hablar con el bot» (chat libre), que conserva la conversación.
   async function bot(texto, titulo, cont, chat){
     texto = String(texto || "").trim(); if (!texto || ocupado) return;
-    if (cont) CUR = cont; else { CUR = msgs; abrirLado(titulo || "💬 Bot"); }
+    if (cont) CUR = cont; else if (chat) { CUR = msgs; abrirLado(titulo || "💬 Bot"); } else CUR = resultadoInline(titulo);
     ocupado = true;
     if (chat) burbuja(texto, true); else CUR.innerHTML = "";
     var p = burbuja(chat ? "⏳ Pensando…" : "⏳ Procesando…"); p.firstChild.classList.add("pensando");
@@ -485,7 +499,7 @@
   }
   function vistaModulos(k){
     main.appendChild(el("h2", { text: MODULOS[k].t }));
-    main.appendChild(el("p", { class: "sub", text: "Cada opción abre el resultado al costado. Los borradores se confirman con sus botones, igual que en Telegram." }));
+    main.appendChild(el("p", { class: "sub", text: "Cada opción muestra el resultado acá mismo, arriba. Los borradores se confirman con sus botones, igual que en Telegram." }));
     var g = el("div", { class: "modulos" }); g.appendChild(tarjetaModulo(k)); main.appendChild(g);
   }
 
@@ -1223,7 +1237,7 @@
   }
   async function enviarRecepcion(modo, cant, cerrar, actualiza){
     var ids = Object.keys(SEL), filas = COMPRAS.filter(function(r){ return SEL[r.idFila]; });
-    abrirLado(modo === "ya" ? "📋 Recibir sin cargar" : modo === "auto" ? "✅ Recibir" : "✅ Recibir y cargar compra");
+    CUR = resultadoInline(modo === "ya" ? "📋 Recibido sin cargar" : modo === "auto" ? "✅ Recepción · " + filas[0].proveedor : "✅ Recibir y cargar compra");
     ocupado = true; var p = burbuja("⏳ Procesando " + ids.length + " filas de " + filas[0].proveedor + "…"); p.firstChild.classList.add("pensando");
     var j = await llamar("recibir", { ids: ids, modo: modo, cant: cant, cerrar: cerrar, actualiza: actualiza }); p.remove(); ocupado = false;
     if (j.error) { burbuja("⚠️ " + j.error); return; }
@@ -1241,7 +1255,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 102;
+  var VERSION_PAGINA = 103;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -1368,6 +1382,11 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 103, fecha: "30/12/2026", titulo: "Sin panel desplegable: los resultados aparecen en la misma pantalla", items: [
+      "🧭 Recibir compras, los módulos de Ventas, Precios y stock, Gestión y Caja ya no abren el panel del costado: el resultado aparece arriba, dentro de la misma pantalla, con un ✕ para cerrarlo.",
+      "✅ Los borradores (compras, pedidos) se confirman ahí mismo con sus botones.",
+      "💬 El panel del costado queda solo para «Hablar con el bot»."
+    ] },
     { v: 102, fecha: "30/12/2026", titulo: "Recibir: cuánto llegó y si se actualizan los costos", items: [
       "📥 Al tocar ✅ Recibir se abre la recepción: ponés cuántos llegaron de cada artículo.",
       "⚠️ Si llegó menos, elegís: «Dejar pendiente lo que falta» (la fila se parte y el resto sigue esperando) o «Dar por cerrado: no viene más» (la fila queda con lo que llegó).",
