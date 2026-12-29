@@ -321,12 +321,30 @@
   }
   $("fLado").addEventListener("submit", function(ev){ ev.preventDefault(); var t = $("eLado").value; $("eLado").value = ""; bot(t, null, null, true); });
   $("eLado").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("fLado").requestSubmit(); } });
-  $("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") { var t = this.value.trim(); if (!t) return; this.value = ""; if (/^(ficha|cliente|proveedor|deuda|pedido|a quien|qu[eé] tiene)/i.test(t)) bot(t, "🔎 " + t); else { irA("productos"); vistaProductos(t); } } });
+  $("buscar").addEventListener("keydown", function(ev){ if (ev.key === "Enter") { var t = this.value.trim(); if (!t) return; this.value = ""; var mc = /^(?:ficha\s+)?cliente\s+(.+)$/i.exec(t), mp = /^(?:ficha\s+)?proveedor\s+(.+)$/i.exec(t);
+      if (mc) verCliente({ nombre: mc[1] }); else if (mp) verProv({ nombre: mp[1] }); else if (/^(ficha|deuda|pedido|a quien|qu[eé] tiene)/i.test(t)) bot(t, "🔎 " + t); else { irA("productos"); vistaProductos(t); } } });
 
   // ===== Modal =====
   function modal(nodos){ var c = $("modalCuerpo"); c.innerHTML = ""; c.style.maxWidth = ""; nodos.forEach(function(n){ c.appendChild(n); }); $("modal").classList.remove("oculto"); }
   var CAMBIO = false;
-  function cerrarModal(){ $("modal").classList.add("oculto"); if (CAMBIO) { CAMBIO = false; if (vistaActual === "inicio") vistaInicio(false); } }
+  // v96: las fichas se abren una dentro de otra (cliente → artículo → proveedor) con «← Volver».
+  var PILA = [], FICHA = null;
+  function irFicha(fn){
+    var abierto = !$("modal").classList.contains("oculto");
+    if (!abierto) PILA = []; else if (FICHA) PILA.push(FICHA);
+    FICHA = fn; fn(); barraFicha();
+  }
+  function barraFicha(){
+    var c = $("modalCuerpo"); if (!c || c.querySelector(".barraFicha")) return;
+    var b = el("div", { class: "barraFicha", style: "display:flex;justify-content:space-between;gap:8px;margin:-4px 0 6px" }, [
+      PILA.length ? el("button", { class: "btn sec", type: "button", text: "← Volver", on: { click: function(){ var f = PILA.pop(); FICHA = f; f(); barraFicha(); } } }) : el("span"),
+      el("button", { class: "btn sec", type: "button", text: "✕ Cerrar", on: { click: cerrarModal } })]);
+    c.insertBefore(b, c.firstChild);
+  }
+  var verArticulo = function(o){ irFicha(function(){ fichaArticulo(o); }); };
+  var verCliente = function(o){ irFicha(function(){ fichaCliente(o); }); };
+  var verProv = function(o){ irFicha(function(){ fichaProv(o); }); };
+  function cerrarModal(){ PILA = []; FICHA = null; $("modal").classList.add("oculto"); if (CAMBIO) { CAMBIO = false; if (vistaActual === "inicio") vistaInicio(false); } }
   $("modal").addEventListener("click", function(ev){ if (ev.target === this) cerrarModal(); });
   function pedirTexto(titulo, ayuda, armar){
     var i = el("input", { placeholder: ayuda });
@@ -532,7 +550,7 @@
       var acciones = el("div", { style: "display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end" });
       var fila = el("div", { style: "display:flex;gap:10px;align-items:flex-start;padding:9px 14px" }, [el("pre", { style: "flex:1;margin:0;white-space:pre-wrap", text: b.x }), acciones]);
       var cont = el("div", { style: "border-bottom:1px solid var(--line)" }, [fila]);
-      if (b.prod) { var nomArt = String(b.x).replace(/^[^A-Za-z0-9ÁÉÍÓÚÑ]+/, "").split(" · ")[0].replace(/\s*[—:].*$/, "").trim(); if (nomArt) acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:4px 9px;white-space:nowrap", text: "🔎 Ver artículo", title: "Ficha completa: costo, proveedores, precio VIP, ventas y lo abierto", on: { click: function(){ fichaArticulo({ nombre: nomArt }); } } })); }
+      if (b.prod) { var nomArt = String(b.x).replace(/^[^A-Za-z0-9ÁÉÍÓÚÑ]+/, "").split(" · ")[0].replace(/\s*[—:].*$/, "").trim(); if (nomArt) acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:4px 9px;white-space:nowrap", text: "🔎 Ver artículo", title: "Ficha completa: costo, proveedores, precio VIP, ventas y lo abierto", on: { click: function(){ verArticulo({ nombre: nomArt }); } } })); }
       botones(acciones, fila, b, b.x, false);
       if (b.subs && b.subs.length) {
         var subs = el("div", { style: "padding:0 14px 8px 34px" }); fila._subs = subs;
@@ -619,8 +637,7 @@
     var z = el("div", null, [el("div", { class: "vacio", text: "⏳ Juntando Cianbox, comparador y compras de " + (o.nombre || "el artículo") + "…" })]);
     modal([z]); $("modalCuerpo").style.maxWidth = "1180px";
     var p = await llamar("producto", { id: o.id || 0, nombre: o.nombre || "" }); z.innerHTML = "";
-    if (p.error) { z.appendChild(el("h2", { text: "📱 " + (o.nombre || "") })); z.appendChild(el("div", { class: "vacio", text: "⚠️ " + p.error })); z.appendChild(el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } })])); return; }
-    z.appendChild(el("div", { style: "display:flex;justify-content:flex-end" }, [el("button", { class: "btn sec", type: "button", text: "✕ Cerrar", on: { click: cerrarModal } })]));
+    if (p.error) { z.appendChild(el("h2", { text: "📱 " + (o.nombre || "") })); z.appendChild(el("div", { class: "vacio", text: "⚠️ " + p.error })); return; }
     pintarFicha(p, z, o);
   }
   function tarjetaDecision(p, o){
@@ -789,7 +806,7 @@
           el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", title: "Estado de cuenta listo para copiar y pegar en WhatsApp", on: { click: function(){ estadoCuenta(x.id, x.nombre); } } }),
           el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "✍️ Anotar", title: "Anotar qué te dijo", on: { click: function(){ pedirTexto("✍️ " + x.nombre, "Ej.: paga el viernes la mitad", function(v){ return "contacté " + x.nombre + ": " + v; }); } } }),
           fd]);
-        tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: "▸ " + x.nombre, title: "Ver los comprobantes que forman el saldo", on: { click: function(){ verComprobantes(this, x); } } }), el("div", { style: "margin-top:4px" }, [ofi])]), el("td", { class: "num", text: x.saldos.USD ? fmon("USD", x.saldos.USD) : "" }), el("td", { class: "num", text: x.saldos.ARS ? fmon("ARS", x.saldos.ARS) : "" }), el("td", null, [diasChip]), el("td", null, [sr]), el("td", null, [prox]), el("td", null, [acc])]));
+        tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: "▸ " + x.nombre, title: "Ver los comprobantes que forman el saldo", on: { click: function(){ verComprobantes(this, x); } } }), " ", el("button", { class: "btn sec", type: "button", style: "padding:1px 7px;font-size:12px", text: "📇 Ficha", title: "Todo lo del cliente", on: { click: function(){ verCliente({ id: x.id, nombre: x.nombre }); } } }), el("div", { style: "margin-top:4px" }, [ofi])]), el("td", { class: "num", text: x.saldos.USD ? fmon("USD", x.saldos.USD) : "" }), el("td", { class: "num", text: x.saldos.ARS ? fmon("ARS", x.saldos.ARS) : "" }), el("td", null, [diasChip]), el("td", null, [sr]), el("td", null, [prox]), el("td", null, [acc])]));
       });
       zona.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Cliente", "Saldo USD", "Saldo ARS", "Desde", "Responsable", "Próxima acción", ""].map(function(h, k){ return el("th", { class: k === 1 || k === 2 ? "num" : "", text: h }); }))]), tb]));
     };
@@ -838,16 +855,16 @@
         var k = el("div", { class: "kpis" }); Object.keys(j.tot || {}).forEach(function(m){ var x = j.tot[m]; k.appendChild(el("div", { class: "kpi" }, [el("div", { class: "l", text: "A cobrar al entregar " + m }), el("div", { class: "v", text: fmon(m, x.cobrar) })])); if (x.pagado) k.appendChild(el("div", { class: "kpi" }, [el("div", { class: "l", text: "Ya pagado, falta entregar " + m }), el("div", { class: "v", text: fmon(m, x.pagado) })])); }); zona.appendChild(k);
         zona.appendChild(el("p", { class: "sub", text: "Pedidos sin facturar que todavía están en la oficina. Los aprobados y con pago parcial conviene cobrarlos antes de que salgan." }));
         cab = ["Cliente", "Pedido", "Fecha", "Días", "Estado", "Total", ""];
-        l.forEach(function(x){ tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.cliente, on: { click: function(){ bot("ficha cliente " + x.cliente, "📇 " + x.cliente); } } })]), el("td", { text: "Nº " + x.numero }), el("td", { text: ddmm(x.fecha) }), el("td", { class: "num" }, [el("span", { class: "chip " + (x.dias > 7 ? "rojo" : x.dias > 3 ? "amarillo" : "gris"), text: String(x.dias) })]), el("td", null, [el("span", { class: "chip " + (x.idEstado === 17 ? "ok" : x.idEstado === 12 ? "amarillo" : "gris"), text: x.estado })]), el("td", { class: "num", text: fmon(x.moneda, x.total) }), el("td", null, [x.idCliente ? el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(x.idCliente, x.cliente); } } }) : ""])])); });
+        l.forEach(function(x){ tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.cliente, on: { click: function(){ verCliente({ nombre: x.cliente }); } } })]), el("td", { text: "Nº " + x.numero }), el("td", { text: ddmm(x.fecha) }), el("td", { class: "num" }, [el("span", { class: "chip " + (x.dias > 7 ? "rojo" : x.dias > 3 ? "amarillo" : "gris"), text: String(x.dias) })]), el("td", null, [el("span", { class: "chip " + (x.idEstado === 17 ? "ok" : x.idEstado === 12 ? "amarillo" : "gris"), text: x.estado })]), el("td", { class: "num", text: fmon(x.moneda, x.total) }), el("td", null, [x.idCliente ? el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(x.idCliente, x.cliente); } } }) : ""])])); });
       } else if (tab === "promesas") {
         l = (j.filas || []).filter(function(x){ return !t || String(x.nombre).toUpperCase().indexOf(t) > -1; });
         cab = ["Cliente", "Promete pagar", "Monto", "Cargada", "Por", ""];
-        l.forEach(function(x){ var venc = x.fecha < j.hoy; tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.nombre, on: { click: function(){ bot("ficha cliente " + x.nombre, "📇 " + x.nombre); } } })]), el("td", null, [el("span", { class: "chip " + (venc ? "rojo" : x.fecha === j.hoy ? "amarillo" : "gris"), text: ddmm(x.fecha) + (venc ? " · vencida" : "") })]), el("td", { class: "num", text: x.monto ? (typeof x.monto === "object" ? fmon(x.monto.moneda || "USD", x.monto.monto || 0) : String(x.monto)) : "—" }), el("td", { text: ddmm(x.creada || "") }), el("td", { text: x.por || "" }), el("td", null, [el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(x.id, x.nombre); } } })])])); });
+        l.forEach(function(x){ var venc = x.fecha < j.hoy; tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.nombre, on: { click: function(){ verCliente({ nombre: x.nombre }); } } })]), el("td", null, [el("span", { class: "chip " + (venc ? "rojo" : x.fecha === j.hoy ? "amarillo" : "gris"), text: ddmm(x.fecha) + (venc ? " · vencida" : "") })]), el("td", { class: "num", text: x.monto ? (typeof x.monto === "object" ? fmon(x.monto.moneda || "USD", x.monto.monto || 0) : String(x.monto)) : "—" }), el("td", { text: ddmm(x.creada || "") }), el("td", { text: x.por || "" }), el("td", null, [el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(x.id, x.nombre); } } })])])); });
       } else {
         l = (j.filas || []).filter(function(x){ return !t || String(x.nombre).toUpperCase().indexOf(t) > -1; });
         zona.appendChild(el("p", { class: "sub", text: "Clientes que compraban seguido y hace más de 30 días que no compran." }));
         cab = ["Cliente", "Días sin comprar", "Responsable", ""];
-        l.forEach(function(x){ var sr = selResp(x.resp); sr.addEventListener("change", async function(){ if (!this.value) return; var r2 = await llamar("asignar", { tipo: "cliente", id: x.id, nombre: x.nombre, resp: this.value }); if (r2.error) alert(r2.error); }); tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.nombre, on: { click: function(){ bot("ficha cliente " + x.nombre, "📇 " + x.nombre); } } })]), el("td", { class: "num" }, [el("span", { class: "chip " + ((x.dias || 0) > 60 ? "rojo" : "amarillo"), text: String(x.dias || "—") })]), el("td", null, [sr]), el("td", null, [el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "🎯 Qué ofrecerle", on: { click: function(){ bot("ficha cliente " + x.nombre, "📇 " + x.nombre); } } })])])); });
+        l.forEach(function(x){ var sr = selResp(x.resp); sr.addEventListener("change", async function(){ if (!this.value) return; var r2 = await llamar("asignar", { tipo: "cliente", id: x.id, nombre: x.nombre, resp: this.value }); if (r2.error) alert(r2.error); }); tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: x.nombre, on: { click: function(){ verCliente({ nombre: x.nombre }); } } })]), el("td", { class: "num" }, [el("span", { class: "chip " + ((x.dias || 0) > 60 ? "rojo" : "amarillo"), text: String(x.dias || "—") })]), el("td", null, [sr]), el("td", null, [el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "🎯 Qué ofrecerle", on: { click: function(){ verCliente({ nombre: x.nombre }); } } })])])); });
       }
       if (!l.length) { zona.appendChild(el("div", { class: "vacio tarjeta", text: "✅ No hay nada en esta lista." })); return; }
       zona.appendChild(el("table", null, [el("thead", null, [el("tr", null, cab.map(function(h){ return el("th", { text: h }); }))]), tb]));
@@ -855,6 +872,57 @@
     fTxt.addEventListener("input", pintar); pintar();
   }
   // ===== v94: Situación financiera (solo dueños) =====
+  // ===== v96: fichas CRM =====
+  var MONS = ["USD", "ARS"], NOM_MON = { USD: "Dólares", ARS: "Pesos" };
+  function tablaF(cab, filas, numDesde){ if (!filas.length) return el("div", { class: "vacio", style: "padding:8px", text: "Nada." }); return el("table", { class: "mini" }, [el("thead", null, [el("tr", null, cab.map(function(h, k){ return el("th", { class: k >= numDesde ? "num" : "", text: h }); }))]), el("tbody", null, filas.map(function(f){ return el("tr", null, f.map(function(v, k){ return el("td", { class: k >= numDesde ? "num" : "" }, [v instanceof Node ? v : document.createTextNode(v == null ? "" : String(v))]); })); }))]); }
+  function lnk(txt, fn){ return el("button", { class: "link", type: "button", text: txt, on: { click: fn } }); }
+  function kpiMon(z, titulo, lineas){
+    var k = el("div", { class: "kpis", style: "margin:4px 0 10px" });
+    lineas.forEach(function(x){ k.appendChild(el("div", { class: "kpi" }, [el("div", { class: "l", text: x[0] }), el("div", { class: "v", style: x[2] ? "color:" + x[2] : "", text: x[1] })])); });
+    z.appendChild(el("div", { style: "font-weight:700;margin-top:6px", text: titulo })); z.appendChild(k);
+  }
+  function seccionF(z, t, nodo){ z.appendChild(el("div", { class: "tarjeta", style: "margin:0 0 12px" }, [el("h4", { style: "margin:0 0 6px", text: t }), nodo])); }
+  function histF(h){ return tablaF(["Fecha", "", "Qué", "Quién", "Monto"], (h || []).map(function(x){ return [ddmm(x.fecha) + (x.hora ? " " + x.hora : ""), x.icono, x.texto, x.quien, x.monto != null ? fmon(x.moneda || "USD", x.monto) : ""]; }), 4); }
+  async function fichaCliente(o){
+    var z = el("div", null, [el("div", { class: "vacio", text: "⏳ Juntando todo de " + (o.nombre || "el cliente") + "…" })]);
+    modal([z]); $("modalCuerpo").style.maxWidth = "1100px";
+    var j = await llamar("fichacliente", { id: o.id || 0, nombre: o.nombre || "" }); z.innerHTML = "";
+    if (j.error) { z.appendChild(el("h2", { text: "👤 " + (o.nombre || "") })); z.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); (j.opciones || []).forEach(function(x){ z.appendChild(el("div", null, [lnk("👤 " + x.nombre, function(){ verCliente({ id: x.id, nombre: x.nombre }); })])); }); return; }
+    z.appendChild(el("h2", { style: "margin:0 0 4px", text: "👤 " + j.nombre }));
+    var cab = el("div", { class: "barra", style: "align-items:center" }, [tipoChip({ id: j.id, nombre: j.nombre, tipo: j.tipo })]);
+    if (j.noCobrar) cab.appendChild(el("span", { class: "chip gris", text: "🚫 fuera de cobranza" }));
+    if (j.relacion) cab.appendChild(el("span", { class: "chip gris", text: "👤 " + (j.relacion.responsable || "sin responsable") + (j.relacion.fecha ? " · ⏰ " + ddmm(j.relacion.fecha) + " " + (j.relacion.accion || "") : "") }));
+    if (j.promesa) cab.appendChild(el("span", { class: "chip " + (j.promesa.fecha < j.hoy ? "rojo" : "amarillo"), text: "📅 prometió pagar el " + ddmm(j.promesa.fecha) + (j.promesa.monto ? " · " + fmon("USD", j.promesa.monto) : "") }));
+    z.appendChild(cab);
+    z.appendChild(el("div", { class: "barra" }, [
+      el("button", { class: "btn", type: "button", text: "📲 Estado de cuenta", on: { click: function(){ irFicha(function(){ estadoCuenta(j.id, j.nombre); }); } } }),
+      el("button", { class: "btn sec", type: "button", text: "👤 Nuevo pedido", on: { click: function(){ cerrarModal(); abrirVentana("cli", "pedido " + j.nombre + "\n"); } } })]));
+    MONS.forEach(function(m){ var x = j.saldo[m]; if (!x) return; kpiMon(z, NOM_MON[m], [["Debe", fmon(m, x.deuda)], ["A favor sin aplicar", fmon(m, x.favor)], ["Saldo", fmon(m, x.saldo), x.saldo > 0.009 ? "#b3261e" : "#1e7d3c"]]); });
+    if (!j.saldo.USD && !j.saldo.ARS) z.appendChild(el("div", { class: "chip ok", style: "margin:6px 0 12px;display:inline-block", text: "✅ No debe nada" }));
+    MONS.forEach(function(m){ var l = j.comprobantes.filter(function(c){ return c.moneda === m; }); if (!l.length) return; seccionF(z, "🧾 Comprobantes pendientes · " + NOM_MON[m], tablaF(["Fecha", "Comprobante", "Total", "Debe", "Días"], l.map(function(c){ return [ddmm(c.fecha), c.comp, fmon(m, c.total), fmon(m, c.saldo), el("span", { class: "chip " + (c.dias > 30 ? "rojo" : c.dias > 7 ? "amarillo" : "gris"), text: c.dias + " d" })]; }), 2)); });
+    MONS.forEach(function(m){ var l = j.compras180.productos.filter(function(x){ return x.moneda === m; }); if (!l.length) return; var t = j.compras180.total[m]; seccionF(z, "🛒 Lo que compra (180 días) · " + NOM_MON[m] + " · " + t.u + " u. · " + fmon(m, t.neto), tablaF(["Artículo", "Unid.", "Precio prom.", "Total"], l.map(function(x){ return [lnk(x.nombre, function(){ verArticulo({ id: x.id, nombre: x.nombre }); }), x.unidades, fmon(m, x.precio), fmon(m, x.neto)]; }), 1)); });
+    if (j.rma.length) seccionF(z, "🔧 RMA abiertos", tablaF(["Fecha", "Equipo", "IMEI", "Proveedor", "Estado"], j.rma.map(function(r){ return [r.fecha || "", lnk(r.modelo || "?", function(){ verArticulo({ nombre: r.modelo }); }), r.imei, r.proveedor ? lnk(r.proveedor, function(){ verProv({ nombre: r.proveedor }); }) : "", r.estado]; }), 9));
+    seccionF(z, "🕑 Últimos movimientos y contactos", histF(j.historial));
+  }
+  async function fichaProv(o){
+    var z = el("div", null, [el("div", { class: "vacio", text: "⏳ Juntando todo de " + (o.nombre || "el proveedor") + "…" })]);
+    modal([z]); $("modalCuerpo").style.maxWidth = "1100px";
+    var j = await llamar("fichaprov", { id: o.id || 0, nombre: o.nombre || "" }); z.innerHTML = "";
+    if (j.error) { z.appendChild(el("h2", { text: "🏪 " + (o.nombre || "") })); z.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    z.appendChild(el("h2", { style: "margin:0 0 4px", text: "🏪 " + j.nombre }));
+    z.appendChild(el("div", { class: "barra" }, [
+      el("button", { class: "btn", type: "button", text: "📲 Estado de cuenta", on: { click: function(){ irFicha(function(){ estadoProv(j.id); }); } } }),
+      el("button", { class: "btn sec", type: "button", text: "📦 Nuevo pedido", on: { click: function(){ cerrarModal(); abrirVentana("prov", "pedido a " + j.nombre + "\n"); } } })]));
+    MONS.forEach(function(m){ var x = j.saldo[m]; if (!x) return; kpiMon(z, NOM_MON[m], [["Le debemos", fmon(m, x.deuda)], ["A favor nuestro (N/C)", fmon(m, x.favor)], [x.saldo < 0 ? "Saldo a favor nuestro" : "Saldo a pagar", fmon(m, Math.abs(x.saldo)), x.saldo > 0.009 ? "#b3261e" : "#1e7d3c"]].concat(m === "USD" && j.porLlegarUSD ? [["Por llegar (COMPRAS)", fmon("USD", j.porLlegarUSD)]] : [])); });
+    if (!j.saldo.USD && j.porLlegarUSD) kpiMon(z, "Dólares", [["Por llegar (COMPRAS)", fmon("USD", j.porLlegarUSD)]]);
+    if (j.porLlegar.length) seccionF(z, "🚚 Por llegar (COMPRAS)", tablaF(["Pedido", "Artículo", "Cant.", "Costo", "Subtotal"], j.porLlegar.map(function(r){ return [el("span", { class: "chip " + (r.atrasado ? "rojo" : "gris"), text: r.fecha || "" }), lnk(r.articulo, function(){ verArticulo({ id: r.idProd || 0, nombre: r.articulo }); }), r.cantidad, fmon("USD", r.costo), fmon("USD", r.subtotal)]; }), 2));
+    MONS.forEach(function(m){ var l = j.comprobantes.filter(function(c){ return c.moneda === m; }); if (!l.length) return; seccionF(z, "🧾 Comprobantes pendientes · " + NOM_MON[m], tablaF(["Fecha", "Comprobante", "Tipo", "Total", "Pendiente", "Días"], l.map(function(c){ return [ddmm(c.fecha), c.comp, c.tipo, fmon(m, c.total), fmon(m, c.saldo), c.dias + " d"]; }), 3)); });
+    seccionF(z, "⚖️ En el comparador · " + j.comparador.enLista + " artículos en su lista · el más barato en " + j.comparador.mejor, tablaF(["Donde es el más barato", "Precio"], j.comparador.mejores.map(function(x){ return [lnk(x.nombre, function(){ verArticulo({ nombre: x.nombre }); }), fmon("USD", x.precio)]; }), 1));
+    if (j.compras90.length) seccionF(z, "🛒 Lo que le compramos (90 días)", tablaF(["Artículo", "Unid.", "Costo prom."], j.compras90.map(function(x){ return [lnk(x.nombre, function(){ verArticulo({ id: x.id, nombre: x.nombre }); }), x.unidades, fmon(x.moneda, x.costo)]; }), 1));
+    if (j.rma.length) seccionF(z, "🔧 RMA abiertos con este proveedor", tablaF(["Fecha", "Equipo", "IMEI", "Cliente", "Estado"], j.rma.map(function(r){ return [r.fecha || "", lnk(r.modelo || "?", function(){ verArticulo({ nombre: r.modelo }); }), r.imei, r.cliente ? lnk(r.cliente, function(){ verCliente({ nombre: r.cliente }); }) : "", r.estado]; }), 9));
+    seccionF(z, "🕑 Últimos movimientos", histF(j.historial));
+  }
+  // ===== Situación financiera: arriba dólares, abajo pesos. Todo se toca y abre la ficha. =====
   async function vistaFinanzas(refrescar){
     main.innerHTML = "";
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "📊 Situación financiera" }), el("span", { class: "sub", id: "finSub", style: "margin:0", text: "Leyendo Cianbox, la caja y COMPRAS…" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ vistaFinanzas(true); } } })]));
@@ -862,36 +930,57 @@
     var j = await llamar("finanzas", { refrescar: !!refrescar }); if (vistaActual !== "finanzas") return;
     zona.innerHTML = "";
     if (j.error) { zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
-    $("finSub").textContent = "Al " + ddmm(j.hoy) + (j.at ? " · calculado " + new Date(j.at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) : "") + " · USD y pesos por separado";
-    ["USD", "ARS"].forEach(function(m){
-      var lineas = [["💼 Caja", j.caja[m], 1], ["👥 Clientes con cuenta corriente", j.cobrar.cc[m], 1], ["🏢 Mercadería en la oficina sin pagar", j.cobrar.oficina[m], 1], ["❓ Clientes sin definir", j.cobrar.sinDefinir[m], 1], ["🏪 Deuda con proveedores", j.pagar.proveedores[m], -1], ["🚚 Compras por llegar", j.pagar.porLlegar[m] || 0, -1]];
-      if (lineas.every(function(x){ return !x[1]; })) return;
-      var card = el("div", { class: "tarjeta", style: "padding:14px 16px;margin-bottom:14px" }, [el("div", { style: "font-weight:700;margin-bottom:8px", text: m === "USD" ? "Dólares" : "Pesos" })]);
-      var t = el("table", { style: "margin:0" }), tb = el("tbody"); t.appendChild(tb);
-      lineas.forEach(function(x){ tb.appendChild(el("tr", null, [el("td", { text: x[0] }), el("td", { class: "num", style: "color:" + (x[2] < 0 ? "#b3261e" : "inherit"), text: (x[2] < 0 && x[1] ? "− " : "") + fmon(m, x[1] || 0) })])); });
+    $("finSub").textContent = "Al " + ddmm(j.hoy) + (j.at ? " · calculado " + new Date(j.at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) : "") + " · tocá cualquier renglón para ver el detalle";
+    var cli = j.clientes || [], provs = j.proveedores || [];
+    var abreCli = function(c){ return lnk(c.nombre, function(){ verCliente({ id: c.id, nombre: c.nombre }); }); };
+    var abreProv = function(x){ return lnk(x.nombre, function(){ verProv({ id: x.id || 0, nombre: x.nombre }); }); };
+    MONS.forEach(function(m){
+      var sec = el("div", { style: "margin:0 0 26px" });
+      sec.appendChild(el("h3", { style: "margin:4px 0 8px;font-size:20px", text: m === "USD" ? "💵 Dólares" : "💲 Pesos" }));
+      var clT = function(t){ return cli.filter(function(c){ return c.tipo === t && c[m] > 0.009; }).sort(function(a, b){ return b[m] - a[m]; }); };
+      var lineas = [
+        ["💼 Caja", j.caja[m], 1, function(){ irA("caja"); }],
+        ["👥 Clientes con cuenta corriente", j.cobrar.cc[m], 1, clT("cc")],
+        ["🏢 Mercadería en la oficina sin pagar", j.cobrar.oficina[m], 1, clT("sin")],
+        ["❓ Clientes sin definir", j.cobrar.sinDefinir[m], 1, clT("?")],
+        ["🏪 Deuda con proveedores", j.pagar.proveedores[m], -1, provs.filter(function(x){ return x.moneda === m && x.saldo > 0.009; })],
+        ["🚚 Compras por llegar", j.pagar.porLlegar[m], -1, m === "USD" ? (j.porLlegar || []).map(function(x){ return { nombre: x.nombre, saldo: x.USD, moneda: "USD" }; }) : []],
+      ];
+      var card = el("div", { class: "tarjeta", style: "padding:14px 16px;margin-bottom:12px" });
+      var tb = el("tbody"); card.appendChild(el("table", { style: "margin:0" }, [tb]));
+      lineas.forEach(function(x){
+        var lista = x[3], abre = typeof lista === "function", hay = abre || (lista && lista.length);
+        var tit = hay ? lnk((abre ? "" : "▸ ") + x[0], null) : el("span", { text: x[0] });
+        var tr = el("tr", null, [el("td", null, [tit]), el("td", { class: "num", style: "color:" + (x[2] < 0 && x[1] ? "#b3261e" : "inherit"), text: (x[2] < 0 && x[1] ? "− " : "") + fmon(m, x[1] || 0) })]);
+        tb.appendChild(tr);
+        if (!hay) return;
+        tit.addEventListener("click", function(){
+          if (abre) return lista();
+          var sig = tr.nextSibling; if (sig && sig.classList && sig.classList.contains("sub")) { sig.remove(); tit.textContent = "▸ " + x[0]; return; }
+          tit.textContent = "▾ " + x[0];
+          var esProv = x[2] < 0;
+          var filas = lista.map(function(c){ return el("tr", null, [el("td", { style: "padding-left:26px" }, [esProv ? abreProv(c) : abreCli(c)]), el("td", { class: "num", text: fmon(m, esProv ? c.saldo : c[m]) }), el("td", { class: "num sub", text: esProv ? "" : (c.dias != null ? c.dias + " días" : "") })]); });
+          tr.parentNode.insertBefore(el("tr", { class: "sub" }, [el("td", { colspan: "2", style: "background:#f6f8f6;padding:4px 0" }, [el("table", { style: "margin:0" }, [el("tbody", null, filas)])])]), tr.nextSibling);
+        });
+      });
       var p = j.posicion[m];
-      tb.appendChild(el("tr", { style: "font-weight:700;border-top:2px solid var(--ink)" }, [el("td", { text: "Posición neta" }), el("td", { class: "num", style: "color:" + (p < 0 ? "#b3261e" : "#1e7d3c"), text: fmon(m, p) })]));
-      card.appendChild(t);
-      var notas = [];
-      if (j.pagar.aFavorProveedores[m]) notas.push("Los proveedores nos deben " + fmon(m, j.pagar.aFavorProveedores[m]) + " en notas de crédito sin aplicar (no suman a la posición).");
-      if (m === "USD") notas.push("Compras por llegar = lo anotado en COMPRAS sin recibir, a su costo: si ya se pagó por adelantado, restarlo.");
-      notas.forEach(function(n){ card.appendChild(el("div", { class: "sub", style: "margin-top:6px", text: n })); });
-      zona.appendChild(card);
+      tb.appendChild(el("tr", { style: "font-weight:700;border-top:2px solid var(--ink)" }, [el("td", { text: "Posición neta en " + NOM_MON[m].toLowerCase() }), el("td", { class: "num", style: "font-size:18px;color:" + (p < 0 ? "#b3261e" : "#1e7d3c"), text: fmon(m, p) })]));
+      var fav = provs.filter(function(x){ return x.moneda === m && x.saldo < -0.009; });
+      if (fav.length) card.appendChild(el("div", { class: "sub", style: "margin-top:8px" }, ["🧾 Notas de crédito de proveedores sin aplicar (no suman): "].concat(fav.reduce(function(a, x, k){ if (k) a.push(" · "); a.push(abreProv(x)); a.push(" " + fmon(m, -x.saldo)); return a; }, []))));
+      if (m === "USD") card.appendChild(el("div", { class: "sub", style: "margin-top:6px", text: "Compras por llegar = lo anotado en COMPRAS sin recibir, a su costo: si ya se pagó por adelantado, restarlo." }));
+      sec.appendChild(card);
+      // A quién apurar en esta moneda
+      var deud = cli.filter(function(c){ return c[m] > 0.009; }).sort(function(a, b){ return b[m] - a[m]; });
+      if (deud.length) {
+        sec.appendChild(el("div", { style: "font-weight:700;margin:4px 0 6px", text: "👥 A quién apurar · " + NOM_MON[m] }));
+        sec.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Cliente", "Tipo", "Debe", "Días", "Qué hacer"].map(function(h, k){ return el("th", { class: k === 2 || k === 3 ? "num" : "", text: h }); }))]), el("tbody", null, deud.map(function(c){ return el("tr", null, [el("td", null, [abreCli(c)]), el("td", null, [tipoChip(c)]), el("td", { class: "num", text: fmon(m, c[m]) }), el("td", { class: "num", text: c.dias != null ? String(c.dias) : "" }), el("td", null, [el("span", { class: "chip " + (c.tipo === "sin" ? "rojo" : c.tipo === "cc" ? "gris" : "amarillo"), text: c.accion })])]); }))]));
+      }
+      var pm = provs.filter(function(x){ return x.moneda === m; });
+      if (pm.length) sec.appendChild(el("div", { class: "tarjeta", style: "padding:12px 14px;margin-top:12px" }, [el("b", { text: "🏪 Cuenta con proveedores · " + NOM_MON[m] }), el("table", { style: "margin-top:6px" }, [el("tbody", null, pm.map(function(x){ return el("tr", null, [el("td", null, [abreProv(x)]), el("td", { class: "num", style: "color:" + (x.saldo < 0 ? "#1e7d3c" : "inherit"), text: x.saldo < 0 ? "a favor " + fmon(m, -x.saldo) : fmon(m, x.saldo) })]); }))])]));
+      if (m === "USD" && (j.porLlegar || []).length) sec.appendChild(el("div", { class: "tarjeta", style: "padding:12px 14px;margin-top:12px" }, [el("b", { text: "🚚 Compras por llegar (COMPRAS)" }), el("table", { style: "margin-top:6px" }, [el("tbody", null, j.porLlegar.map(function(x){ return el("tr", null, [el("td", null, [abreProv(x)]), el("td", { class: "num", text: fmon("USD", x.USD) })]); }))])]));
+      if (m === "ARS" && lineas.every(function(x){ return !x[1]; })) { sec.innerHTML = ""; sec.appendChild(el("h3", { style: "margin:4px 0 8px;font-size:20px", text: "💲 Pesos" })); sec.appendChild(el("div", { class: "vacio", text: "Sin saldos en pesos." })); }
+      zona.appendChild(sec);
     });
-    // A quién apurar: deuda en cuenta corriente y pedidos en la oficina, por cliente
-    zona.appendChild(el("h3", { text: "👥 A quién apurar" }));
-    zona.appendChild(el("p", { class: "sub", text: "Con cuenta corriente: reclamar para que achique la deuda. Sin cuenta corriente: la mercadería está en la oficina, cobrar antes de entregar (si ya salió, salió sin pagar)." }));
-    var tb2 = el("tbody");
-    (j.clientes || []).forEach(function(c){ tb2.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: c.nombre, on: { click: function(){ estadoCuenta(c.id, c.nombre); } } })]), el("td", null, [tipoChip(c)]), el("td", { class: "num", text: c.USD ? fmon("USD", c.USD) : "" }), el("td", { class: "num", text: c.ARS ? fmon("ARS", c.ARS) : "" }), el("td", { class: "num", text: c.dias == null ? "" : String(c.dias) }), el("td", null, [el("span", { class: "chip " + (c.tipo === "sin" ? "rojo" : c.tipo === "?" ? "amarillo" : "gris"), text: c.accion })])])); });
-    zona.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Cliente", "Tipo", "USD", "Pesos", "Días", "Qué hacer"].map(function(h, k){ return el("th", { class: k > 1 && k < 5 ? "num" : "", text: h }); }))]), tb2]));
-    // Proveedores y compras por llegar
-    var dos = el("div", { style: "display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-top:14px" });
-    var tp = el("tbody"); (j.proveedores || []).forEach(function(x){ tp.appendChild(el("tr", null, [el("td", { text: x.nombre }), el("td", { class: "num", style: "color:" + (x.saldo < 0 ? "#1e7d3c" : "inherit"), text: x.saldo < 0 ? "a favor " + fmon(x.moneda, -x.saldo) : fmon(x.moneda, x.saldo) }), el("td", null, [el("button", { class: "btn sec", type: "button", style: "padding:3px 8px", text: "📲", title: "Estado de cuenta", on: { click: function(){ var e = (window.__provsCC || {})[x.nombre]; estadoProv(e); } } })])])); });
-    var tl = el("tbody"); (j.porLlegar || []).forEach(function(x){ tl.appendChild(el("tr", null, [el("td", { text: x.nombre }), el("td", { class: "num", text: fmon("USD", x.USD) })])); });
-    dos.appendChild(el("div", { class: "tarjeta", style: "padding:12px 14px" }, [el("b", { text: "🏪 Cuenta con proveedores" }), el("table", { style: "margin-top:6px" }, [tp])]));
-    dos.appendChild(el("div", { class: "tarjeta", style: "padding:12px 14px" }, [el("b", { text: "🚚 Compras por llegar (COMPRAS)" }), el("table", { style: "margin-top:6px" }, [tl])]));
-    zona.appendChild(dos);
-    llamar("estadoprov", {}).then(function(r){ window.__provsCC = {}; (r.lista || []).forEach(function(p){ window.__provsCC[p.nombre] = p.id; }); });
   }
   // ===== Caja: saldos y movimientos a la vista =====
   var isoHoy = function(d){ d = d || new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
@@ -988,13 +1077,13 @@
       var todas = l.filter(function(r){ return r.idFila && !r.yaCargada; });
       var cg = el("input", { type: "checkbox", title: "Marcar todo " + pv, on: { change: function(){ var on = this.checked; Object.keys(SEL).forEach(function(id){ var r = COMPRAS.find(function(x){ return x.idFila === id; }); if (r && r.proveedor !== pv) delete SEL[id]; }); todas.forEach(function(r){ if (on) SEL[r.idFila] = 1; else delete SEL[r.idFila]; }); pintar(); } } });
       cg.checked = todas.length > 0 && todas.every(function(r){ return SEL[r.idFila]; });
-      tb.appendChild(el("tr", { class: "grupo" }, [el("td", null, [cg]), el("td", { colspan: "4" }, [el("button", { class: "link", type: "button", text: "🏪 " + pv, on: { click: function(){ bot("ficha proveedor " + pv, "📇 " + pv); } } }), "  · " + l.length + (l.length === 1 ? " renglón · " : " renglones · ") + u + " u."]), el("td", { class: "num", text: usd(tot) }), el("td", { colspan: "5" })]));
+      tb.appendChild(el("tr", { class: "grupo" }, [el("td", null, [cg]), el("td", { colspan: "4" }, [el("button", { class: "link", type: "button", text: "🏪 " + pv, on: { click: function(){ verProv({ nombre: pv }); } } }), "  · " + l.length + (l.length === 1 ? " renglón · " : " renglones · ") + u + " u."]), el("td", { class: "num", text: usd(tot) }), el("td", { colspan: "5" })]));
       l.forEach(function(r){
         var c = el("input", { type: "checkbox", on: { change: function(){ if (this.checked) { Object.keys(SEL).forEach(function(id){ var x = COMPRAS.find(function(y){ return y.idFila === id; }); if (x && x.proveedor !== r.proveedor) delete SEL[id]; }); SEL[r.idFila] = 1; } else delete SEL[r.idFila]; pintar(); } } });
         c.checked = !!SEL[r.idFila]; if (!r.idFila || r.yaCargada) c.disabled = true;
         var llega = r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + (r.llega || "") }) : r.llega ? el("span", { class: "chip ok", text: r.llega }) : el("span", { class: "chip gris", text: "sin fecha" });
         var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.idProd ? el("span", { class: "chip ok", text: "✓ vinculado" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
-        tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ fichaArticulo({ id: r.idProd || 0, nombre: String(r.articulo).replace(/^[\s:;.,-]+/, ""), fila: r }); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
+        tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ verArticulo({ id: r.idProd || 0, nombre: String(r.articulo).replace(/^[\s:;.,-]+/, ""), fila: r }); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
       });
     });
     zona.appendChild(tabla); acciones();
@@ -1031,7 +1120,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 95;
+  var VERSION_PAGINA = 96;
   async function revisarVersiones(){
     var avisos = [];
     try {
@@ -1147,8 +1236,8 @@
           var gchip = r.garantia === "no_nuestro" ? el("span", { class: "chip rojo", text: "no es nuestro" }) : r.garantia === "vencida" ? el("span", { class: "chip amarillo", text: "sin garantía" }) : null;
           var d = r.dias == null ? "" : String(r.dias);
           tb.appendChild(el("tr", null, [el("td", { text: r.fecha || "" }), el("td", { class: "num" }, [el("span", { class: "chip " + ((/^RECIBIDO/i.test(r.estado || "RECIBIDO") && r.dias > 3) || (/^ENVIADO/i.test(r.estado) && r.dias > 20) ? "rojo" : "gris"), text: d })]),
-            el("td", null, [el("button", { class: "link", type: "button", text: r.imei, title: "Ver en Cianbox", on: { click: function(){ fichaArticulo({ nombre: r.modelo }); } } })]), el("td", null, [document.createTextNode(r.modelo || "?"), gchip ? el("div", null, [gchip]) : ""]),
-            el("td", null, [el("button", { class: "link", type: "button", text: r.cliente || "?", on: { click: function(){ bot("ficha cliente " + r.cliente, "📇 " + r.cliente); } } })]), el("td", { style: "max-width:240px", text: r.falla || "" }), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "" }),
+            el("td", null, [el("button", { class: "link", type: "button", text: r.imei, title: "Ver en Cianbox", on: { click: function(){ verArticulo({ nombre: r.modelo }); } } })]), el("td", null, [document.createTextNode(r.modelo || "?"), gchip ? el("div", null, [gchip]) : ""]),
+            el("td", null, [el("button", { class: "link", type: "button", text: r.cliente || "?", on: { click: function(){ verCliente({ nombre: r.cliente }); } } })]), el("td", { style: "max-width:240px", text: r.falla || "" }), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "" }),
             el("td", null, [sel]), el("td", { style: "font-size:12.5px;color:var(--muted)", text: r.nc || "" }), el("td", null, [obs])]));
         });
       });
@@ -1158,6 +1247,14 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 96, fecha: "30/12/2026", titulo: "Fichas de cliente y proveedor · Situación financiera por moneda", items: [
+      "📊 Situación financiera: arriba todo en dólares (posición, a quién apurar, proveedores y compras por llegar) y abajo todo en pesos.",
+      "▸ Cada renglón se despliega: tocá «Clientes con cuenta corriente», «Mercadería en la oficina» o «Deuda con proveedores» y ves quiénes son.",
+      "👤 Tocar cualquier cliente abre su ficha: saldo en dólares y en pesos, comprobantes pendientes, si tiene cuenta corriente, responsable, promesa de pago, lo que compra, RMA abiertos y últimos movimientos.",
+      "🏪 Tocar cualquier proveedor abre su ficha: lo que le debemos y las N/C a favor, lo que viene en camino, comprobantes pendientes, en qué es el más barato del comparador, lo que le compramos y sus RMA.",
+      "🔗 Todo está enlazado: desde un cliente tocás un artículo, desde el artículo un proveedor, y con «← Volver» regresás.",
+      "🔎 En el buscador de arriba, «cliente NOMBRE» o «proveedor NOMBRE» abren la ficha directamente. En Compras, RMA y Cobranza los nombres también abren la ficha."
+    ] },
     { v: 95, fecha: "30/12/2026", titulo: "Ficha completa del artículo para decidir el precio", items: [
       "📱 Tocar un artículo en 📦 Compras, 🔧 RMA o 🏠 Inicio (botón 🔎 Ver artículo) abre siempre la misma ficha completa, sin la pantalla del bot.",
       "💲 Arriba de todo, «Para decidir el precio de venta»: costo de Cianbox, última compra, lo que viene en camino, lo más barato del comparador hoy, el precio VIP actual, el mínimo y precios sugeridos.",
