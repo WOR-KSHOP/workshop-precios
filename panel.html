@@ -253,7 +253,8 @@
 
   // ===== Modal =====
   function modal(nodos){ var c = $("modalCuerpo"); c.innerHTML = ""; nodos.forEach(function(n){ c.appendChild(n); }); $("modal").classList.remove("oculto"); }
-  function cerrarModal(){ $("modal").classList.add("oculto"); }
+  var CAMBIO = false;
+  function cerrarModal(){ $("modal").classList.add("oculto"); if (CAMBIO) { CAMBIO = false; if (vistaActual === "inicio") vistaInicio(false); } }
   $("modal").addEventListener("click", function(ev){ if (ev.target === this) cerrarModal(); });
   function pedirTexto(titulo, ayuda, armar){
     var i = el("input", { placeholder: ayuda });
@@ -383,8 +384,20 @@
   }
   function detalleAlerta(x){
     var nodos = [el("h2", { text: x.titulo }), el("p", { class: "sub", text: x.resumen || "" })];
-    var l = x.lineas || [];
-    nodos.push(el("div", { class: "tarjeta", style: "max-height:50vh;overflow:auto" }, [el("pre", { text: l.length ? l.join("\n") : "No hay nada para mostrar." })]));
+    var l = x.lineas || [], hs = x.hs || [];
+    var caja = el("div", { class: "tarjeta", style: "max-height:52vh;overflow:auto;padding:4px 0" });
+    if (!l.length) caja.appendChild(el("div", { class: "vacio", text: "No hay nada pendiente acá." }));
+    l.forEach(function(linea, k){
+      var fila = el("div", { style: "display:flex;gap:10px;align-items:flex-start;padding:8px 14px;border-bottom:1px solid var(--line)" }, [el("pre", { style: "flex:1;margin:0", text: linea })]);
+      if (hs[k] && x.id !== "caja") fila.appendChild(el("button", { class: "btn sec", type: "button", style: "white-space:nowrap;padding:5px 10px", text: "✓ Resuelto", title: "Lo saca de la lista para todos. Si el dato cambia, vuelve a aparecer.", on: { click: async function(){ this.disabled = true; var j = await llamar("ocultar", { h: hs[k], sec: x.id, linea: linea }); if (j.error) { alert(j.error); this.disabled = false; return; } fila.style.opacity = ".35"; this.textContent = "✓ Oculto"; CAMBIO = true; } } }));
+      caja.appendChild(fila);
+    });
+    nodos.push(caja);
+    if (x.ocultos && x.ocultos.length) {
+      var oc = el("details", { style: "margin-top:10px" }, [el("summary", { text: "Ocultos por resueltos: " + x.ocultos.length })]);
+      x.ocultos.forEach(function(o){ var f = el("div", { style: "display:flex;gap:10px;align-items:flex-start;padding:6px 0;color:var(--muted)" }, [el("pre", { style: "flex:1;margin:0", text: o.linea + "\n· marcado por " + (o.quien || "?") + " el " + (o.fecha || "") })]); f.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "Mostrar de nuevo", on: { click: async function(){ this.disabled = true; await llamar("mostrar", { h: o.h, sec: x.id, linea: o.linea }); f.remove(); CAMBIO = true; } } })); oc.appendChild(f); });
+      nodos.push(oc);
+    }
     var pie = el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cerrar", on: { click: cerrarModal } })]);
     if (/prov_atras|sin_cargar|llegan/.test(x.id)) pie.appendChild(el("button", { class: "btn", type: "button", text: "📦 Ir a Compras", on: { click: function(){ cerrarModal(); irA("compras"); } } }));
     if (x.comando && !/MODELO/.test(x.comando)) pie.appendChild(el("button", { class: "btn", type: "button", text: "Abrir en el bot", on: { click: function(){ cerrarModal(); bot(x.comando, x.titulo); } } }));
