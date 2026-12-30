@@ -774,7 +774,13 @@
     var j = await llamar("cargalista", { op: "provs" });
     sel.innerHTML = "";
     sel.appendChild(el("option", { value: "", text: j.error ? "⚠️ " + j.error : "Elegí el proveedor…" }));
-    (j.provs || []).forEach(function(n){ sel.appendChild(el("option", { value: n, text: n })); });
+    var fe = j.fechas || {}, hoyF = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    var dd = function(f){ return Math.round((Date.parse(hoyF + "T12:00:00Z") - Date.parse(f + "T12:00:00Z")) / 864e5); };
+    (j.provs || []).forEach(function(n){ var f = fe[n]; sel.appendChild(el("option", { value: n, text: n + (f ? " · lista del " + fcorta(f.ultima).slice(0, 5) + (dd(f.ultima) ? " (hace " + dd(f.ultima) + " d)" : " (hoy)") : "") })); });
+    // v126: cuándo se actualizó por última vez cada lista (ordenado de la más vieja a la más nueva).
+    var ord = (j.provs || []).filter(function(n){ return fe[n]; }).sort(function(a, b){ return fe[a].ultima < fe[b].ultima ? -1 : 1; });
+    if (ord.length) cont.appendChild(el("details", { style: "margin-top:10px" }, [el("summary", { style: "cursor:pointer", text: "📅 Última actualización de cada lista" }),
+      el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px" }, ord.map(function(n){ var d = dd(fe[n].ultima); return el("span", { class: "chip " + (d >= 5 ? "rojo" : d >= 2 ? "amarillo" : "ok"), text: n + " · " + (d ? fcorta(fe[n].ultima).slice(0, 5) + " (" + d + " d)" : "hoy") }); }))]));
   }
   function vistaEmbebida(src){
     try { localStorage.setItem("ws_ses", ses.token); localStorage.setItem("ws_ses_nombre", ses.nombre || ""); } catch (e) {}
@@ -822,9 +828,22 @@
     c.appendChild(el("div", { style: "display:flex;gap:14px;align-items:flex-start" }, [izq, der]));
     var chips = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px" });
     if (vip != null) chips.appendChild(el("span", { style: "background:#111827;color:#fff;border-radius:8px;padding:7px 12px;font-weight:700", text: "VIP u$" + vip + " lista" }));
-    provs.forEach(function(x, k){ chips.appendChild(el("button", { type: "button", title: "Pedirle a " + x.proveedor + (x.como && x.como !== nomPl ? " · en su lista: " + x.como : ""), style: "cursor:pointer;border-radius:8px;padding:7px 12px;font-weight:700;border:1px solid " + (k === 0 ? "#8fd19e;background:#e9f7ec;color:#1e7d3c" : "var(--line);background:#fff;color:var(--ink)"), text: x.proveedor + " u$" + x.precio, on: { click: function(){ abrirVentana("prov", "pedido a " + x.proveedor + "\n1 " + nomPl + " " + x.precio); } } })); });
+    // v126: al lado del precio, si subió o bajó en el último mes y de qué fecha es la lista.
+    var tend = function(x){ if (!x.antes) return ""; var d = x.antes.dif; return d < 0 ? " ▼" + Math.abs(d) : " ▲" + d; };
+    var fl = function(x){ return x.lista ? " · " + fcorta(x.lista).slice(0, 5) : ""; };
+    var titH = function(x){ return (x.hist && x.hist.length > 1 ? " · Historial: " + x.hist.map(function(h){ return fcorta(h.f).slice(0, 5) + " u$" + h.p; }).join(" → ") : "") + (x.lista ? " · Lista del " + fcorta(x.lista) + (x.diasLista ? " (hace " + x.diasLista + " días)" : " (hoy)") : ""); };
+    provs.forEach(function(x, k){ chips.appendChild(el("button", { type: "button", title: "Pedirle a " + x.proveedor + (x.como && x.como !== nomPl ? " · en su lista: " + x.como : "") + titH(x), style: "cursor:pointer;border-radius:8px;padding:7px 12px;font-weight:700;border:1px solid " + (k === 0 ? "#8fd19e;background:#e9f7ec;color:#1e7d3c" : "var(--line);background:#fff;color:var(--ink)"), on: { click: function(){ abrirVentana("prov", "pedido a " + x.proveedor + "\n1 " + nomPl + " " + x.precio); } } }, [document.createTextNode(x.proveedor + " u$" + x.precio), x.antes ? el("span", { style: "margin-left:4px;font-size:12px;color:" + (x.antes.dif < 0 ? "#1e7d3c" : "#b3261e"), text: tend(x) }) : "", el("span", { style: "margin-left:4px;font-weight:400;font-size:11px;color:" + (x.diasLista > 4 ? "#b3261e" : "var(--muted)"), text: fl(x) })])); });
     if (!provs.length) chips.appendChild(el("span", { class: "chip gris", text: "Ningún proveedor lo tiene en lista hoy" }));
     c.appendChild(chips);
+    var conH = provs.filter(function(x){ return x.hist && x.hist.length; });
+    if (conH.length) {
+      var tH = el("table", { class: "mini", style: "margin-top:4px" }, [el("thead", null, [el("tr", null, ["Proveedor", "Lista del", "Hace ~30 días", "Hoy", "Cambio", "Movimientos"].map(function(h){ return el("th", { text: h }); }))])]);
+      var tbH = el("tbody"); tH.appendChild(tbH);
+      conH.forEach(function(x){ var a = x.antes; tbH.appendChild(el("tr", null, [el("td", { text: x.proveedor }), el("td", { text: x.lista ? fcorta(x.lista) : "—" }), el("td", { text: a ? "u$" + a.p + " (" + fcorta(a.f).slice(0, 5) + ")" : "igual" }), el("td", { text: "u$" + x.precio }),
+        el("td", { style: "font-weight:700;color:" + (!a ? "var(--muted)" : a.dif < 0 ? "#1e7d3c" : "#b3261e"), text: !a ? "=" : (a.dif < 0 ? "▼ " : "▲ ") + "u$" + Math.abs(a.dif) + " (" + (a.dif > 0 ? "+" : "") + Math.round(a.dif / a.p * 1000) / 10 + "%)" }),
+        el("td", { style: "font-size:12px;color:var(--muted)", text: x.hist.length > 1 ? x.hist.map(function(h){ return fcorta(h.f).slice(0, 5) + " " + h.p; }).join(" → ") : "sin cambios" })])); });
+      c.appendChild(el("details", { style: "margin:2px 0 8px" }, [el("summary", { style: "cursor:pointer;font-size:13px", text: "📈 Historial de precios de los proveedores (último mes, desde " + fcorta(conH.map(function(x){ return x.desde; }).sort()[0]) + ")" }), tH]));
+    }
     var uc = d.ultimaCompra, uv = d.ventas && d.ventas.ultimo, cst = p.costo;
     var box = el("div", { style: "background:#f6f8f6;border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:28px;flex-wrap:wrap;font-size:14px" });
     box.appendChild(el("div", null, [el("b", { text: "Últ. compra " }), uc ? "u$" + uc.costo + " · " + fcorta(uc.fecha) + " · " + uc.proveedor : "—"]));
@@ -1678,7 +1697,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 124;
+  var VERSION_PAGINA = 126;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1880,6 +1899,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 126, fecha: "30/12/2026", titulo: "📈 Historial de precios de los proveedores (último mes)", items: [
+      "📅 Cada vez que se carga una lista (desde el panel o el bot) queda guardada con la fecha de carga. También se guarda una foto todos los días a las 18:45, por si alguien la cargó a mano en la planilla.",
+      "📈 En la ficha de un artículo, cada proveedor muestra ▲ o ▼ si subió o bajó en el último mes y la fecha de su lista. Abajo, «Historial de precios» trae la tabla: precio de hace ~30 días, hoy, cuánto cambió y cada movimiento.",
+      "🗓️ En 📥 Cargar lista de proveedor, al elegir el proveedor ves de qué fecha es su lista, y «Última actualización de cada lista» muestra cuáles están viejas.",
+      "ℹ️ El historial arranca hoy: la comparación se va completando con los días (a los 30 días ya tenés el mes entero)."
+    ] },
     { v: 124, fecha: "30/12/2026", titulo: "🧾 NC desde RMA · 📋 Menú nuevo · 🗑 Borrar pedidos · compras repetidas", items: [
       "🧾 En 🔧 RMA, cada equipo tiene «NC al cliente» y «NC del proveedor». Muestra a qué factura se asocia y el importe (lo podés cambiar), y la hace en Cianbox siempre en cuenta corriente. Por defecto no mueve stock.",
       "🔎 Si la nota de crédito se hizo directo en Cianbox, el panel la levanta igual al revisar (🔎 Revisar en Cianbox o la revisión diaria) y el botón desaparece.",
