@@ -1221,7 +1221,7 @@
             bB.disabled = true; bB.textContent = "⏳ Borrando…";
             var r = await llamar("pedidoborrar", { id: p.id });
             if (r.error) { bB.disabled = false; bB.textContent = "🗑 Borrar pedido"; toast("⛔ " + r.error); return; }
-            toast("🗑 Pedido Nº " + p.numero + " dado de baja en Cianbox"); vistaCiclo(true);
+            toast("🗑 Pedido Nº " + p.numero + (r.estado ? " anulado en Cianbox (pasó al estado " + r.estado + ")" : " dado de baja en Cianbox")); vistaCiclo(true);
           });
           bot2.appendChild(bB); }
         if (p.etapa !== "salio") bot2.appendChild(el("span", { style: "margin-left:auto;display:flex;gap:6px;align-items:center" }, [el("span", { class: "sub", style: "margin:0", text: "Pedido de" }), selD]));
@@ -1697,7 +1697,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 126;
+  var VERSION_PAGINA = 127;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1899,6 +1899,10 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 127, fecha: "30/12/2026", titulo: "🛠️ Arreglos: cargar compras y borrar pedidos", items: [
+      "🛠️ El panel ya no dice «La carga de compras no está habilitada» al dueño o al equipo cuando hay varias pantallas abiertas a la vez.",
+      "🗑 Como la API de Cianbox no deja borrar pedidos, «Borrar pedido» los pasa al estado ANULADO (lo crea solo la primera vez). Salen de Pedidos en curso y quedan registrados."
+    ] },
     { v: 126, fecha: "30/12/2026", titulo: "📈 Historial de precios de los proveedores (último mes)", items: [
       "📅 Cada vez que se carga una lista (desde el panel o el bot) queda guardada con la fecha de carga. También se guarda una foto todos los días a las 18:45, por si alguien la cargó a mano en la planilla.",
       "📈 En la ficha de un artículo, cada proveedor muestra ▲ o ▼ si subió o bajó en el último mes y la fecha de su lista. Abajo, «Historial de precios» trae la tabla: precio de hace ~30 días, hoy, cuánto cambió y cada movimiento.",
