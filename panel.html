@@ -234,17 +234,18 @@
   </header>
   <div id="navFondo"></div>
   <nav id="nav">
+    <button data-vista="ciclo">🔄 Pedidos en curso</button>
+    <button data-vista="compras">📦 Compras</button>
+    <button data-vista="tesoreria">💼 Caja</button>
+    <button data-vista="rma">🔧 RMA (garantías)</button>
+    <button data-vista="logistica">🏍️ Logística</button>
+    <div class="sep"></div>
     <button data-vista="inicio" class="activo">🏠 Inicio</button>
     <button data-vista="productos">📱 Productos</button>
     <button data-vista="comparador">⚖️ Comparador</button>
-    <button data-vista="compras">📦 Compras</button>
     <button data-vista="ventas">🧾 Ventas</button>
-    <button data-vista="ciclo">🔄 Pedidos en curso</button>
-    <button data-vista="logistica">🏍️ Logística</button>
     <button data-vista="clientes">👥 Cobranza</button>
     <button data-vista="tareas">📌 Tareas del equipo</button>
-    <button data-vista="rma">🔧 RMA (garantías)</button>
-    <button data-vista="tesoreria">💼 Caja</button>
     <button data-vista="finanzas" class="solo-dueno">📊 Situación financiera</button>
     <button data-vista="precios">⚖️ Precios y stock</button>
     <button data-vista="gestion">⚙️ Gestión</button>
@@ -1194,6 +1195,16 @@
         if (p.pago && p.pago.saldo <= 0.009 && !p.marcas.tomo && p.etapa !== "salio") bot2.appendChild(el("button", { class: "btn", type: "button", text: "✋ Lo tomo (despacho)", on: { click: async function(){ if (await accionar(p, "tomar")) vistaCiclo(true); } } }));
         if ((p.hist || []).length) { var hb = el("div", { class: "oculto", style: "margin-top:6px;padding:6px 10px;background:#f6f8f6;border-radius:8px;font-size:13px" }, p.hist.slice().reverse().map(function(h){ return el("div", { text: new Date(h.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · " + (h.quien === "SISTEMA" ? "🤖 sistema" : h.quien.charAt(0) + h.quien.slice(1).toLowerCase()) + " · " + h.que }); })); bot2.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 8px;font-size:12px", text: "📜 Historial (" + p.hist.length + ")", on: { click: function(){ hb.classList.toggle("oculto"); } } })); c.appendChild(hb); }
         [["detalle", "detalle enviado"], ["pago", "pago pedido"], ["salio", "salió"], ["tomo", "lo tomo"]].forEach(function(mk){ if (p.marcas[mk[0]]) bot2.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 8px;font-size:12px", title: "Lo marcó " + (p.marcas[mk[0]].quien || "") + ". Deshacer si fue un error o si se borró en Cianbox.", text: "↩️ Deshacer " + mk[1], on: { click: async function(){ if (!confirm("¿Deshacer «" + mk[1] + "» del pedido Nº " + p.numero + "?")) return; if (await accionar(p, "deshacer", { que: mk[0] })) vistaCiclo(true); } } })); });
+        // v124: borrar en Cianbox un pedido que todavía no se facturó (dos toques para confirmar, sin ventanas).
+        if (!p.idVenta && p.etapa !== "salio") { var bB = el("button", { class: "btn sec", type: "button", style: "padding:3px 9px;font-size:12px;color:#a33;border-color:#e3b9b9", text: "🗑 Borrar pedido", title: "Da de baja el pedido en Cianbox. Solo si todavía no se facturó." }); var armado = 0;
+          bB.addEventListener("click", async function(){
+            if (Date.now() - armado > 6000) { armado = Date.now(); bB.textContent = "⚠️ Tocá de nuevo para borrar el Nº " + p.numero; setTimeout(function(){ if (Date.now() - armado >= 6000) bB.textContent = "🗑 Borrar pedido"; }, 6100); return; }
+            bB.disabled = true; bB.textContent = "⏳ Borrando…";
+            var r = await llamar("pedidoborrar", { id: p.id });
+            if (r.error) { bB.disabled = false; bB.textContent = "🗑 Borrar pedido"; toast("⛔ " + r.error); return; }
+            toast("🗑 Pedido Nº " + p.numero + " dado de baja en Cianbox"); vistaCiclo(true);
+          });
+          bot2.appendChild(bB); }
         if (p.etapa !== "salio") bot2.appendChild(el("span", { style: "margin-left:auto;display:flex;gap:6px;align-items:center" }, [el("span", { class: "sub", style: "margin:0", text: "Pedido de" }), selD]));
         c.appendChild(bot2);
         lista.appendChild(c);
@@ -1566,7 +1577,7 @@
         var c = el("input", { type: "checkbox", on: { change: function(){ if (this.checked) { Object.keys(SEL).forEach(function(id){ var x = COMPRAS.find(function(y){ return y.idFila === id; }); if (x && x.proveedor !== r.proveedor) delete SEL[id]; }); SEL[r.idFila] = 1; } else delete SEL[r.idFila]; pintar(); } } });
         c.checked = !!SEL[r.idFila]; if (!r.idFila || r.yaCargada) c.disabled = true;
         var llega = r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + (r.llega || "") }) : r.llega ? el("span", { class: "chip ok", text: r.llega }) : el("span", { class: "chip gris", text: "sin fecha" });
-        var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.sinRecibir ? el("span", { class: "chip", style: "background:#e8f0fe;color:#1a56c4", title: "La compra está cargada en Cianbox pero sin recibir. Cuando se reciba en Cianbox (Envíos y Entregas), el panel la marca recibida solo.", text: r.recibidoCbx ? "📦 Cianbox recibió " + r.recibidoCbx.llegaron + " de " + r.recibidoCbx.de : "📄 cargada sin recibir · esperando remito" }) : r.enCianbox ? el("span", { class: "chip ok", title: "Encontré la compra en Cianbox: al recibir solo se marca, no se vuelve a cargar.", text: r.enCianbox.completa ? "🧾 ya cargada en Cianbox" : "🧾 " + r.enCianbox.unidades + " de " + r.cantidad + " en Cianbox" }) : r.idProd ? el("span", { class: "chip amarillo", title: "No encontré esta compra en Cianbox: al recibir se arma la compra para cargar.", text: "falta cargar en Cianbox" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
+        var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.sinRecibir ? el("span", { class: "chip", style: "background:#e8f0fe;color:#1a56c4", title: "La compra está cargada en Cianbox pero sin recibir. Cuando se reciba en Cianbox (Envíos y Entregas), el panel la marca recibida solo.", text: r.recibidoCbx ? "📦 Cianbox recibió " + r.recibidoCbx.llegaron + " de " + r.recibidoCbx.de : "📄 cargada sin recibir · esperando remito" }) : r.enCianbox && r.enCianbox.dudosa ? el("span", { class: "chip amarillo", title: "En Cianbox hay una compra de este artículo, de la fecha del pedido en adelante, pero ya está recibida y pagada: puede ser otra operación. Al tocar ✅ Recibir se arma la compra nueva con un aviso; si es la misma, usá ⋯ → Forzar: solo marcar recibido.", text: "⚠️ ¿otra compra? " + (r.enCianbox.compras || []).map(function(c){ return "#" + c.compra + " " + fcorta(c.dia); }).join(" · ") + " (recibida y pagada)" }) : r.enCianbox ? el("span", { class: "chip ok", title: "Encontré la compra en Cianbox: al recibir solo se marca, no se vuelve a cargar." + ((r.enCianbox.compras || []).length ? " Compra " + r.enCianbox.compras.map(function(c){ return "#" + c.compra + " del " + fcorta(c.dia); }).join(", ") : ""), text: (r.enCianbox.completa ? "🧾 ya cargada en Cianbox" : "🧾 " + r.enCianbox.unidades + " de " + r.cantidad + " en Cianbox") + ((r.enCianbox.compras || [])[0] ? " · #" + r.enCianbox.compras[0].compra : "") }) : r.idProd ? el("span", { class: "chip amarillo", title: "No encontré esta compra en Cianbox: al recibir se arma la compra para cargar.", text: "falta cargar en Cianbox" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
         tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ verArticulo({ id: r.idProd || 0, nombre: String(r.articulo).replace(/^[\s:;.,-]+/, ""), fila: r }); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
       });
     });
@@ -1667,7 +1678,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 123;
+  var VERSION_PAGINA = 124;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1768,6 +1779,51 @@
   }
   // ===== v90: RMA (garantías) =====
   var RMAF = { prov: "", texto: "", cerrados: false };
+  // v124: notas de crédito desde el RMA (cliente y proveedor), en cuenta corriente. Vista previa en la misma pantalla y confirmar.
+  function botonesNC(r){
+    if (!r.imei) return "";
+    var nc = r.nc || "", tieneC = /cliente [^:]/i.test(nc), tieneP = /proveedor [^:]/i.test(nc);
+    var z = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" });
+    if (!tieneC) z.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 8px;font-size:12px", text: "🧾 NC al cliente", on: { click: function(){ formNC(r, "cli"); } } }));
+    if (!tieneP) z.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 8px;font-size:12px", text: "🧾 NC del proveedor", on: { click: function(){ formNC(r, "prov"); } } }));
+    return z.firstChild ? z : "";
+  }
+  async function formNC(r, lado){
+    var cuerpo = resultadoInline("🧾 Nota de crédito " + (lado === "cli" ? "al cliente" : "del proveedor") + " · " + (r.modelo || "") + " · IMEI " + r.imei);
+    cuerpo.appendChild(el("div", { class: "vacio", text: "⏳ Buscando la " + (lado === "cli" ? "venta" : "compra") + " del IMEI en Cianbox…" }));
+    var j = await llamar("rmanc", { idFila: r.idFila, lado: lado, op: "previa" });
+    cuerpo.innerHTML = "";
+    if (j.error) { cuerpo.appendChild(el("p", { text: "⛔ " + j.error })); return; }
+    var p = j.previa;
+    cuerpo.appendChild(el("div", { style: "line-height:1.8;margin-bottom:8px" }, [
+      el("div", { text: (lado === "cli" ? "👤 Cliente: " + p.cliente : "🏪 Proveedor: " + p.proveedor) }),
+      el("div", { text: "🧾 Se asocia a: " + (p.factura || "—") }),
+      el("div", { text: "💳 Siempre en cuenta corriente" + (p.alicuota ? " · IVA " + p.alicuota + "%" : "") })]));
+    var imp = el("input", { type: "number", step: "0.01", value: p.monto != null ? String(p.monto) : "", style: "width:140px;padding:8px;border:1px solid var(--line);border-radius:8px" });
+    var tipo = el("select", { style: "padding:8px;border:1px solid var(--line);border-radius:8px" }, [el("option", { value: "devolucion", text: "Devolución" }), el("option", { value: "descuento", text: "Descuento" })]);
+    var st = el("select", { style: "padding:8px;border:1px solid var(--line);border-radius:8px" }, [el("option", { value: "no", text: "No mueve stock (el equipo va a RMA)" }), el("option", { value: "si", text: lado === "cli" ? "Vuelve al stock" : "Sale del stock" })]);
+    var pv = el("input", { type: "number", placeholder: "PV", style: "width:80px;padding:8px;border:1px solid var(--line);border-radius:8px" });
+    var num = el("input", { type: "number", placeholder: "Nº de la NC del proveedor (opcional)", style: "width:260px;padding:8px;border:1px solid var(--line);border-radius:8px" });
+    var fila = el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [el("b", { text: "Importe neto " + (p.moneda || "USD") }), imp]);
+    if (lado === "cli") fila.appendChild(tipo);
+    fila.appendChild(st);
+    cuerpo.appendChild(fila);
+    if (lado === "prov") cuerpo.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px" }, [el("span", { class: "sub", style: "margin:0", text: "Si el proveedor te mandó su nota de crédito, poné el número; si no, se numera sola:" }), pv, num]));
+    var out = el("div");
+    var bOk = el("button", { class: "btn", type: "button", text: "✅ Hacer la nota de crédito en Cianbox" });
+    var bNo = el("button", { class: "btn sec", type: "button", style: "margin-left:8px", text: "Cancelar", on: { click: function(){ var c = $("resIn"); if (c) c.remove(); } } });
+    bOk.addEventListener("click", async function(){
+      bOk.disabled = bNo.disabled = true; bOk.textContent = "⏳ Cargando en Cianbox…";
+      var x = await llamar("rmanc", { idFila: r.idFila, lado: lado, op: "hacer", monto: imp.value, tipo: tipo.value, stock: st.value, pv: pv.value, numero: num.value });
+      out.innerHTML = "";
+      if (x.error) { out.appendChild(el("p", { text: "⛔ " + x.error })); bOk.disabled = bNo.disabled = false; bOk.textContent = "✅ Hacer la nota de crédito en Cianbox"; return; }
+      out.appendChild(el("pre", { style: "white-space:pre-wrap;font:inherit;margin:8px 0", text: x.texto }));
+      bOk.remove(); bNo.textContent = "Cerrar";
+      setTimeout(function(){ if (vistaActual === "rma") irA("rma"); }, 2500);
+    });
+    cuerpo.appendChild(el("div", { style: "margin-top:10px" }, [bOk, bNo]));
+    cuerpo.appendChild(out);
+  }
   async function vistaRma(){
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "🔧 RMA · garantías" }), el("span", { class: "sub", id: "rmaSub", style: "margin:0", text: "Cargando…" }),
       el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ irA("rma"); } } }),
@@ -1815,7 +1871,7 @@
           tb.appendChild(el("tr", null, [el("td", { text: r.fecha || "" }), el("td", { class: "num" }, [el("span", { class: "chip " + ((/^RECIBIDO/i.test(r.estado || "RECIBIDO") && r.dias > 3) || (/^ENVIADO/i.test(r.estado) && r.dias > 20) ? "rojo" : "gris"), text: d })]),
             el("td", null, [el("button", { class: "link", type: "button", text: r.imei, title: "Ver en Cianbox", on: { click: function(){ verArticulo({ nombre: r.modelo }); } } })]), el("td", null, [document.createTextNode(r.modelo || "?"), gchip ? el("div", null, [gchip]) : ""]),
             el("td", null, [el("button", { class: "link", type: "button", text: r.cliente || "?", on: { click: function(){ verCliente({ nombre: r.cliente }); } } })]), el("td", { style: "max-width:240px", text: r.falla || "" }), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "" }),
-            el("td", null, [sel]), el("td", { style: "font-size:12.5px;color:var(--muted)", text: r.nc || "" }), el("td", null, [obs])]));
+            el("td", null, [sel]), el("td", { style: "font-size:12.5px;color:var(--muted)" }, [document.createTextNode(r.nc || ""), botonesNC(r)]), el("td", null, [obs])]));
         });
       });
     }
@@ -1824,6 +1880,14 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 124, fecha: "30/12/2026", titulo: "🧾 NC desde RMA · 📋 Menú nuevo · 🗑 Borrar pedidos · compras repetidas", items: [
+      "🧾 En 🔧 RMA, cada equipo tiene «NC al cliente» y «NC del proveedor». Muestra a qué factura se asocia y el importe (lo podés cambiar), y la hace en Cianbox siempre en cuenta corriente. Por defecto no mueve stock.",
+      "🔎 Si la nota de crédito se hizo directo en Cianbox, el panel la levanta igual al revisar (🔎 Revisar en Cianbox o la revisión diaria) y el botón desaparece.",
+      "📋 El menú arranca con lo del día a día: 🔄 Pedidos en curso, 📦 Compras, 💼 Caja, 🔧 RMA y 🏍️ Logística.",
+      "🗑 En 🔄 Pedidos en curso, los pedidos que todavía no se facturaron tienen «🗑 Borrar pedido» (se toca dos veces para confirmar). Se da de baja en Cianbox y queda registrado quién lo hizo.",
+      "🧾 Compras: una compra vieja del mismo artículo ya no hace que una fila nueva figure «ya cargada». Solo cuentan compras de la fecha del pedido en adelante.",
+      "⚠️ Si la compra que encuentra ya está recibida y pagada, la fila muestra «¿otra compra?» con el número y la fecha, y al recibir arma la compra nueva con un aviso para que no se duplique la factura."
+    ] },
     { v: 123, fecha: "30/12/2026", titulo: "📱 El panel se adapta al celular", items: [
       "📱 Desde el celular el menú se abre con ☰ (arriba a la izquierda) y se cierra solo al elegir una sección.",
       "↔️ Las tablas grandes (Compras, Pedidos, Logística…) se deslizan de costado con el dedo.",
