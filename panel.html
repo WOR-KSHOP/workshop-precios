@@ -320,7 +320,8 @@
     ocupado = true;
     if (chat) burbuja(texto, true); else CUR.innerHTML = "";
     var p = burbuja(chat ? "⏳ Pensando…" : "⏳ Procesando…"); p.firstChild.classList.add("pensando");
-    var j = await llamar("bot", { texto: texto }); p.remove(); ocupado = false;
+    var modo = MODO_ENVIO; MODO_ENVIO = null; // v120: el bot sabe de qué ventana vino (un pedido de cliente nunca se toma como compra)
+    var j = await llamar("bot", { texto: texto, modo: modo }); p.remove(); ocupado = false;
     if (j.error) { burbuja("⚠️ " + j.error); return; }
     mostrar(j.respuestas); refrescarSiCompras();
   }
@@ -384,7 +385,7 @@
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
-  var VK = null, BORR = { cli: "", prov: "", rma: "" };
+  var VK = null, BORR = { cli: "", prov: "", rma: "" }, MODO_ENVIO = null;
   var VCFG = {
     cli: { t: "👤 Pedido de cliente", ej: "pedido NOMBRE DEL CLIENTE\n2 A17 128/4\n1 G06 64 105", ay: "Primera línea: pedido + cliente. Un renglón por artículo; precio al final si querés otro. Cmd+Enter envía." },
     rma: { t: "🔧 Cargar RMA (garantía)", ej: "rma\n860539078531742 no prende\n355015656953 pantalla con líneas", ay: "Un renglón por equipo: IMEI y la falla. El modelo, el cliente, el proveedor, el costo y la garantía salen solos de Cianbox. Si el equipo no es nuestro, poné el cliente en la primera línea. Cmd+Enter envía." },
@@ -404,7 +405,8 @@
     var RE_INI = /^(pedido|pedile|pedir|nuevo pedido|anotar|compra|cargar compra|recib)/i;
     v = v.replace(/\n\s*\n+/g, "\n");
     if (VK === "rma") { if (!/^(nuevo\s+)?(rma|garant)/i.test(v)) v = "rma\n" + v; }
-    else if (!RE_INI.test(v)) v = (VK === "prov" ? "pedido a " : "pedido ") + v; $("vTexto").value = ""; BORR[VK] = ""; bot(v, VCFG[VK].t, $("vmsgs")); }
+    else if (VK === "cli") { v = v.replace(/^\s*(?:nuevo\s+)?pedido\s+(?:a|al)\s+(?!proveedor)/i, "pedido "); if (!/^\s*(?:nuevo\s+)?pedido\b/i.test(v)) v = "pedido " + v; }
+    else if (!RE_INI.test(v)) v = (VK === "prov" ? "pedido a " : "pedido ") + v; $("vTexto").value = ""; BORR[VK] = ""; MODO_ENVIO = VK; bot(v, VCFG[VK].t, $("vmsgs")); }
   $("vEnviar").addEventListener("click", enviarVentana);
   $("vTexto").addEventListener("keydown", function(ev){ if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); enviarVentana(); } });
   $("vCerrar").addEventListener("click", cerrarVentana);
@@ -1522,7 +1524,32 @@
     var mano = el("select", { title: "Elegir a mano", style: "padding:6px 8px;border-radius:8px;width:auto;max-width:70px" }, [el("option", { value: "", text: "⋯" }), el("option", { value: "ya", text: "Forzar: solo marcar recibido" }), el("option", { value: "cargar", text: "Forzar: recibir y cargar compra" }), el("option", { value: "sinrecibir", text: "📄 Solo cargar en Cianbox, sin recibir" })]);
     mano.addEventListener("change", function(){ if (this.value) recibir(this.value); this.value = ""; });
     a.appendChild(mano);
+    a.appendChild(el("button", { class: "btn sec", type: "button", style: "white-space:nowrap", text: "🗑 Borrar", title: "Borra de COMPRAS las filas marcadas que todavía no se recibieron (por ejemplo, un pedido cargado de prueba o que el proveedor no va a mandar).", on: { click: function(){ borrarCompras(filas); } } }));
     a.appendChild(el("button", { class: "btn sec", type: "button", text: "✕", on: { click: function(){ SEL = {}; pintar(); } } }));
+  }
+  // v120: borrar filas pendientes de COMPRAS. Se confirma en la misma pantalla (sin ventanas).
+  function borrarCompras(filas){
+    var cuerpo = resultadoInline("🗑 Borrar de COMPRAS · " + filas.length + (filas.length === 1 ? " fila" : " filas"));
+    var noSe = filas.filter(function(r){ return r.yaCargada || r.enCianbox || r.sinRecibir; });
+    var lista = el("div", { style: "margin:4px 0 8px;line-height:1.7" });
+    filas.forEach(function(r){ lista.appendChild(el("div", { text: "📱 " + r.cantidad + " x " + r.articulo + " · " + r.proveedor + " · u$" + r.costo })); });
+    cuerpo.appendChild(lista);
+    if (noSe.length) cuerpo.appendChild(el("p", { class: "sub", style: "color:#a15c00", text: "⚠️ " + noSe.length + " de estas filas ya figuran en Cianbox. Se borran solo de COMPRAS: la compra de Cianbox, si existe, hay que borrarla en Cianbox." }));
+    var mot = el("input", { placeholder: "Motivo (opcional): prueba, no la manda, duplicada…", style: "width:100%;max-width:420px;padding:8px 10px;border:1px solid var(--line);border-radius:8px" });
+    var out = el("div");
+    var bOk = el("button", { class: "btn", type: "button", style: "background:#a33;border-color:#a33", text: "🗑 Sí, borrar" });
+    var bNo = el("button", { class: "btn sec", type: "button", style: "margin-left:8px", text: "Cancelar", on: { click: function(){ var c = $("resIn"); if (c) c.remove(); } } });
+    bOk.addEventListener("click", async function(){
+      bOk.disabled = bNo.disabled = true; bOk.textContent = "⏳ Borrando…";
+      var j = await llamar("compraborrar", { ids: filas.map(function(r){ return r.idFila; }), motivo: mot.value });
+      out.innerHTML = "";
+      if (j.error) { out.appendChild(el("p", { text: "⛔ " + j.error })); bOk.disabled = bNo.disabled = false; bOk.textContent = "🗑 Sí, borrar"; return; }
+      (j.res || []).forEach(function(r){ var f = filas.filter(function(x){ return x.idFila === r.id; })[0]; out.appendChild(el("div", { text: (r.ok ? "✅ Borrada: " : "⛔ No se borró: ") + (f ? f.cantidad + " x " + f.articulo : r.id) + (r.ok ? "" : " — " + r.error) })); });
+      SEL = {}; cargarCompras();
+    });
+    cuerpo.appendChild(mot);
+    cuerpo.appendChild(el("div", { style: "margin-top:8px" }, [bOk, bNo]));
+    cuerpo.appendChild(out);
   }
   // v102: antes de recibir se confirma cuánto llegó de cada fila, qué pasa con lo que falta y si se actualizan los costos.
   var COSTO_SEL = "ficha";
@@ -1577,7 +1604,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 118;
+  var VERSION_PAGINA = 120;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1734,6 +1761,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 120, fecha: "30/12/2026", titulo: "👤 Pedido de cliente sin confusiones · 🗑 Borrar compras pendientes", items: [
+      "🗑 En 📦 Compras: marcás las filas y tocás «🗑 Borrar». Sirve para pedidos de prueba, duplicados o que el proveedor no va a mandar. Se confirma en la misma pantalla y queda registrado quién lo borró.",
+      "🔒 Solo se borran filas pendientes: lo recibido o con compra en Cianbox no se toca (para eso está 📜 Historial y deshacer).",
+      "🛠️ Lo que se manda desde «👤 Pedido de cliente» ya no puede terminar como compra o pedido a proveedor, aunque el nombre del cliente se parezca al de un proveedor o se haya cargado una compra justo antes.",
+      "📦 «Pedido a proveedor» sigue igual: lo que se manda desde ahí va a COMPRAS."
+    ] },
     { v: 118, fecha: "30/12/2026", titulo: "📥 Cargar listas de proveedores · ➕ Sumar a un pedido abierto", items: [
       "📥 En ⚖️ Comparador, arriba: «Cargar lista de proveedor». Elegís el proveedor, pegás el texto o subís la foto (también podés pegar la captura con Cmd+V) y tocás ✨ Ordenar.",
       "✨ La lista se ordena con el mismo prompt que usaban en ChatGPT: mayúsculas, RAM primero, colores agrupados, U$ y una línea por producto.",
