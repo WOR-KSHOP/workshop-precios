@@ -951,12 +951,53 @@
   }
 
   // ===== Tareas del equipo: por persona =====
+  // v128: ➕ Nueva tarea en la misma pantalla: escribís, el panel muestra qué asoció y elegís encargado y fecha.
+  function formNuevaTarea(){
+    var cuerpo = resultadoInline("➕ Nueva tarea");
+    var tx = el("textarea", { placeholder: "Escribila como en WhatsApp. Ej.: Laura pedile el pago a Megaelectro del pedido 21023, USD 3820, para mañana", style: "width:100%;min-height:80px;padding:10px;border:1px solid var(--line);border-radius:9px;font:inherit" });
+    var res = el("div", { style: "margin-top:8px" });
+    var bA = el("button", { class: "btn", type: "button", text: "Siguiente →" });
+    bA.addEventListener("click", async function(){
+      if (!tx.value.trim()) return; bA.disabled = true; bA.textContent = "⏳…";
+      var j = await llamar("nuevatarea", { op: "analizar", texto: tx.value }); bA.disabled = false; bA.textContent = "Siguiente →";
+      res.innerHTML = ""; if (j.error) { res.appendChild(el("p", { text: "⛔ " + j.error })); return; }
+      var a = j.a, info = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" });
+      (a.clientes || []).forEach(function(c){ info.appendChild(el("span", { class: "chip", text: "👤 " + c.nombre })); });
+      (a.proveedores || []).forEach(function(n){ info.appendChild(el("span", { class: "chip", text: "🏪 " + n })); });
+      (a.articulos || []).slice(0, 3).forEach(function(n){ info.appendChild(el("span", { class: "chip", text: "📱 " + n })); });
+      (a.pedidos || []).forEach(function(n){ info.appendChild(el("span", { class: "chip", text: "🧾 Nº " + n })); });
+      (a.imeis || []).forEach(function(n){ info.appendChild(el("span", { class: "chip", text: "🔧 IMEI " + n })); });
+      (a.montos || []).forEach(function(m){ info.appendChild(el("span", { class: "chip", text: "💵 " + (m.mon === "ARS" ? "$ " + Math.round(m.n).toLocaleString("es-AR") : "USD " + m.n) })); });
+      if (a.listas) info.appendChild(el("span", { class: "chip", text: "📋 lista de precios" + (a.listaInfo && a.listaInfo.length ? " · " + a.listaInfo.map(function(x){ return x.prov + " " + fcorta(x.ultima).slice(0, 5); }).join(", ") : "") }));
+      if (!info.firstChild) info.appendChild(el("span", { class: "chip gris", text: "Tarea general (no nombra cliente, proveedor ni artículo)" }));
+      var fe = el("input", { type: "date", value: a.fecha || new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), style: "padding:7px;border:1px solid var(--line);border-radius:8px" });
+      var botones = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;align-items:center" }, [el("b", { text: "¿Quién se encarga?" })]);
+      var orden = (a.sugerido || []).concat((j.responsables || []).filter(function(x){ return (a.sugerido || []).indexOf(x) < 0; }));
+      var out = el("div");
+      orden.forEach(function(n){ var b = el("button", { class: (a.sugerido || []).indexOf(n) >= 0 ? "btn" : "btn sec", type: "button", text: ((a.sugerido || []).indexOf(n) >= 0 ? "⭐ " : "👤 ") + n.charAt(0) + n.slice(1).toLowerCase() });
+        b.addEventListener("click", async function(){ [].slice.call(botones.querySelectorAll("button")).forEach(function(x){ x.disabled = true; }); var r = await llamar("nuevatarea", { op: "crear", texto: tx.value, a: a, resp: n, fecha: fe.value }); out.innerHTML = ""; out.appendChild(el("p", { text: r.error ? "⛔ " + r.error : r.texto })); if (!r.error) setTimeout(function(){ if (vistaActual === "tareas") irA("tareas"); }, 1500); else [].slice.call(botones.querySelectorAll("button")).forEach(function(x){ x.disabled = false; }); });
+        botones.appendChild(b); });
+      res.appendChild(info);
+      res.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;margin-bottom:8px" }, [el("b", { text: "📅 Para" }), fe]));
+      res.appendChild(botones); res.appendChild(out);
+    });
+    cuerpo.appendChild(tx); cuerpo.appendChild(el("div", { style: "margin-top:8px" }, [bA])); cuerpo.appendChild(res);
+    tx.focus();
+  }
+  function botonCero(){
+    var b = el("button", { class: "btn sec", type: "button", style: "color:#a33;border-color:#e3b9b9", text: "🧹 Poner en cero" }), armado = 0;
+    b.addEventListener("click", async function(){
+      if (Date.now() - armado > 6000) { armado = Date.now(); b.textContent = "⚠️ Tocá de nuevo: cierra TODAS las tareas y vacía la campana"; setTimeout(function(){ if (Date.now() - armado >= 6000) b.textContent = "🧹 Poner en cero"; }, 6100); return; }
+      b.disabled = true; b.textContent = "⏳…"; var r = await llamar("ponercero", {}); toast(r.error ? "⛔ " + r.error : r.texto); revisarAvisos(); irA("tareas");
+    });
+    return b;
+  }
   async function vistaTareas(){
     main.appendChild(el("h2", { text: "📌 Tareas del equipo" }));
     main.appendChild(el("p", { class: "sub", text: esDueno() ? "Todas las tareas, por persona. Cerrá, pasá o cambiá la fecha desde acá." : "Tus tareas y las que no tienen responsable." }));
     var filtro = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["todas", "Todas"], ["vencida", "Vencidas"], ["hoy", "Para hoy"], ["proxima", "Próximas"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
     var fPer = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["", "Todas las personas"], ["THIAGO", "👤 Thiago"], ["JOSE", "👤 José"], ["LAURA", "👤 Laura"], ["ANDREA", "👤 Andrea"], ["MATIAS", "👤 Matías"], ["SIN ASIGNAR", "❔ Sin asignar"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
-    main.appendChild(el("div", { class: "barra" }, [filtro, fPer, el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: function(){ irA("tareas"); } } }), el("button", { class: "btn", type: "button", text: "➕ Nueva tarea", on: { click: function(){ pedirTexto("➕ Nueva tarea", "Ej.: Megaelectro reclamar pago el viernes (tarea de Laura)", function(x){ return "tarea " + x; }); } } })]));
+    main.appendChild(el("div", { class: "barra" }, [filtro, fPer, el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: function(){ irA("tareas"); } } }), el("button", { class: "btn", type: "button", text: "➕ Nueva tarea", on: { click: function(){ formNuevaTarea(); } } })].concat(esDueno() ? [botonCero()] : [])));
     var zona = el("div", { class: "tablero-eq" }, [el("div", { class: "vacio", text: "⏳ Leyendo tareas…" })]); main.appendChild(zona);
     var j = await llamar("tareas"); if (vistaActual !== "tareas") return;
     if (j.error) { zona.innerHTML = ""; zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
@@ -973,6 +1014,15 @@
         ts.forEach(function(t){
           var chip = t.estado === "vencida" ? el("span", { class: "chip rojo", text: "vencida " + fcorta(t.fecha) }) : t.estado === "hoy" ? el("span", { class: "chip amarillo", text: "hoy" }) : el("span", { class: "chip gris", text: fcorta(t.fecha) });
           var item = el("div", { class: "tarea" }, [el("div", null, [chip, " ", el("b", { text: t.nombre }), " · " + t.accion])]);
+          if (t.links) { var L = t.links, lk = el("div", { style: "display:flex;gap:5px;flex-wrap:wrap;margin:3px 0" });
+            (L.clientes || []).forEach(function(c){ lk.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: "👤 " + c.nombre, on: { click: function(){ verCliente({ id: c.id, nombre: c.nombre }); } } })); });
+            (L.proveedores || []).forEach(function(n){ lk.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: "🏪 " + n, on: { click: function(){ verProv({ nombre: n }); } } })); });
+            (L.articulos || []).slice(0, 2).forEach(function(n){ lk.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: "📱 " + n, on: { click: function(){ verArticulo({ nombre: n }); } } })); });
+            (L.pedidos || []).forEach(function(n){ lk.appendChild(el("span", { class: "chip", text: "🧾 Nº " + n })); });
+            (L.imeis || []).forEach(function(n){ lk.appendChild(el("span", { class: "chip", text: "🔧 " + n })); });
+            if (L.listas) lk.appendChild(el("span", { class: "chip", text: "📋 lista de precios" }));
+            if (L.de) lk.appendChild(el("span", { class: "chip gris", text: "de " + L.de }));
+            if (lk.firstChild) item.appendChild(lk); }
           var acc = el("div", { class: "acc2" });
           var marcar = function(txt){ item.style.opacity = ".4"; acc.innerHTML = ""; acc.appendChild(el("span", { class: "chip ok", text: txt })); };
           acc.appendChild(el("button", { class: "btn", type: "button", style: "padding:4px 10px", text: "✅ Hecha", on: { click: async function(){ this.disabled = true; var r2 = await llamar("boton", { data: "pd:ok:" + t.id }); if (r2.error) { alert(r2.error); this.disabled = false; return; } marcar("✅ cerrada"); } } }));
@@ -1697,7 +1747,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 127;
+  var VERSION_PAGINA = 128;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1899,6 +1949,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 128, fecha: "30/12/2026", titulo: "➕ Nueva tarea (Telegram y panel) · 🧹 Poner en cero", items: [
+      "➕ En Telegram hay un botón fijo abajo del chat: «➕ Nueva tarea». La escribís como en WhatsApp y el bot asocia solo el cliente, proveedor, artículo, Nº de pedido, IMEI, importes y la fecha (hoy, mañana, jueves, 05/01).",
+      "⭐ Sugiere quién se encarga (cobros y pagos → Laura; retirar, llevar, RMA → Thiago y José; listas y compras → Matías) y vos elegís. A esa persona le llega al instante por Telegram con ✅ Hecha.",
+      "📌 En Tareas del equipo: «➕ Nueva tarea» hace lo mismo desde el panel, y cada tarea muestra lo asociado (tocás el cliente, proveedor o artículo y abre su ficha).",
+      "🧹 «Poner en cero» (solo dueño, dos toques) cierra todas las tareas abiertas y vacía la campana. No borra clientes, proveedores ni historial."
+    ] },
     { v: 127, fecha: "30/12/2026", titulo: "🛠️ Arreglos: cargar compras y borrar pedidos", items: [
       "🛠️ El panel ya no dice «La carga de compras no está habilitada» al dueño o al equipo cuando hay varias pantallas abiertas a la vez.",
       "🗑 Como la API de Cianbox no deja borrar pedidos, «Borrar pedido» los pasa al estado ANULADO (lo crea solo la primera vez). Salen de Pedidos en curso y quedan registrados."
