@@ -1420,7 +1420,7 @@
     var chk = el("label", null, [el("input", { type: "checkbox", on: { change: function(){ soloAtras = this.checked; pintar(); } } }), " Solo atrasados"]);
     var txt = el("input", { placeholder: "Filtrar artículo…", on: { input: function(){ textoF = this.value.toUpperCase(); pintar(); } } });
     main.appendChild(el("div", { class: "barra" }, [selP, chk, txt,
-      el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: cargarCompras } }),
+      el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: function(){ cargarCompras(true); } } }),
       el("button", { class: "btn sec", type: "button", text: "🔗 Vincular artículos", on: { click: function(){ bot("vincular articulos", "🔗 Vincular artículos"); } } }),
       el("button", { class: "btn sec", type: "button", text: "📲 Estado de cuenta proveedor", on: { click: function(){ estadoProv(); } } }),
       el("button", { class: "btn sec", type: "button", text: "📜 Historial y deshacer", title: "Lo recibido o cargado en los últimos 60 días. Si borraste una compra en Cianbox, desde acá la fila vuelve a pendiente sin cargarla de nuevo.", on: { click: function(){ historialCompras(); } } }),
@@ -1463,10 +1463,11 @@
     var t2 = el("tbody"); j.filas.forEach(function(x){ var tr = el("tr"); [x.fecha, x.proveedor, x.cantidad + " x " + x.articulo, x.compra ? "compra " + x.compra : ""].forEach(function(v){ tr.appendChild(el("td", { text: v })); }); tr.appendChild(el("td", null, [chipC(x)])); tr.appendChild(el("td", null, [boton(x, tr)])); t2.appendChild(tr); });
     card.appendChild(el("table", { class: "mini" }, [el("thead", null, [el("tr", null, ["Pedido", "Proveedor", "Artículo", "Compra", "En Cianbox", ""].map(function(h){ return el("th", { text: h }); }))]), t2]));
   }
-  async function cargarCompras(){
-    var j = await llamar("compras");
+  async function cargarCompras(ref){
+    var j = await llamar("compras", ref === true ? { refrescar: true } : {});
     if (j.error) { var t = $("tablaC"); if (t) { t.innerHTML = ""; t.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); } return; }
     COMPRAS = j.filas || []; window.__provs = j.proveedores || [];
+    if (j.auto && j.auto.length) toast("📦 Recibidas en Cianbox → marcadas recibidas: " + j.auto.join(" · "));
     Object.keys(SEL).forEach(function(id){ if (!COMPRAS.some(function(r){ return r.idFila === id; })) delete SEL[id]; });
     pintar();
   }
@@ -1503,7 +1504,7 @@
         var c = el("input", { type: "checkbox", on: { change: function(){ if (this.checked) { Object.keys(SEL).forEach(function(id){ var x = COMPRAS.find(function(y){ return y.idFila === id; }); if (x && x.proveedor !== r.proveedor) delete SEL[id]; }); SEL[r.idFila] = 1; } else delete SEL[r.idFila]; pintar(); } } });
         c.checked = !!SEL[r.idFila]; if (!r.idFila || r.yaCargada) c.disabled = true;
         var llega = r.atrasado ? el("span", { class: "chip rojo", text: "atrasado · " + (r.llega || "") }) : r.llega ? el("span", { class: "chip ok", text: r.llega }) : el("span", { class: "chip gris", text: "sin fecha" });
-        var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.sinRecibir ? el("span", { class: "chip", style: "background:#e8f0fe;color:#1a56c4", title: "La compra está cargada en Cianbox pero sin recibir. Cuando llegue: recibila en Cianbox (Envíos y Entregas) y tocá ✅ Recibir acá.", text: "📄 cargada sin recibir" }) : r.enCianbox ? el("span", { class: "chip ok", title: "Encontré la compra en Cianbox: al recibir solo se marca, no se vuelve a cargar.", text: r.enCianbox.completa ? "🧾 ya cargada en Cianbox" : "🧾 " + r.enCianbox.unidades + " de " + r.cantidad + " en Cianbox" }) : r.idProd ? el("span", { class: "chip amarillo", title: "No encontré esta compra en Cianbox: al recibir se arma la compra para cargar.", text: "falta cargar en Cianbox" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
+        var cb = r.yaCargada ? el("span", { class: "chip amarillo", text: "ya cargada: marcar" }) : r.sinRecibir ? el("span", { class: "chip", style: "background:#e8f0fe;color:#1a56c4", title: "La compra está cargada en Cianbox pero sin recibir. Cuando se reciba en Cianbox (Envíos y Entregas), el panel la marca recibida solo.", text: r.recibidoCbx ? "📦 Cianbox recibió " + r.recibidoCbx.llegaron + " de " + r.recibidoCbx.de : "📄 cargada sin recibir · esperando remito" }) : r.enCianbox ? el("span", { class: "chip ok", title: "Encontré la compra en Cianbox: al recibir solo se marca, no se vuelve a cargar.", text: r.enCianbox.completa ? "🧾 ya cargada en Cianbox" : "🧾 " + r.enCianbox.unidades + " de " + r.cantidad + " en Cianbox" }) : r.idProd ? el("span", { class: "chip amarillo", title: "No encontré esta compra en Cianbox: al recibir se arma la compra para cargar.", text: "falta cargar en Cianbox" }) : el("span", { class: "chip amarillo", text: "sin artículo" });
         tb.appendChild(el("tr", { class: SEL[r.idFila] ? "sel" : "" }, [el("td", null, [c]), el("td", { text: r.fecha || "" }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [el("button", { class: "link", type: "button", text: r.articulo, on: { click: function(){ verArticulo({ id: r.idProd || 0, nombre: String(r.articulo).replace(/^[\s:;.,-]+/, ""), fila: r }); } } })]), el("td", { class: "num", text: r.costo ? "u$" + r.costo : "⚠️" }), el("td", { class: "num", text: usd(r.cantidad * r.costo) }), el("td", { class: "num" }, [celdaPrecio(r, "VIP", "vip")]), el("td", { class: "num" }, [celdaPrecio(r, "WALAP", "walapp")]), el("td", { class: "num" }, [celdaPrecio(r, "VIP VIP", "vipvip")]), el("td", null, [llega]), el("td", null, [cb])]));
       });
     });
@@ -1604,7 +1605,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 120;
+  var VERSION_PAGINA = 121;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1761,6 +1762,11 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 121, fecha: "30/12/2026", titulo: "📦 Compras «sin recibir»: se cierran solas al recibirlas en Cianbox", items: [
+      "📦 Si una compra se cargó «sin recibir» y después se recibe en Cianbox (Envíos y Entregas), el panel lo detecta y marca las filas recibidas solo. No hace falta tocar ✅ Recibir.",
+      "🔎 Se revisa al abrir 📦 Compras (y cada hora en horario de oficina). Con ⟳ Actualizar se revisa en el momento.",
+      "📦 Si en Cianbox se recibió una parte, la fila muestra «Cianbox recibió X de Y» y sigue pendiente hasta que llegue todo."
+    ] },
     { v: 120, fecha: "30/12/2026", titulo: "👤 Pedido de cliente sin confusiones · 🗑 Borrar compras pendientes", items: [
       "🗑 En 📦 Compras: marcás las filas y tocás «🗑 Borrar». Sirve para pedidos de prueba, duplicados o que el proveedor no va a mandar. Se confirma en la misma pantalla y queda registrado quién lo borró.",
       "🔒 Solo se borran filas pendientes: lo recibido o con compra en Cianbox no se toca (para eso está 📜 Historial y deshacer).",
