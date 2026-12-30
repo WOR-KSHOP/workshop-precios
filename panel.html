@@ -192,6 +192,7 @@
     <button data-vista="compras">📦 Compras</button>
     <button data-vista="ventas">🧾 Ventas</button>
     <button data-vista="ciclo">🔄 Pedidos en curso</button>
+    <button data-vista="logistica">🏍️ Logística</button>
     <button data-vista="clientes">👥 Cobranza</button>
     <button data-vista="tareas">📌 Tareas del equipo</button>
     <button data-vista="rma">🔧 RMA (garantías)</button>
@@ -379,7 +380,7 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0; main.style.padding = "";
-    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, finanzas: function(){ vistaFinanzas(false); }, rma: vistaRma, pedidoscli: vistaPedidosCli, ciclo: function(){ vistaCiclo(false); }, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, finanzas: function(){ vistaFinanzas(false); }, rma: vistaRma, pedidoscli: vistaPedidosCli, ciclo: function(){ vistaCiclo(false); }, logistica: vistaLogistica, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
@@ -1055,6 +1056,89 @@
       el("div", { style: "margin-top:10px;font-weight:600", text: "💲 Instrucciones para pagar en pesos" }), ia,
       el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Guardar", on: { click: async function(){ var r = await llamar("cfgpagos", { guardar: true, cotizacion: Number(cot.value), cuenta: cuenta.value, instrUSD: iu.value, instrARS: ia.value }); if (r.error) { alert(r.error); return; } cerrarModal(); if (vistaActual === "ciclo") vistaCiclo(true); } } })])]);
   }
+  // ===== v112: 🏍️ Logística de hoy =====
+  async function vistaLogistica(){
+    main.innerHTML = "";
+    main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "🏍️ Logística de hoy" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: vistaLogistica } })]));
+    main.appendChild(el("p", { class: "sub", text: "Entregas de los pedidos que ya pueden salir, retiros a proveedores y paradas sueltas. El orden lo armás vos con las flechas. Thiago o José marcan ✅ Salió (acá o en Telegram con «logistica»)." }));
+    var zona = el("div", null, [el("div", { class: "vacio", text: "⏳ Armando la logística…" })]); main.appendChild(zona);
+    var j = await llamar("logistica"); if (vistaActual !== "logistica") return; zona.innerHTML = "";
+    if (j.error) { zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    var acc = async function(d){ var r = await llamar("logaccion", d); if (r.error) { alert(r.error); return false; } return true; };
+    var rep = function(){ vistaLogistica(); };
+    // Mensaje para el chat
+    var msgCard = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px;border-color:#2f5d46" });
+    msgCard.appendChild(el("div", { style: "display:flex;align-items:center;gap:8px" }, [el("b", { text: "📲 Para el chat de logística (WhatsApp)" }), el("button", { class: "btn", type: "button", style: "margin-left:auto", text: "📋 Copiar", on: { click: async function(){ try { await navigator.clipboard.writeText(j.mensaje); this.textContent = "✓ Copiado"; } catch (e) { prompt("Copiá:", j.mensaje); } } } }), el("button", { class: "btn sec", type: "button", text: "Abrir WhatsApp", on: { click: function(){ window.open("https://wa.me/?text=" + encodeURIComponent(j.mensaje), "_blank", "noopener"); } } })]));
+    msgCard.appendChild(el("pre", { style: "white-space:pre-wrap;margin:8px 0 0;font:14px/1.5 system-ui,-apple-system,sans-serif", text: j.mensaje || "No hay paradas para hoy." }));
+    zona.appendChild(msgCard);
+    // Paradas
+    var t = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px" }, [el("b", { text: "📍 Paradas de hoy · " + j.paradas.length })]);
+    var keys = j.paradas.map(function(x){ return x.key; });
+    var mover = async function(i, d){ var k2 = keys.slice(); var tmp = k2[i]; k2[i] = k2[i + d]; k2[i + d] = tmp; if (await acc({ op: "orden", keys: k2 })) rep(); };
+    j.paradas.forEach(function(x, i){
+      var fila = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)" });
+      fila.appendChild(el("span", { style: "display:flex;flex-direction:column" }, [el("button", { class: "btn sec", type: "button", style: "padding:0 6px;font-size:11px", text: "▲", on: { click: function(){ if (i > 0) mover(i, -1); } } }), el("button", { class: "btn sec", type: "button", style: "padding:0 6px;font-size:11px", text: "▼", on: { click: function(){ if (i < keys.length - 1) mover(i, 1); } } })]));
+      fila.appendChild(el("b", { style: "min-width:22px", text: (i + 1) + "." }));
+      var info = el("div", { style: "flex:1;min-width:260px" }, [el("div", { style: "font-weight:600", text: x.linea.replace(/^📍/, "") })]);
+      if (x.tipo === "entrega") {
+        info.appendChild(el("div", { class: "sub", style: "margin:2px 0 0" }, [lnk("Nº " + x.numero + " · " + x.cliente, function(){ verCliente({ id: x.idCliente, nombre: x.cliente }); }), " · " + (x.forma === "transporte" ? "🚚 transporte" : "🏍️ moto")]));
+        var ed = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" });
+        if (x.forma === "moto") {
+          var di = el("input", { value: x.dir || "", placeholder: "Dirección de entrega", style: "width:260px" + (x.falta ? ";border-color:#b3261e" : "") });
+          var ho = el("input", { value: x.horario || "", placeholder: "Horario (ej.: HASTA LAS 17HS)", style: "width:200px" });
+          ed.appendChild(di); ed.appendChild(ho); ed.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 9px", text: "Guardar", title: "Queda guardado para las próximas entregas de este cliente", on: { click: async function(){ if (await acc({ op: "cliente", idCliente: x.idCliente, dir: di.value, horario: ho.value })) rep(); } } }));
+        } else {
+          var tr = el("input", { value: x.transp || "", placeholder: "Transporte (ej.: Expreso Pinamar)", style: "width:220px" + (x.falta ? ";border-color:#b3261e" : "") });
+          var dt = el("input", { value: x.dirTransp || "", placeholder: "Dirección del transporte", style: "width:240px" });
+          ed.appendChild(tr); ed.appendChild(dt); ed.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 9px", text: "Guardar", on: { click: async function(){ if (await acc({ op: "cliente", idCliente: x.idCliente, transporte: tr.value }) && (!tr.value || await acc({ op: "transp", nombre: tr.value, dir: dt.value }))) rep(); } } }));
+        }
+        var fs = el("select", { title: "Cómo sale este cliente", style: "padding:3px 6px" }, [["moto", "🏍️ Moto"], ["transporte", "🚚 Transporte"], ["retira", "🏢 Retira en oficina"]].map(function(o){ var op = el("option", { value: o[0], text: o[1] }); if (o[0] === x.forma) op.selected = true; return op; }));
+        fs.addEventListener("change", async function(){ if (await acc({ op: "cliente", idCliente: x.idCliente, forma: this.value })) rep(); });
+        ed.appendChild(fs);
+        info.appendChild(ed);
+        if (x.falta) info.appendChild(el("div", { class: "chip rojo", style: "margin-top:4px;display:inline-block", text: x.falta === "direccion" ? "⚠️ Falta la dirección: cargala y queda para las próximas" : "⚠️ Falta el transporte" }));
+      } else if (x.tipo === "retiro") {
+        info.appendChild(el("div", { class: "sub", style: "margin:2px 0 0" }, [lnk("🏪 " + x.prov, function(){ verProv({ nombre: x.prov }); }), " · " + x.detalle]));
+      } else info.appendChild(el("div", { class: "sub", style: "margin:2px 0 0", text: "parada suelta" }));
+      fila.appendChild(info);
+      fila.appendChild(el("button", { class: "btn", type: "button", text: "✅ Salió", on: { click: async function(){ this.disabled = true; if (await acc({ op: "hecho", key: x.key, linea: x.linea })) rep(); else this.disabled = false; } } }));
+      t.appendChild(fila);
+    });
+    if (!j.paradas.length) t.appendChild(el("div", { class: "vacio", text: "No hay paradas para hoy." }));
+    var ex = el("input", { placeholder: "Parada suelta (ej.: SENDBOX)", style: "width:320px" });
+    t.appendChild(el("div", { class: "barra", style: "margin-top:10px" }, [ex, el("button", { class: "btn sec", type: "button", text: "➕ Agregar parada", on: { click: async function(){ if (ex.value.trim() && await acc({ op: "extra", texto: ex.value })) rep(); } } })]));
+    zona.appendChild(t);
+    // Por definir
+    if (j.porDefinir.length) {
+      var pd = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px;border-color:#e0b252" }, [el("b", { text: "❓ Pueden salir, pero falta definir cómo · " + j.porDefinir.length }), el("p", { class: "sub", style: "margin:4px 0 6px", text: "Se define una vez por cliente y queda así." })]);
+      j.porDefinir.forEach(function(x){ pd.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0" }, [el("span", { style: "min-width:260px", text: "Nº " + x.numero + " · " + x.cliente + (x.dir ? " · " + x.dir : "") + (x.transp ? " · " + x.transp : "") })].concat([["moto", "🏍️ Moto"], ["transporte", "🚚 Transporte"], ["retira", "🏢 Retira"]].map(function(o){ return el("button", { class: "btn sec", type: "button", style: "padding:3px 9px", text: o[1], on: { click: async function(){ if (await acc({ op: "cliente", idCliente: x.idCliente, forma: o[0] })) rep(); } } }); })))); });
+      zona.appendChild(pd);
+    }
+    // Retiran en oficina
+    if (j.retiran.length) {
+      var ro = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px" }, [el("b", { text: "🏢 Retiran en la oficina (no van a logística) · " + j.retiran.length })]);
+      j.retiran.forEach(function(x){ ro.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;padding:4px 0" }, [el("span", { style: "flex:1", text: "Nº " + x.numero + " · " + x.cliente }), el("button", { class: "btn sec", type: "button", style: "padding:3px 9px", text: "✅ Retiró", on: { click: async function(){ if (await acc({ op: "hecho", key: x.key, linea: "RETIRÓ " + x.cliente })) rep(); } } })])); });
+      zona.appendChild(ro);
+    }
+    // Compras: ¿lo retiramos o lo mandan?
+    if (j.comprasProv.length) {
+      var cp = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px" }, [el("b", { text: "📦 Compras pendientes: ¿lo retiramos o lo manda el proveedor?" }), el("p", { class: "sub", style: "margin:4px 0 6px", text: "Si lo retiramos, aparece en las paradas el día que llega (o si está atrasado o sin fecha)." })]);
+      j.comprasProv.forEach(function(x){
+        var sel = el("select", { style: "padding:3px 6px" }, [["", "— elegir —"], ["retiramos", "🏍️ Lo retiramos"], ["mandan", "📦 Lo manda el proveedor"]].map(function(o){ var op = el("option", { value: o[0], text: o[1] }); if ((x.modo || "") === o[0]) op.selected = true; return op; }));
+        var pg = el("label", { style: "display:flex;gap:4px;align-items:center" }, [el("input", x.pago ? { type: "checkbox", checked: "checked" } : { type: "checkbox" }), "llevar el pago"]);
+        var guardar = async function(){ if (await acc({ op: "prov", prov: x.prov, modo: sel.value, pago: pg.querySelector("input").checked })) rep(); };
+        sel.addEventListener("change", guardar); pg.querySelector("input").addEventListener("change", guardar);
+        cp.appendChild(el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:5px 0" }, [el("span", { style: "min-width:200px;font-weight:600", text: x.prov }), el("span", { class: "sub", style: "margin:0;min-width:130px", text: x.filas + (x.filas === 1 ? " renglón · " : " renglones · ") + x.u + " u." + (x.hoy ? " · llega hoy/atrasado" : "") }), sel, pg]));
+      });
+      zona.appendChild(cp);
+    }
+    // Hechas hoy
+    if (j.hechas.length) {
+      var hh = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px" }, [el("b", { text: "✅ Ya salieron hoy · " + j.hechas.length })]);
+      j.hechas.forEach(function(x){ hh.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;padding:3px 0;color:var(--muted)" }, [el("span", { style: "flex:1", text: (x.linea || x.key).replace(/^📍/, "") + " · " + (x.quien || "") + " · " + new Date(x.at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) }), el("button", { class: "btn sec", type: "button", style: "padding:2px 8px;font-size:12px", text: "↩️ Deshacer", on: { click: async function(){ if (await acc({ op: "deshacer", key: x.key })) rep(); } } })])); });
+      zona.appendChild(hh);
+    }
+  }
   // ===== v96: fichas CRM =====
   var MONS = ["USD", "ARS"], NOM_MON = { USD: "Dólares", ARS: "Pesos" };
   function tablaF(cab, filas, numDesde){ if (!filas.length) return el("div", { class: "vacio", style: "padding:8px", text: "Nada." }); return el("table", { class: "mini" }, [el("thead", null, [el("tr", null, cab.map(function(h, k){ return el("th", { class: k >= numDesde ? "num" : "", text: h }); }))]), el("tbody", null, filas.map(function(f){ return el("tr", null, f.map(function(v, k){ return el("td", { class: k >= numDesde ? "num" : "" }, [v instanceof Node ? v : document.createTextNode(v == null ? "" : String(v))]); })); }))]); }
@@ -1372,7 +1456,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 111;
+  var VERSION_PAGINA = 112;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   try { $("verChip").addEventListener("click", function(){ irA("novedades"); }); } catch (e) {}
   async function revisarVersiones(){
@@ -1502,6 +1586,15 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 112, fecha: "30/12/2026", titulo: "🏍️ Logística de hoy", items: [
+      "🏍️ Nueva pantalla «Logística»: las entregas de los pedidos que ya pueden salir (moto o transporte), los retiros a proveedores y las paradas sueltas (ej.: SENDBOX).",
+      "📲 Arriba, el mensaje listo para el chat de logística con el formato de siempre («PARA HOY TENEMOS · 📍…»): Copiar o Abrir WhatsApp.",
+      "↕️ El orden lo armás vos con las flechas (nunca por ruta).",
+      "🏠 Las direcciones salen de Cianbox (pedido, domicilio de entrega o fiscal). Si no hay, se cargan ahí mismo y quedan para las próximas.",
+      "👤 Cada cliente tiene su forma: 🏍️ moto, 🚚 transporte (la moto lo lleva al transporte) o 🏢 retira en oficina (no va a logística). Se define una vez.",
+      "📦 En las compras pendientes elegís por proveedor «lo retiramos» (con o sin «llevar el pago») o «lo manda el proveedor».",
+      "✅ Thiago o José marcan «Salió» (acá o en Telegram escribiendo «logistica»): se va de la lista y el pedido queda 🚚 Salió en Pedidos en curso."
+    ] },
     { v: 111, fecha: "30/12/2026", titulo: "Pedidos en curso: arreglo de carga", items: [
       "🔧 🔄 Pedidos en curso se quedaba en «Leyendo pedidos de Cianbox…» y no mostraba nada: ya carga (mira los últimos 21 días y guarda el seguimiento de todos los pedidos junto).",
       "⏱️ Si alguna vez el bot tarda demasiado, el panel lo avisa en lugar de quedarse esperando."
