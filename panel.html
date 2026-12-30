@@ -1547,7 +1547,20 @@
     if (j.error) { main.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
     var R = j.resumen, pes = function(n){ return "$ " + Math.round(n).toLocaleString("es-AR"); }, us = function(n){ return "u$" + (Math.round(n * 100) / 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var hoyF = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
-    var recargar = async function(op, extra){ var r = await llamar("fin", Object.assign({ op: op }, extra || {})); if (r.error) { toast("⛔ " + r.error); return r; } vistaFinanciera(r.movs ? r : null); return r; };
+    var recargar = async function(op, extra){ var r = await llamar("fin", Object.assign({ op: op }, extra || {})); if (r.error) { toast("⛔ " + r.error); return r; }
+      if (r.elegir) { elegirCli(r, function(c){ recargar(op, Object.assign({}, extra, { cli: c })); }); return r; }
+      vistaFinanciera(r.movs ? r : null); return r; };
+    // v138: cuando hay varios clientes posibles, se muestran como botones: un toque y sigue.
+    function elegirCli(r, alElegir, donde){
+      var z = donde || resultadoInline("👤 ¿Qué cliente es?");
+      z.innerHTML = ""; z.appendChild(el("p", { style: "margin:4px 0", text: r.aviso || "Elegí el cliente:" }));
+      var w = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" });
+      (r.elegir || []).forEach(function(c){ w.appendChild(el("button", { class: "btn sec", type: "button", text: "👤 " + c.nombre, on: { click: function(){ CLI[c.nombre] = c; alElegir(c); } } })); });
+      z.appendChild(w);
+      var q = el("input", { placeholder: "o buscá otro: nombre, DNI o CUIT", style: "margin-top:8px;width:min(340px,100%);padding:7px;border:1px solid var(--line);border-radius:8px" });
+      var bq = el("button", { class: "btn sec", type: "button", style: "margin:8px 0 0 6px", text: "🔎 Buscar", on: { click: async function(){ var x = await llamar("fin", { op: "clientes", q: q.value }); elegirCli({ elegir: x.l || [], aviso: (x.l || []).length ? "Resultados para «" + q.value + "»:" : "No encontré «" + q.value + "». Probá con otra parte del nombre." }, alElegir, z); } } });
+      z.appendChild(el("div", null, [q, bq]));
+    }
     // Resumen arriba
     // v135: el saldo real sale de Cianbox (Bancos → cuenta de la financiera). El panel suma lo que todavía no se cargó allá.
     var B = j.banco && !j.banco.error ? j.banco : null;
@@ -1574,8 +1587,9 @@
     var info = el("div", { class: "sub", style: "margin:4px 0" }), extra = {};
     // v134: busca en TODOS los clientes de Cianbox (nombre, alias entre paréntesis, DNI o CUIT), con una pausa para no gastar consultas.
     var tBus = null;
-    var buscarCli = function(inp, lista){ var q = inp.value.trim(); if (q.length < 3 || CLI[q]) return; clearTimeout(tBus); tBus = setTimeout(async function(){ var r = await llamar("fin", { op: "clientes", q: q }); lista.innerHTML = ""; (r.l || []).forEach(function(c){ CLI[c.nombre] = c; lista.appendChild(el("option", { value: c.nombre })); }); }, 450); };
-    fC.addEventListener("input", function(){ buscarCli(fC, dl); });
+    var sug = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px" });
+    var buscarCli = function(inp, lista, cajaSug){ var q = inp.value.trim(); if (q.length < 3 || CLI[q]) { if (cajaSug) cajaSug.innerHTML = ""; return; } clearTimeout(tBus); tBus = setTimeout(async function(){ var r = await llamar("fin", { op: "clientes", q: q }); lista.innerHTML = ""; if (cajaSug) cajaSug.innerHTML = ""; (r.l || []).forEach(function(c){ CLI[c.nombre] = c; lista.appendChild(el("option", { value: c.nombre })); if (cajaSug) cajaSug.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:1px solid var(--line)", text: "👤 " + c.nombre, on: { click: function(){ inp.value = c.nombre; cajaSug.innerHTML = ""; } } })); }); if (cajaSug && !(r.l || []).length) cajaSug.appendChild(el("span", { class: "sub", style: "margin:0", text: "Sin resultados en Cianbox para «" + q + "»" })); }, 450); };
+    fC.addEventListener("input", function(){ buscarCli(fC, dl, sug); });
     var COLA = [];
     async function leerSiguiente(){
       var f = COLA.shift(); if (!f) return;
@@ -1588,10 +1602,13 @@
     }
     foto.addEventListener("change", function(){ COLA = [].slice.call(foto.files || []); leerSiguiente(); });
     var bA = el("button", { class: "btn", type: "button", text: "✅ Cargar transferencia" });
-    bA.addEventListener("click", async function(){ var c = CLI[fC.value.trim()] || (fC.value.trim() ? { id: null, nombre: fC.value.trim() } : null); bA.disabled = true; var r = await llamar("fin", Object.assign({ op: "agregar", fecha: fF.value, pesos: fP.value, cli: c, tc: fT.value }, extra)); bA.disabled = false; if (r.error) { toast("⛔ " + r.error); return; } toast("✅ Cargada"); extra = {}; fP.value = ""; fC.value = ""; if (COLA.length) { vistaFinanciera.__cola = COLA; } vistaFinanciera(r.movs ? r : null); });
+    var cargar = async function(c){ bA.disabled = true; var r = await llamar("fin", Object.assign({ op: "agregar", fecha: fF.value, pesos: fP.value, cli: c, tc: fT.value }, extra)); bA.disabled = false; if (r.error) { toast("⛔ " + r.error); return; }
+      if (r.elegir) { elegirCli(r, function(x){ fC.value = x.nombre; sug.innerHTML = ""; cargar(x); }, sug); return; } toast("✅ Cargada"); extra = {}; fP.value = ""; fC.value = ""; if (COLA.length) { vistaFinanciera.__cola = COLA; } vistaFinanciera(r.movs ? r : null); };
+    bA.addEventListener("click", function(){ cargar(CLI[fC.value.trim()] || (fC.value.trim() ? { id: null, nombre: fC.value.trim() } : null)); });
     cajaN.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [el("span", { text: "📷 Comprobante(s):" }), foto]));
     cajaN.appendChild(info);
     cajaN.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px" }, [fF, fP, fC, dl, fT, bA]));
+    cajaN.appendChild(sug);
     // Cotizar el día y liquidar
     var cT = el("input", { type: "number", step: "0.01", placeholder: "Cotización (ej. 1550)", style: "width:170px;padding:7px;border:1px solid var(--line);border-radius:8px" });
     var cF = el("input", { type: "date", value: hoyF, style: "padding:7px;border:1px solid var(--line);border-radius:8px" });
@@ -1635,7 +1652,7 @@
         tp += m.pesos; tu += m.usd || 0;
         var tdC = el("td"), pintarCli = function(){ tdC.innerHTML = "";
           if (m.cli && m.cli.id) tdC.appendChild(lnk(m.cli.nombre, function(){ verCliente({ id: m.cli.id, nombre: m.cli.nombre }); })); else { tdC.appendChild(el("span", { text: m.cli ? m.cli.nombre : "" })); tdC.appendChild(el("span", { class: "chip rojo", style: "margin-left:6px;font-size:11px", text: "⚠️ sin vincular a Cianbox" })); }
-          tdC.appendChild(el("button", { class: "link", type: "button", style: "margin-left:6px", title: "Cambiar o vincular el cliente", text: "✏️", on: { click: function(){ tdC.innerHTML = ""; var li = el("datalist", { id: "fe" + m.id }), inp = el("input", { list: "fe" + m.id, value: m.cli ? m.cli.nombre : "", placeholder: "Buscá el cliente en Cianbox", style: "width:min(300px,100%);padding:5px;border:1px solid var(--line);border-radius:7px" }); inp.addEventListener("input", function(){ buscarCli(inp, li); }); tdC.appendChild(inp); tdC.appendChild(li); tdC.appendChild(el("button", { class: "btn", type: "button", style: "padding:3px 9px;margin-left:4px", text: "✓", on: { click: function(){ var c = CLI[inp.value.trim()] || { id: null, nombre: inp.value.trim() }; recargar("editar", { id: m.id, cli: c }); } } })); inp.focus(); } } }));
+          tdC.appendChild(el("button", { class: "link", type: "button", style: "margin-left:6px", title: "Cambiar o vincular el cliente", text: "✏️", on: { click: function(){ tdC.innerHTML = ""; var li = el("datalist", { id: "fe" + m.id }), inp = el("input", { list: "fe" + m.id, value: m.cli ? m.cli.nombre : "", placeholder: "Buscá el cliente en Cianbox", style: "width:min(300px,100%);padding:5px;border:1px solid var(--line);border-radius:7px" }); var sg = el("div", { style: "display:flex;gap:4px;flex-wrap:wrap;margin-top:4px" }); inp.addEventListener("input", function(){ buscarCli(inp, li, sg); }); tdC.appendChild(inp); tdC.appendChild(li); tdC.appendChild(el("button", { class: "btn", type: "button", style: "padding:3px 9px;margin-left:4px", text: "✓", on: { click: function(){ var c = CLI[inp.value.trim()] || { id: null, nombre: inp.value.trim() }; recargar("editar", { id: m.id, cli: c }); } } })); tdC.appendChild(sg); inp.focus(); } } }));
           if (m.ordenante && m.cli && sinAc(m.ordenante) !== sinAc(m.cli.nombre)) tdC.appendChild(el("div", { class: "sub", style: "margin:0;font-size:11px", text: "envió " + m.ordenante + (m.cuit ? " · " + m.cuit : "") })); };
         pintarCli();
         tb.appendChild(el("tr", null, [el("td", { text: ddmm(m.fecha) + (m.hora ? " " + m.hora : "") }), tdC, el("td", { class: "num", text: m.tc ? us(m.usd) : "—" }), el("td", { class: "num", text: pes(m.pesos) }), tdTc(m), el("td", null, [est]), el("td", null, [acc])]));
@@ -1929,7 +1946,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 137;
+  var VERSION_PAGINA = 138;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -2200,6 +2217,10 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 138, fecha: "30/12/2026", titulo: "🏦 Financiera: elegir cliente con un toque", items: [
+      "👤 Mientras escribís el cliente aparecen botones con los clientes de Cianbox que coinciden: tocás uno y listo.",
+      "⛔→👤 Si escribiste un nombre que coincide con varios clientes (ej. «REDCELL»), ya no se traba: te muestra las opciones como botones y al tocar una se carga la transferencia."
+    ] },
     { v: 137, fecha: "30/12/2026", titulo: "📗 Financiera respaldada en Google Sheets", items: [
       "📗 Cada cambio en 🏦 Financiera (cargar, cotizar, cambiar TC, vincular cliente, borrar, aplicado) se copia solo a una planilla de Google «FINANCIERA PEPO — respaldo panel Work Shop», en tu Drive, con una pestaña por mes y una de RESUMEN.",
       "📋 Columnas: FECHA · HORA · CLIENTE · ENVIÓ · CUIL · OPERACIÓN · PESOS · TC · MONTO U$ · ESTADO · COBRO CIANBOX · CARGÓ, con el TOTAL de cada día.",
