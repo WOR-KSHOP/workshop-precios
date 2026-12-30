@@ -182,7 +182,7 @@
     <button class="btn hbtn" type="button" id="hCli">👤 Pedido de cliente</button>
     <button class="btn hbtn" type="button" id="hProv">📦 Pedido a proveedor</button>
     <button class="btn sec hbtn oculto" type="button" id="hCart" title="Carrito del comparador">🛒 Carrito</button>
-    <button type="button" id="verChip" class="btn sec" style="padding:3px 10px;font-size:12px;margin-right:6px" title="Versión del sistema · tocá para ver las novedades">v…</button><div class="quien" id="quien"></div>
+    <button type="button" id="campana" class="btn sec" style="padding:3px 10px;font-size:13px;margin-right:6px;position:relative" title="Avisos">🔔 <span id="campN" class="oculto" style="background:#b3261e;color:#fff;border-radius:9px;padding:0 6px;font-size:11px;margin-left:2px">0</span></button><button type="button" id="verChip" class="btn sec" style="padding:3px 10px;font-size:12px;margin-right:6px" title="Versión del sistema · tocá para ver las novedades">v…</button><div class="quien" id="quien"></div>
     <button class="btn sec" id="bSalir">Salir</button>
   </header>
   <nav id="nav">
@@ -1028,6 +1028,12 @@
         selD.addEventListener("change", async function(){ if (!this.value) return; if (await accionar(p, "dueño", { dueño: this.value })) vistaCiclo(true); });
         c.appendChild(el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, [el("b", { text: "Nº " + p.numero }), lnk("👤 " + p.cliente, function(){ verCliente({ id: p.idCliente, nombre: p.cliente }); }), el("span", { class: "chip " + (p.cc ? "gris" : "rojo"), text: p.cc ? "cuenta corriente" : "sin cuenta corriente" }), el("span", { class: "chip gris", text: ddmm(p.fecha) + " · " + p.dias + " d" }), el("span", { style: "margin-left:auto;font-weight:700", text: fmon(p.moneda, p.total) })]));
         c.appendChild(prog);
+        // v114: pago real (de la venta en Cianbox), RMA del cliente y deshacer marcas
+        var inf = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px" });
+        if (p.pago) inf.appendChild(el("span", { class: "chip " + (p.pago.saldo <= 0.009 ? "ok" : p.pago.parcial ? "amarillo" : "rojo"), text: p.pago.saldo <= 0.009 ? "✅ Pagado" : p.pago.parcial ? "💵 Pagó " + fmon(p.moneda, p.pago.pagado) + " · faltan " + fmon(p.moneda, p.pago.saldo) : "💵 Debe " + fmon(p.moneda, p.pago.saldo) }));
+        (p.rma || []).forEach(function(r){ inf.appendChild(el("span", { class: "chip amarillo", title: "IMEI " + r.imei + (r.proveedor ? " · " + r.proveedor : ""), text: "🔧 RMA " + (r.modelo || "") + " · " + (r.estado || "abierto") })); });
+        if (p.marcas.tomo) inf.appendChild(el("span", { class: "chip ok", text: "✋ Lo despacha " + p.marcas.tomo.quien.charAt(0) + p.marcas.tomo.quien.slice(1).toLowerCase() }));
+        if (inf.firstChild) c.appendChild(inf);
         c.appendChild(el("div", { style: "margin:0 0 6px" }, [p.etapa === "salio" && p.marcas.salio ? el("span", { class: "chip ok", text: "🚚 Salió · " + (p.marcas.salio.quien || "") + " · " + new Date(p.marcas.salio.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : chipLog(p.log, p.idCliente, function(){ vistaCiclo(true); })]));
         var acc = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, [el("b", { text: p.accion }), el("span", { class: "sub", style: "margin:0", text: p.resp.length ? "→ " + p.resp.map(function(x){ return x.charAt(0) + x.slice(1).toLowerCase(); }).join(" / ") : "" })]);
         c.appendChild(acc);
@@ -1037,6 +1043,9 @@
           ["usd", "ars"].forEach(function(t){ bot2.appendChild(el("button", { class: p.etapa === "detalle" && t === "usd" ? "btn" : "btn sec", type: "button", text: t === "usd" ? "💵 Pedir pago en dólares (oficina)" : "💲 Pedir pago en pesos (cuenta)", on: { click: function(){ textoModal(t === "usd" ? "💵 Pago en dólares · " + p.cliente : "💲 Pago en pesos · " + p.cliente, function(){ return accionar(p, "textopago", { tipo: t }).then(function(r){ return r ? r.texto : "⚠️ Falta la cotización del día."; }); }, { txt: "✅ Ya se lo mandé", fn: async function(){ if (await accionar(p, "marcar", { que: "pago", tipo: t })) vistaCiclo(true); } }); } } })); });
         }
         if (p.etapa === "cobrado" || (p.cc && p.etapa === "detalle")) bot2.appendChild(el("button", { class: "btn", type: "button", text: "🚚 Salió", on: { click: async function(){ if (await accionar(p, "marcar", { que: "salio" })) vistaCiclo(true); } } }));
+        if (p.pago && p.pago.saldo <= 0.009 && !p.marcas.tomo && p.etapa !== "salio") bot2.appendChild(el("button", { class: "btn", type: "button", text: "✋ Lo tomo (despacho)", on: { click: async function(){ if (await accionar(p, "tomar")) vistaCiclo(true); } } }));
+        if ((p.hist || []).length) { var hb = el("div", { class: "oculto", style: "margin-top:6px;padding:6px 10px;background:#f6f8f6;border-radius:8px;font-size:13px" }, p.hist.slice().reverse().map(function(h){ return el("div", { text: new Date(h.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · " + (h.quien === "SISTEMA" ? "🤖 sistema" : h.quien.charAt(0) + h.quien.slice(1).toLowerCase()) + " · " + h.que }); })); bot2.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 8px;font-size:12px", text: "📜 Historial (" + p.hist.length + ")", on: { click: function(){ hb.classList.toggle("oculto"); } } })); c.appendChild(hb); }
+        [["detalle", "detalle enviado"], ["pago", "pago pedido"], ["salio", "salió"], ["tomo", "lo tomo"]].forEach(function(mk){ if (p.marcas[mk[0]]) bot2.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 8px;font-size:12px", title: "Lo marcó " + (p.marcas[mk[0]].quien || "") + ". Deshacer si fue un error o si se borró en Cianbox.", text: "↩️ Deshacer " + mk[1], on: { click: async function(){ if (!confirm("¿Deshacer «" + mk[1] + "» del pedido Nº " + p.numero + "?")) return; if (await accionar(p, "deshacer", { que: mk[0] })) vistaCiclo(true); } } })); });
         if (p.etapa !== "salio") bot2.appendChild(el("span", { style: "margin-left:auto;display:flex;gap:6px;align-items:center" }, [el("span", { class: "sub", style: "margin:0", text: "Pedido de" }), selD]));
         c.appendChild(bot2);
         lista.appendChild(c);
@@ -1106,6 +1115,7 @@
         fs.addEventListener("change", async function(){ if (await acc({ op: "cliente", idCliente: x.idCliente, forma: this.value })) rep(); });
         ed.appendChild(fs);
         info.appendChild(ed);
+        (x.rma || []).forEach(function(r){ info.appendChild(el("div", { class: "chip amarillo", style: "margin:4px 4px 0 0;display:inline-block", text: "🔧 RMA " + (r.modelo || "") + " · " + (r.estado || "") })); });
         if (x.falta) info.appendChild(el("div", { class: "chip rojo", style: "margin-top:4px;display:inline-block", text: x.falta === "direccion" ? "⚠️ Falta la dirección: cargala y queda para las próximas" : "⚠️ Falta el transporte" }));
       } else if (x.tipo === "retiro") {
         info.appendChild(el("div", { class: "sub", style: "margin:2px 0 0" }, [lnk("🏪 " + x.prov, function(){ verProv({ nombre: x.prov }); }), " · " + x.detalle]));
@@ -1470,12 +1480,39 @@
     ses.nombre = j.nombre; ses.rol = j.rol; guardar();
     $("quien").textContent = j.nombre + " · " + (j.rol === "dueno" ? "dueño" : "equipo");
     document.querySelectorAll(".solo-dueno").forEach(function(e){ e.style.display = j.rol === "dueno" ? "" : "none"; });
-    ver("app"); irA("inicio"); carritoN(); revisarVersiones(); marcarNovedades();
+    ver("app"); irA("inicio"); carritoN(); revisarVersiones(); marcarNovedades(); revisarAvisos();
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 113;
+  var VERSION_PAGINA = 115;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
+  // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
+  var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
+  function toast(t){ var d = el("div", { style: "position:fixed;top:70px;right:18px;z-index:9999;background:#1f3b2d;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);max-width:380px;font-size:14px;cursor:pointer", text: t, on: { click: function(){ d.remove(); abrirAvisos(); } } }); document.body.appendChild(d); setTimeout(function(){ d.remove(); }, 9000); }
+  async function revisarAvisos(){
+    if (!ses || !ses.token) return;
+    var j = await llamar("notis"); if (j.error) return;
+    var n = $("campN"); n.textContent = String(j.sinVer || 0); n.classList.toggle("oculto", !j.sinVer);
+    (j.notis || []).forEach(function(x){ if (!NOTI_VISTAS[x.nid]) { NOTI_VISTAS[x.nid] = 1; if (!NOTI_PRIMERA && x.nueva) toast("🔔 " + x.texto); } });
+    NOTI_PRIMERA = false;
+  }
+  async function abrirAvisos(){
+    var vieja = $("avisosIn"); if (vieja) { vieja.remove(); return; }
+    var card = el("div", { id: "avisosIn", class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px;border-color:#2f5d46" }, [el("div", { style: "display:flex;align-items:center;gap:8px" }, [el("b", { text: "🔔 Avisos" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto;padding:2px 9px", text: "✕", on: { click: function(){ card.remove(); } } })]), el("div", { class: "vacio", text: "⏳ Leyendo…" })]);
+    main.insertBefore(card, main.firstChild);
+    var j = await llamar("notis"); card.lastChild.remove();
+    if (j.error) { card.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    if (!(j.notis || []).length) card.appendChild(el("div", { class: "vacio", text: "No hay avisos en los últimos 7 días." }));
+    (j.notis || []).forEach(function(x){
+      var fila = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)" + (x.nueva ? ";font-weight:600" : "") }, [el("span", { class: "sub", style: "margin:0;min-width:92px", text: new Date(x.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }), el("span", { style: "flex:1;min-width:260px", text: x.texto })]);
+      if (x.tomo) fila.appendChild(el("span", { class: "chip ok", text: "✋ " + x.tomo.quien }));
+      else if (x.tipo === "pago") fila.appendChild(el("button", { class: "btn", type: "button", style: "padding:3px 10px", text: "✋ Lo tomo", on: { click: async function(){ var r = await llamar("cicloaccion", { id: x.id, op: "tomar" }); if (r.error) { alert(r.error); return; } this.replaceWith(el("span", { class: "chip ok", text: "✋ vos" })); } } }));
+      fila.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:3px 10px", text: "Ver", on: { click: function(){ irA(x.tipo === "pago" || x.tipo === "tomado" ? "logistica" : "ciclo"); } } }));
+      card.appendChild(fila);
+    });
+    await llamar("notis", { visto: true }); $("campN").classList.add("oculto");
+  }
+  try { $("campana").addEventListener("click", abrirAvisos); setInterval(revisarAvisos, 60000); } catch (e) {}
   try { $("verChip").addEventListener("click", function(){ irA("novedades"); }); } catch (e) {}
   async function revisarVersiones(){
     var avisos = [];
@@ -1604,6 +1641,20 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 115, fecha: "30/12/2026", titulo: "🔔 Avisos: cuando un cliente paga, alguien lo toma", items: [
+      "🔔 Arriba hay una campana con los avisos. Cuando llega uno nuevo aparece un cartel en la pantalla, sin importar dónde estés.",
+      "💵 Cuando un cliente paga (el cobro queda imputado en Cianbox), avisa a Thiago, José y Matías: «X pagó el pedido Nº…». El primero que toca «✋ Lo tomo» lo despacha y los demás se enteran.",
+      "✋ «Lo tomo» está en el aviso del panel, en Pedidos en curso y en Telegram.",
+      "💵 Si el pago es parcial, avisa a Laura (y al que tomó el pedido) cuánto falta.",
+      "📜 Cada pedido tiene su historial: quién pasó el detalle, quién pidió el pago, cuándo se detectó el pago, quién lo tomó y quién marcó que salió."
+    ] },
+    { v: 114, fecha: "30/12/2026", titulo: "Pagos reales, pagos parciales, deshacer y RMA a la vista", items: [
+      "💵 El pago de cada pedido se mira en la venta de Cianbox (saldo pendiente): si se borra un cobro, el pedido vuelve a «falta pagar» solo.",
+      "💵 Pagos parciales: «Pagó USD X · faltan USD Y», en Pedidos en curso y en Logística.",
+      "↩️ En Pedidos en curso se puede deshacer «detalle enviado», «pago pedido» y «salió» si fue un error.",
+      "🔧 Si el cliente tiene un RMA abierto, aparece en su pedido (con el estado) y en la parada de logística; si hay que devolvérselo, la línea dice «(DEVOLVER N RMA)».",
+      "🔧 Al retirar en un proveedor, si hay RMA recibidos para mandarle, la línea dice «(LLEVAR N RMA)»."
+    ] },
     { v: 113, fecha: "30/12/2026", titulo: "Logística cruzada con ventas y pagos", items: [
       "⏳ En 🏍️ Logística hay una sección nueva: «Todavía no salen». Muestra cada pedido que falta facturar o cobrar, con el motivo (sin facturar, falta pedir el pago, pago pedido hace N días) y cómo va a salir.",
       "🔄 En Pedidos en curso, cada pedido muestra cómo sale (🏍️ moto con dirección, 🚚 transporte, 🏢 retira o ❓ falta definir) y se puede cambiar ahí mismo. Cuando salió, dice quién lo marcó y a qué hora.",
