@@ -237,6 +237,7 @@
     <button data-vista="ciclo">🔄 Pedidos en curso</button>
     <button data-vista="compras">📦 Compras</button>
     <button data-vista="tesoreria">💼 Caja</button>
+    <button data-vista="financiera" class="solo-fin">🏦 Financiera <span class="chip amarillo" style="font-size:10px;padding:1px 6px">beta</span></button>
     <button data-vista="rma">🔧 RMA (garantías)</button>
     <button data-vista="logistica">🏍️ Logística</button>
     <div class="sep"></div>
@@ -438,7 +439,7 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0; main.style.padding = "";
-    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: vistaComparadorPanel, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, finanzas: function(){ vistaFinanzas(false); }, rma: vistaRma, pedidoscli: vistaPedidosCli, ciclo: function(){ vistaCiclo(false); }, logistica: vistaLogistica, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: vistaComparadorPanel, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, finanzas: function(){ vistaFinanzas(false); }, rma: vistaRma, pedidoscli: vistaPedidosCli, ciclo: function(){ vistaCiclo(false); }, logistica: vistaLogistica, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, financiera: vistaFinanciera, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
@@ -990,8 +991,8 @@
   function botonCero(){
     var b = el("button", { class: "btn sec", type: "button", style: "color:#a33;border-color:#e3b9b9", text: "🧹 Poner en cero" }), armado = 0;
     b.addEventListener("click", async function(){
-      if (Date.now() - armado > 6000) { armado = Date.now(); b.textContent = "⚠️ Tocá de nuevo: cierra TODAS las tareas y vacía la campana"; setTimeout(function(){ if (Date.now() - armado >= 6000) b.textContent = "🧹 Poner en cero"; }, 6100); return; }
-      b.disabled = true; b.textContent = "⏳…"; var r = await llamar("ponercero", {}); toast(r.error ? "⛔ " + r.error : r.texto); revisarAvisos(); irA("tareas");
+      if (Date.now() - armado > 6000) { armado = Date.now(); b.textContent = "⚠️ Tocá de nuevo: cierra las tareas viejas (quedan las cargadas con ➕) y vacía la campana"; setTimeout(function(){ if (Date.now() - armado >= 6000) b.textContent = "🧹 Poner en cero"; }, 6100); return; }
+      b.disabled = true; b.textContent = "⏳…"; var r = await llamar("ponercero", { guardarNuevas: true }); toast(r.error ? "⛔ " + r.error : r.texto); revisarAvisos(); irA("tareas");
     });
     return b;
   }
@@ -1016,7 +1017,10 @@
         if (!ts.length) card.appendChild(el("div", { class: "vacio", style: "padding:6px", text: "Nada pendiente." }));
         ts.forEach(function(t){
           var chip = t.estado === "vencida" ? el("span", { class: "chip rojo", text: "vencida " + fcorta(t.fecha) }) : t.estado === "hoy" ? el("span", { class: "chip amarillo", text: "hoy" }) : el("span", { class: "chip gris", text: fcorta(t.fecha) });
-          var item = el("div", { class: "tarea" }, [el("div", null, [chip, " ", el("b", { text: t.nombre }), " · " + t.accion])]);
+          // v132: una sola línea clara: qué hay que hacer; el cliente o proveedor aparte, como link (sin repetir textos).
+          var pseudo = /^📝/.test(t.nombre || ""), quien = pseudo ? "" : (t.nombre || "");
+          var acc0 = String(t.accion || "").trim() || String(t.nombre || "").replace(/^📝\s*(TAREA:\s*)?/, "");
+          var item = el("div", { class: "tarea" }, [el("div", { style: "display:flex;gap:6px;align-items:baseline;flex-wrap:wrap" }, [chip, el("b", { text: acc0 })].concat(quien ? [el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: (t.tipo === "proveedor" ? "🏪 " : "👤 ") + quien, on: { click: function(){ (t.tipo === "proveedor" ? verProv : verCliente)({ nombre: quien }); } } })] : []))]);
           if (t.links) { var L = t.links, lk = el("div", { style: "display:flex;gap:5px;flex-wrap:wrap;margin:3px 0" });
             (L.clientes || []).forEach(function(c){ lk.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: "👤 " + c.nombre, on: { click: function(){ verCliente({ id: c.id, nombre: c.nombre }); } } })); });
             (L.proveedores || []).forEach(function(n){ lk.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: "🏪 " + n, on: { click: function(){ verProv({ nombre: n }); } } })); });
@@ -1535,6 +1539,98 @@
       zona.appendChild(sec);
     });
   }
+  // ===== v133: 🏦 Financiera (beta): transferencias en pesos → cotización → USD al cliente → liquidación en efectivo =====
+  async function vistaFinanciera(j0){
+    main.innerHTML = "";
+    var j = j0 && j0.movs ? j0 : await llamar("fin", { op: "lista", detectar: true }); if (vistaActual !== "financiera") return;
+    main.appendChild(el("h2", { text: "🏦 Financiera" + (j.cfg ? " · " + j.cfg.nombre : "") + " (beta)" }));
+    if (j.error) { main.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    var R = j.resumen, pes = function(n){ return "$ " + Math.round(n).toLocaleString("es-AR"); }, us = function(n){ return "u$" + (Math.round(n * 100) / 100).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var hoyF = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
+    var recargar = async function(op, extra){ var r = await llamar("fin", Object.assign({ op: op }, extra || {})); if (r.error) { toast("⛔ " + r.error); return r; } vistaFinanciera(r.movs ? r : null); return r; };
+    // Resumen arriba
+    kpiMon(main, "Dólares", [["Saldo de la financiera (nos debe)", us(R.saldoUSD), R.saldoUSD > 0 ? "#1e7d3c" : "#b3261e"], ["Cotizado", us(R.usdCot)], ["Liquidado (a caja)", us(R.usdLiq)]]);
+    kpiMon(main, "Pesos", [["Sin cotizar todavía", pes(R.pesosSinCotizar) + " · " + R.cantSinCotizar + " transf."]]);
+    var al = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px" });
+    if (R.porAplicar) al.appendChild(el("span", { class: "chip amarillo", text: "🧾 " + R.porAplicar + " cotizadas sin aplicar en Cianbox (tarea para Laura)" }));
+    if (R.saldoUSD > 0.5 && R.diasSinLiq > 2) al.appendChild(el("span", { class: "chip rojo", text: "⏰ " + R.diasSinLiq + " días sin liquidar" + (R.ultimaLiq ? " (última " + fcorta(R.ultimaLiq) + ")" : "") }));
+    if (!j.cfg.ini) al.appendChild(el("span", { class: "chip rojo", text: "⚠️ Falta el saldo inicial (dueño)" }));
+    else al.appendChild(el("span", { class: "chip gris", text: "Saldo inicial " + us(j.cfg.ini.usd) + " al " + fcorta(j.cfg.ini.fecha) }));
+    main.appendChild(al);
+    // ➕ Cargar transferencia (foto del comprobante o a mano)
+    var cajaN = el("div", { class: "tarjeta" }, [el("h4", { style: "margin:0 0 6px", text: "➕ Transferencia recibida" })]);
+    var foto = el("input", { type: "file", accept: "image/*", multiple: true });
+    var fF = el("input", { type: "date", value: hoyF, style: "padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var fP = el("input", { type: "number", step: "0.01", placeholder: "Pesos", style: "width:150px;padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var fC = el("input", { placeholder: "Cliente (escribí y elegí)", list: "finCli", style: "width:min(340px,100%);padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var dl = el("datalist", { id: "finCli" }), CLI = {};
+    var fT = el("input", { type: "number", step: "0.01", placeholder: "TC (si ya la sabés)", style: "width:150px;padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var info = el("div", { class: "sub", style: "margin:4px 0" }), extra = {};
+    fC.addEventListener("input", async function(){ var q = fC.value.trim(); if (q.length < 3 || CLI[q]) return; var r = await llamar("fin", { op: "clientes", q: q }); dl.innerHTML = ""; (r.l || []).forEach(function(c){ CLI[c.nombre] = c; dl.appendChild(el("option", { value: c.nombre })); }); });
+    var COLA = [];
+    async function leerSiguiente(){
+      var f = COLA.shift(); if (!f) return;
+      info.textContent = "⏳ Leyendo el comprobante…" + (COLA.length ? " (quedan " + COLA.length + ")" : "");
+      try { var img = await achicarFoto(f); var r = await llamar("fin", { op: "leer", imagen: img }); if (r.error) { info.textContent = "⛔ " + r.error; return; }
+        fP.value = r.x.importe || ""; fF.value = r.x.fecha || hoyF; extra = { operacion: r.x.operacion, ordenante: r.x.ordenante, cuit: r.x.cuit, hora: r.x.hora };
+        if (r.cliente) { CLI[r.cliente.nombre] = r.cliente; fC.value = r.cliente.nombre; } else fC.value = "";
+        info.textContent = "📄 " + (r.x.ordenante || "?") + (r.x.cuit ? " · CUIL " + r.x.cuit : "") + " → " + (r.x.destino || "?") + " · " + pes(r.x.importe) + " · " + fcorta(r.x.fecha) + (r.x.hora ? " " + r.x.hora : "") + (r.cliente ? " · cliente sugerido (" + r.cliente.por + ")" : " · elegí el cliente") + (r.duplicado ? " · ⚠️ YA CARGADA el " + fcorta(r.duplicado.fecha) + " (" + r.duplicado.cli + ")" : "");
+      } catch (e) { info.textContent = "⛔ " + e.message; }
+    }
+    foto.addEventListener("change", function(){ COLA = [].slice.call(foto.files || []); leerSiguiente(); });
+    var bA = el("button", { class: "btn", type: "button", text: "✅ Cargar transferencia" });
+    bA.addEventListener("click", async function(){ var c = CLI[fC.value.trim()] || (fC.value.trim() ? { id: null, nombre: fC.value.trim() } : null); bA.disabled = true; var r = await llamar("fin", Object.assign({ op: "agregar", fecha: fF.value, pesos: fP.value, cli: c, tc: fT.value }, extra)); bA.disabled = false; if (r.error) { toast("⛔ " + r.error); return; } toast("✅ Cargada"); extra = {}; fP.value = ""; fC.value = ""; if (COLA.length) { vistaFinanciera.__cola = COLA; } vistaFinanciera(r.movs ? r : null); });
+    cajaN.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [el("span", { text: "📷 Comprobante(s):" }), foto]));
+    cajaN.appendChild(info);
+    cajaN.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px" }, [fF, fP, fC, dl, fT, bA]));
+    // Cotizar el día y liquidar
+    var cT = el("input", { type: "number", step: "0.01", placeholder: "Cotización (ej. 1550)", style: "width:170px;padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var cF = el("input", { type: "date", value: hoyF, style: "padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var bC = el("button", { class: "btn", type: "button", text: "💱 Cotizar el día" });
+    var outC = el("div");
+    bC.addEventListener("click", async function(){ bC.disabled = true; var r = await llamar("fin", { op: "cotizar", fecha: cF.value, tc: cT.value }); bC.disabled = false; if (r.error) { toast("⛔ " + r.error); return; } vistaFinanciera(r); var t = el("pre", { style: "white-space:pre-wrap;font:inherit;background:#f6f8f6;border:1px solid var(--line);border-radius:9px;padding:10px", text: r.texto }); var c = resultadoInline("💵 Cobros a cargar en Cianbox (ya quedó la tarea para Laura)"); c.appendChild(t); c.appendChild(el("button", { class: "btn sec", type: "button", text: "📋 Copiar", on: { click: function(){ try { navigator.clipboard.writeText(r.texto); toast("Copiado"); } catch (e) {} } } })); });
+    var lU = el("input", { type: "number", step: "0.01", placeholder: "USD entregados", style: "width:160px;padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var lF = el("input", { type: "date", value: hoyF, style: "padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var lN = el("input", { placeholder: "Nota (opcional)", style: "width:200px;padding:7px;border:1px solid var(--line);border-radius:8px" });
+    var bL = el("button", { class: "btn sec", type: "button", text: "💵 Registrar liquidación (efectivo a caja oficina)", on: { click: function(){ recargar("liquidar", { usd: lU.value, fecha: lF.value, nota: lN.value }); } } });
+    var cajaC = el("div", { class: "tarjeta" }, [el("h4", { style: "margin:0 0 6px", text: "💱 Cotización de la financiera y 💵 liquidación" }),
+      el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [cF, cT, bC, el("span", { class: "sub", style: "margin:0", text: "Aplica la cotización a todas las transferencias de ese día sin cotizar." })]),
+      el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px" }, [lF, lU, lN, bL]), outC]);
+    main.appendChild(el("div", { class: "dos" }, [cajaN, cajaC]));
+    if (j.puedeIni) { var iU = el("input", { type: "number", step: "0.01", placeholder: "Saldo USD", value: j.cfg.ini ? j.cfg.ini.usd : "", style: "width:130px;padding:6px;border:1px solid var(--line);border-radius:8px" }), iF = el("input", { type: "date", value: j.cfg.ini ? j.cfg.ini.fecha : hoyF, style: "padding:6px;border:1px solid var(--line);border-radius:8px" });
+      main.appendChild(el("details", { style: "margin:6px 0 10px" }, [el("summary", { style: "cursor:pointer", text: "⚙️ Saldo inicial (como el «saldo JUNIO» de la planilla)" }), el("div", { style: "display:flex;gap:8px;align-items:center;margin-top:6px" }, [el("span", { text: "Saldo de la financiera al" }), iF, iU, el("button", { class: "btn sec", type: "button", text: "Guardar", on: { click: function(){ recargar("inicial", { usd: iU.value, fecha: iF.value }); } } })])])); }
+    // Planilla (como la de PEPO): FECHA · CLIENTE · MONTO U$ · PESOS · TC · ESTADO, con totales por día
+    var desde = el("input", { type: "date", value: j.desde, style: "padding:6px;border:1px solid var(--line);border-radius:8px" });
+    desde.addEventListener("change", async function(){ var r = await llamar("fin", { op: "lista", desde: desde.value }); if (!r.error) vistaFinanciera(r); });
+    var bX = el("button", { class: "btn sec", type: "button", text: "📋 Copiar para la planilla", title: "Pega en Google Sheets en el formato de la hoja PEPO" });
+    var bD = el("button", { class: "btn sec", type: "button", text: "🔎 Revisar cobros en Cianbox", on: { click: function(){ recargar("detectar"); } } });
+    main.appendChild(el("div", { class: "barra", style: "margin-top:6px" }, [el("b", { text: "📒 Movimientos desde" }), desde, bX, bD]));
+    var t = el("table"), tb = el("tbody");
+    t.appendChild(el("thead", null, [el("tr", null, ["Fecha", "Cliente", "Monto U$", "Pesos", "TC", "Estado", ""].map(function(h, k){ return el("th", { class: k >= 2 && k <= 4 ? "num" : "", text: h }); }))]));
+    t.appendChild(tb);
+    var dias = {}; j.movs.forEach(function(m){ (dias[m.fecha] = dias[m.fecha] || []).push(m); });
+    var tsv = [["FECHA", "CLIENTE", "MONTO U$", "PESOS", "TC COMPRA", "RENDIDO", "TC VENTA", "SALDO"].join("\t")];
+    Object.keys(dias).sort().forEach(function(f){
+      var l = dias[f], tp = 0, tu = 0;
+      l.forEach(function(m){
+        var est = m.t === "liq" ? el("span", { class: "chip ok", text: "💵 liquidación" }) : m.estado === "aplicado" ? el("span", { class: "chip ok", title: m.cobro && m.cobro.comp ? "Cobro " + m.cobro.comp : "marcado a mano", text: "✅ aplicado" }) : m.estado === "cotizado" ? el("span", { class: "chip amarillo", text: "🧾 cotizado · falta Cianbox" }) : el("span", { class: "chip rojo", text: "⏳ sin cotizar" });
+        var acc = el("div", { style: "display:flex;gap:4px" });
+        if (m.t === "pago" && m.estado === "cotizado") acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px", text: "✓ aplicado", title: "Marcar que ya se cargó en Cianbox", on: { click: function(){ recargar("aplicado", { id: m.id }); } } }));
+        if (m.t === "pago" && m.estado === "aplicado") acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px", text: "↩️", title: "Deshacer aplicado", on: { click: function(){ recargar("aplicado", { id: m.id, deshacer: true }); } } }));
+        var armado = 0, bB = el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px;color:#a33", text: "🗑" });
+        bB.addEventListener("click", function(){ if (Date.now() - armado > 5000) { armado = Date.now(); bB.textContent = "¿Borrar?"; return; } recargar("borrar", { id: m.id }); }); acc.appendChild(bB);
+        if (m.t === "liq") { tb.appendChild(el("tr", { style: "background:#eef7f0" }, [el("td", { text: ddmm(m.fecha) }), el("td", { text: "LIQ. " + ddmm(m.fecha) + (m.nota ? " · " + m.nota : "") }), el("td", { class: "num", text: "−" + us(m.usd) }), el("td"), el("td"), el("td", null, [est]), el("td", null, [acc])])); tsv.push([ddmm(m.fecha), "LIQ. " + ddmm(m.fecha), -m.usd].join("\t")); return; }
+        tp += m.pesos; tu += m.usd || 0;
+        tb.appendChild(el("tr", null, [el("td", { text: ddmm(m.fecha) + (m.hora ? " " + m.hora : "") }), el("td", null, [m.cli && m.cli.id ? lnk(m.cli.nombre, function(){ verCliente({ id: m.cli.id, nombre: m.cli.nombre }); }) : (m.cli ? m.cli.nombre : "")].concat(m.ordenante && m.cli && sinAc(m.ordenante) !== sinAc(m.cli.nombre) ? [el("div", { class: "sub", style: "margin:0;font-size:11px", text: "envió " + m.ordenante }) ] : [])), el("td", { class: "num", text: m.tc ? us(m.usd) : "—" }), el("td", { class: "num", text: pes(m.pesos) }), el("td", { class: "num", text: m.tc || "—" }), el("td", null, [est]), el("td", null, [acc])]));
+        tsv.push([ddmm(m.fecha), m.cli ? m.cli.nombre : "", m.tc ? (Math.round(m.usd * 100) / 100) : "", m.pesos, m.tc || "", m.tc ? (Math.round(m.usd * 100) / 100) : "", m.tc || "", 0].join("\t"));
+      });
+      if (tp) tb.appendChild(el("tr", { style: "background:#f6f8f6;font-weight:700" }, [el("td"), el("td", { text: "Total " + ddmm(f) }), el("td", { class: "num", text: tu ? us(tu) : "" }), el("td", { class: "num", text: pes(tp) }), el("td"), el("td"), el("td")]));
+    });
+    if (!j.movs.length) main.appendChild(el("div", { class: "vacio", text: "Todavía no hay movimientos. Cargá la primera transferencia arriba." })); else main.appendChild(t);
+    bX.addEventListener("click", function(){ try { navigator.clipboard.writeText(tsv.join("\n")); toast("📋 Copiado: pegalo en la hoja de la financiera"); } catch (e) {} });
+    if (vistaFinanciera.__cola && vistaFinanciera.__cola.length) { COLA = vistaFinanciera.__cola; vistaFinanciera.__cola = null; leerSiguiente(); }
+  }
+  function sinAc(x){ return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim(); }
   // ===== Caja: saldos y movimientos a la vista =====
   var isoHoy = function(d){ d = d || new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   var masDias = function(iso, n){ var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoHoy(d); };
@@ -1775,11 +1871,12 @@
     ses.nombre = j.nombre; ses.rol = j.rol; guardar();
     $("quien").textContent = j.nombre + " · " + (j.rol === "dueno" ? "dueño" : "equipo");
     document.querySelectorAll(".solo-dueno").forEach(function(e){ e.style.display = j.rol === "dueno" ? "" : "none"; });
+    document.querySelectorAll(".solo-fin").forEach(function(e){ e.style.display = j.rol === "dueno" || /laura/i.test(j.nombre || "") ? "" : "none"; });
     ver("app"); irA("inicio"); carritoN(); revisarVersiones(); marcarNovedades(); revisarAvisos();
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 131;
+  var VERSION_PAGINA = 133;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -2050,6 +2147,17 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 133, fecha: "30/12/2026", titulo: "🏦 Financiera (beta)", items: [
+      "🏦 Nueva sección (dueño y Laura): cada transferencia en pesos que un cliente hace a la financiera se carga subiendo la foto del comprobante (lee importe, fecha, quién envía y el número de operación) o a mano. Si ya estaba cargada, avisa.",
+      "💱 Cuando la financiera pasa la cotización del día, «Cotizar el día» calcula los USD de cada transferencia (pesos ÷ TC), suma al saldo de la financiera y le deja a Laura la tarea con los cobros armados para cargar en Cianbox.",
+      "✅ Al revisar, el panel busca el cobro en Cianbox y marca la transferencia como aplicada (o se marca a mano).",
+      "💵 «Registrar liquidación» descuenta lo que la financiera entregó en efectivo a la caja de oficina. Arriba: saldo de la financiera en USD, pesos sin cotizar y días sin liquidar.",
+      "📋 «Copiar para la planilla» copia los movimientos en el formato de la hoja de la financiera para pegarlos en Google Sheets."
+    ] },
+    { v: 132, fecha: "30/12/2026", titulo: "🧹 Tareas en cero y más prolijas", items: [
+      "🧹 Al abrir el panel con esta versión se cierran solas, una sola vez, todas las tareas viejas y se vacía la campana. Quedan solo las cargadas con «➕ Nueva tarea».",
+      "📌 Cada tarea se ve en una línea: qué hay que hacer, y al lado el cliente o proveedor como botón (abre su ficha). Sin textos repetidos."
+    ] },
     { v: 131, fecha: "30/12/2026", titulo: "📲 Estado de cuenta armado a medida (clientes y proveedores)", items: [
       "📲 En la ficha de cada cliente y proveedor, «Estado de cuenta» arma el resumen corto: DEUDA ANTERIOR · DEUDA FACTURA dd/mm · último PAGO · TOTAL PENDIENTE. Dólares y pesos por separado.",
       "☑ Antes de mandarlo elegís: detallar la deuda anterior, mostrar los datos (fecha e importe) o los artículos de cualquier factura, mostrar las notas de crédito para ver la composición del saldo, y qué pagos informar.",
