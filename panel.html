@@ -1200,13 +1200,17 @@
     a.appendChild(el("span", { text: filas[0].proveedor + " · " + ids.length + (ids.length === 1 ? " fila · " : " filas · ") + usd(tot) }));
     var ya = filas.filter(function(r){ return r.enCianbox && r.enCianbox.completa; }).length, falta = filas.length - ya;
     a.appendChild(el("span", { class: "sub", style: "margin:0 0 0 auto;color:#cfd8d3", text: ya && falta ? ya + " ya en Cianbox (solo se marcan) · " + falta + " se cargan" : ya ? "Ya están en Cianbox: solo se marcan recibidas" : "No están en Cianbox: se arma la compra" }));
-    a.appendChild(el("button", { class: "btn", type: "button", text: "✅ Recibir", title: "El panel revisa Cianbox: lo ya cargado solo se marca recibido; lo demás arma la compra para confirmar.", on: { click: function(){ recibir("auto"); } } }));
-    var mano = el("select", { title: "Elegir a mano", style: "padding:6px 8px;border-radius:8px" }, [el("option", { value: "", text: "⋯" }), el("option", { value: "ya", text: "Forzar: solo marcar recibido" }), el("option", { value: "cargar", text: "Forzar: recibir y cargar compra" }), el("option", { value: "sinrecibir", text: "📄 Solo cargar en Cianbox, sin recibir" })]);
+    var selC = el("select", { title: "¿Actualizar costos en Cianbox con esta compra?", style: "padding:6px 8px;border-radius:8px;font-weight:600" }, [["ficha", "💲 Costos: según ficha del proveedor"], ["si", "💲 SÍ actualizar costos"], ["no", "💲 NO actualizar costos"]].map(function(o){ var op = el("option", { value: o[0], text: o[1] }); if (COSTO_SEL === o[0]) op.selected = true; return op; }));
+    selC.addEventListener("change", function(){ COSTO_SEL = this.value; });
+    a.appendChild(selC);
+    a.appendChild(el("button", { class: "btn", type: "button", style: "white-space:nowrap", text: "✅ Recibir", title: "El panel revisa Cianbox: lo ya cargado solo se marca recibido; lo demás arma la compra para confirmar.", on: { click: function(){ recibir("auto"); } } }));
+    var mano = el("select", { title: "Elegir a mano", style: "padding:6px 8px;border-radius:8px;width:auto;max-width:70px" }, [el("option", { value: "", text: "⋯" }), el("option", { value: "ya", text: "Forzar: solo marcar recibido" }), el("option", { value: "cargar", text: "Forzar: recibir y cargar compra" }), el("option", { value: "sinrecibir", text: "📄 Solo cargar en Cianbox, sin recibir" })]);
     mano.addEventListener("change", function(){ if (this.value) recibir(this.value); this.value = ""; });
     a.appendChild(mano);
     a.appendChild(el("button", { class: "btn sec", type: "button", text: "✕", on: { click: function(){ SEL = {}; pintar(); } } }));
   }
   // v102: antes de recibir se confirma cuánto llegó de cada fila, qué pasa con lo que falta y si se actualizan los costos.
+  var COSTO_SEL = "ficha";
   function recibir(modo){
     var ids = Object.keys(SEL); if (!ids.length || ocupado) return;
     var filas = COMPRAS.filter(function(r){ return SEL[r.idFila]; });
@@ -1221,7 +1225,7 @@
       var enC = r.enCianbox ? (r.enCianbox.completa ? "🧾 ya en Cianbox" : "🧾 " + r.enCianbox.unidades + " en Cianbox") : "se carga la compra";
       tb.appendChild(el("tr", null, [el("td", { text: r.articulo }), el("td", { class: "num", text: String(r.cantidad) }), el("td", null, [q]), celda, el("td", { class: "sub", text: modo === "ya" ? "solo se marca" : modo === "cargar" ? "se carga la compra" : modo === "sinrecibir" ? "se carga sin recibir" : r.sinRecibir ? "📄 ya cargada sin recibir: solo se marca" : enC })]));
     });
-    var radios = el("div", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-top:6px" }, [["ficha", "Como dice la ficha del proveedor en Cianbox"], ["si", "SÍ: el costo pasa a ser el de esta compra"], ["no", "NO: los costos quedan como están"]].map(function(o, k){ return el("label", { style: "display:flex;gap:6px;align-items:center" }, [el("input", k === 0 ? { type: "radio", name: "actCost", value: o[0], checked: "checked" } : { type: "radio", name: "actCost", value: o[0] }), o[1]]); }));
+    var radios = el("div", { style: "display:flex;gap:14px;flex-wrap:wrap;margin-top:6px" }, [["ficha", "Como dice la ficha del proveedor en Cianbox"], ["si", "SÍ: el costo pasa a ser el de esta compra"], ["no", "NO: los costos quedan como están"]].map(function(o, k){ return el("label", { style: "display:flex;gap:6px;align-items:center" }, [el("input", o[0] === COSTO_SEL ? { type: "radio", name: "actCost", value: o[0], checked: "checked" } : { type: "radio", name: "actCost", value: o[0] }), o[1]]); }));
     var hayCarga = modo === "cargar" || modo === "sinrecibir" || (modo === "auto" && filas.some(function(r){ return !(r.enCianbox && r.enCianbox.completa) && !r.sinRecibir; }));
     var esSR = modo === "sinrecibir";
     if (esSR) Object.keys(ctl).forEach(function(id){ var c = ctl[id]; c.que.value = "pend"; c.q.dispatchEvent(new Event("input")); });
@@ -1229,12 +1233,12 @@
       el("p", { class: "sub", text: esSR ? "Se carga la compra en Cianbox (y si querés, actualiza costos) pero NO entra al stock ni se marca recibida: la fila sigue pendiente hasta que llegue." : "Poné cuántos llegaron de cada artículo. Si llegó menos, elegí si lo que falta queda pendiente o se da por cerrado." }),
       esSR ? el("span") : el("div", { class: "barra", style: "margin:0 0 6px" }, [el("button", { class: "btn sec", type: "button", text: "📄 En vez de recibir: solo cargar en Cianbox, sin recibir", on: { click: function(){ cerrarModal(); recibir("sinrecibir"); } } })]),
       el("table", null, [el("thead", null, [el("tr", null, ["Artículo", "Pedidos", "Llegaron", "Lo que falta", "Cianbox"].map(function(h, k){ return el("th", { class: k === 1 ? "num" : "", text: esSR && k === 2 ? "Cantidad a cargar" : esSR && k === 3 ? "" : h }); }))]), tb]),
-      hayCarga ? el("div", { class: "tarjeta", style: "margin-top:12px;padding:10px 14px" }, [el("b", { text: "💲 ¿Actualizar costos en Cianbox con esta compra?" }), radios]) : el("span"),
+      el("div", { class: "tarjeta", style: "margin-top:12px;padding:10px 14px;border-color:#2f5d46" }, [el("b", { text: "💲 ¿Actualizar costos en Cianbox con esta compra?" }), radios, hayCarga ? el("span") : el("div", { class: "sub", style: "margin:6px 0 0", text: "Estas filas ya están en Cianbox: no se carga compra nueva, así que los costos no cambian." })]),
       el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: modo === "ya" ? "📋 Marcar recibido" : esSR ? "📄 Armar la compra (sin recibir)" : "✅ Recibir", on: { click: function(){
         var cant = {}, cerrar = {}, mal = null;
         Object.keys(ctl).forEach(function(id){ var c = ctl[id], n = Number(c.q.value) || 0; if (!(n >= 1 && n <= c.r.cantidad)) mal = c.r.articulo + ": poné de 1 a " + c.r.cantidad; cant[id] = n; cerrar[id] = !esSR && n < c.r.cantidad && c.que.value === "cerrar"; });
         if (mal) { alert(mal); return; }
-        var ac = (radios.querySelector("input:checked") || {}).value, actualiza = ac === "si" ? true : ac === "no" ? false : null;
+        var ac = (radios.querySelector("input:checked") || {}).value; COSTO_SEL = ac || "ficha"; var actualiza = ac === "si" ? true : ac === "no" ? false : null;
         cerrarModal(); enviarRecepcion(modo, cant, cerrar, actualiza);
       } } })])]);
   }
@@ -1258,7 +1262,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 105;
+  var VERSION_PAGINA = 106;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   try { $("verChip").addEventListener("click", function(){ irA("novedades"); }); } catch (e) {}
   async function revisarVersiones(){
@@ -1388,6 +1392,10 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 106, fecha: "30/12/2026", titulo: "Actualizar costos, siempre a la vista", items: [
+      "💲 En 📦 Compras, al marcar filas, la barra de abajo tiene la opción de costos al lado de ✅ Recibir: según la ficha del proveedor, SÍ o NO actualizar.",
+      "📥 La recepción y el borrador repiten la elección, y en el borrador se puede cambiar una vez más antes de confirmar."
+    ] },
     { v: 105, fecha: "30/12/2026", titulo: "La versión, a la vista", items: [
       "🏷️ Arriba a la derecha, al lado de tu nombre, figura la versión del sistema (por ejemplo «Versión 1.05»). Tocándola se abren estas novedades.",
       "🔢 Las versiones se nombran así de ahora en más: 1.04, 1.04b, 1.05… En Telegram, «version» responde con el mismo nombre."
