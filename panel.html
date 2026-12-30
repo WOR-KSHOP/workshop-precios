@@ -1028,6 +1028,7 @@
         selD.addEventListener("change", async function(){ if (!this.value) return; if (await accionar(p, "dueño", { dueño: this.value })) vistaCiclo(true); });
         c.appendChild(el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap" }, [el("b", { text: "Nº " + p.numero }), lnk("👤 " + p.cliente, function(){ verCliente({ id: p.idCliente, nombre: p.cliente }); }), el("span", { class: "chip " + (p.cc ? "gris" : "rojo"), text: p.cc ? "cuenta corriente" : "sin cuenta corriente" }), el("span", { class: "chip gris", text: ddmm(p.fecha) + " · " + p.dias + " d" }), el("span", { style: "margin-left:auto;font-weight:700", text: fmon(p.moneda, p.total) })]));
         c.appendChild(prog);
+        c.appendChild(el("div", { style: "margin:0 0 6px" }, [p.etapa === "salio" && p.marcas.salio ? el("span", { class: "chip ok", text: "🚚 Salió · " + (p.marcas.salio.quien || "") + " · " + new Date(p.marcas.salio.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) }) : chipLog(p.log, p.idCliente, function(){ vistaCiclo(true); })]));
         var acc = el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap" }, [el("b", { text: p.accion }), el("span", { class: "sub", style: "margin:0", text: p.resp.length ? "→ " + p.resp.map(function(x){ return x.charAt(0) + x.slice(1).toLowerCase(); }).join(" / ") : "" })]);
         c.appendChild(acc);
         var bot2 = el("div", { class: "barra", style: "margin-top:8px" });
@@ -1055,6 +1056,15 @@
       el("div", { style: "margin-top:10px;font-weight:600", text: "💵 Instrucciones para pagar en dólares en la oficina" }), iu,
       el("div", { style: "margin-top:10px;font-weight:600", text: "💲 Instrucciones para pagar en pesos" }), ia,
       el("div", { class: "pie" }, [el("button", { class: "btn sec", type: "button", text: "Cancelar", on: { click: cerrarModal } }), el("button", { class: "btn", type: "button", text: "Guardar", on: { click: async function(){ var r = await llamar("cfgpagos", { guardar: true, cotizacion: Number(cot.value), cuenta: cuenta.value, instrUSD: iu.value, instrARS: ia.value }); if (r.error) { alert(r.error); return; } cerrarModal(); if (vistaActual === "ciclo") vistaCiclo(true); } } })])]);
+  }
+  // v113: cómo sale un pedido: el mismo dato en Logística, Pedidos en curso y la ficha del cliente
+  function chipLog(lg, idCliente, alCambiar){
+    lg = lg || {};
+    var txt = lg.forma === "moto" ? "🏍️ Moto" + (lg.dir ? " · " + lg.dir : " · ⚠️ falta dirección") : lg.forma === "transporte" ? "🚚 " + (lg.transp || "Transporte (falta cuál)") : lg.forma === "retira" ? "🏢 Retira en oficina" : "❓ Falta definir cómo sale";
+    var box = el("span", { style: "display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap" }, [el("span", { class: "chip " + (!lg.forma || (lg.forma === "moto" && !lg.dir) ? "amarillo" : "gris"), text: txt })]);
+    if (idCliente) { var s2 = el("select", { title: "Cómo sale este cliente (queda para las próximas)", style: "padding:2px 6px;font-size:12px" }, [["", "cambiar…"], ["moto", "🏍️ Moto"], ["transporte", "🚚 Transporte"], ["retira", "🏢 Retira"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+      s2.addEventListener("change", async function(){ if (!this.value) return; var r = await llamar("logaccion", { op: "cliente", idCliente: idCliente, forma: this.value }); if (r.error) { alert(r.error); return; } if (alCambiar) alCambiar(); }); box.appendChild(s2); }
+    return box;
   }
   // ===== v112: 🏍️ Logística de hoy =====
   async function vistaLogistica(){
@@ -1120,6 +1130,12 @@
       j.retiran.forEach(function(x){ ro.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;padding:4px 0" }, [el("span", { style: "flex:1", text: "Nº " + x.numero + " · " + x.cliente }), el("button", { class: "btn sec", type: "button", style: "padding:3px 9px", text: "✅ Retiró", on: { click: async function(){ if (await acc({ op: "hecho", key: x.key, linea: "RETIRÓ " + x.cliente })) rep(); } } })])); });
       zona.appendChild(ro);
     }
+    // v113: lo que todavía no sale, cruzado con ventas y pagos
+    if ((j.esperando || []).length) {
+      var es = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px" }, [el("b", { text: "⏳ Todavía no salen (esperan factura o pago) · " + j.esperando.length }), el("p", { class: "sub", style: "margin:4px 0 6px", text: "Cuando se facturen y paguen (o si son cuenta corriente con el detalle pasado) pasan solos a las paradas. Podés dejar definido desde ahora cómo salen." })]);
+      j.esperando.forEach(function(x){ es.appendChild(el("div", { style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)" }, [el("b", { style: "min-width:70px", text: "Nº " + x.numero }), lnk(x.cliente, function(){ verCliente({ id: x.idCliente, nombre: x.cliente }); }), el("span", { class: "chip " + (/falta que pague|cobrar/.test(x.motivo) ? "rojo" : "amarillo"), text: x.motivo }), el("span", { class: "sub", style: "margin:0", text: fmon(x.moneda, x.total) + (x.dueño ? " · de " + x.dueño.charAt(0) + x.dueño.slice(1).toLowerCase() : "") }), el("span", { style: "margin-left:auto" }, [chipLog(x, x.idCliente, rep)])])); });
+      zona.appendChild(es);
+    }
     // Compras: ¿lo retiramos o lo mandan?
     if (j.comprasProv.length) {
       var cp = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px" }, [el("b", { text: "📦 Compras pendientes: ¿lo retiramos o lo manda el proveedor?" }), el("p", { class: "sub", style: "margin:4px 0 6px", text: "Si lo retiramos, aparece en las paradas el día que llega (o si está atrasado o sin fecha)." })]);
@@ -1163,6 +1179,8 @@
     z.appendChild(el("div", { class: "barra" }, [
       el("button", { class: "btn", type: "button", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(j.id, j.nombre); } } }),
       el("button", { class: "btn sec", type: "button", text: "👤 Nuevo pedido", on: { click: function(){ abrirVentana("cli", "pedido " + j.nombre + "\n"); } } })]));
+    z.appendChild(el("div", { style: "margin:0 0 8px" }, [el("span", { class: "sub", style: "margin:0 6px 0 0", text: "Entrega:" }), chipLog({ forma: (j.logistica || {}).forma, dir: (j.logistica || {}).dir || (j.logistica || {}).dirCbx, transp: (j.logistica || {}).transporte || (j.logistica || {}).transpCbx }, j.id, function(){ irFicha(function(z2){ fichaCliente({ id: j.id, nombre: j.nombre }, z2); }); })]));
+    if ((j.enCurso || []).length) seccionF(z, "🔄 Pedidos en curso", tablaF(["Pedido", "Fecha", "Total", "Paso", "Entrega"], j.enCurso.map(function(p){ return [lnk("Nº " + p.numero, function(){ irA("ciclo"); }), ddmm(p.fecha), fmon(p.moneda, p.total), p.accion + (p.resp && p.resp.length ? " → " + p.resp.join("/") : ""), chipLog(p.log)]; }), 9));
     MONS.forEach(function(m){ var x = j.saldo[m]; if (!x) return; kpiMon(z, NOM_MON[m], [["Debe", fmon(m, x.deuda)], ["A favor sin aplicar", fmon(m, x.favor)], ["Saldo", fmon(m, x.saldo), x.saldo > 0.009 ? "#b3261e" : "#1e7d3c"]]); });
     if (!j.saldo.USD && !j.saldo.ARS) z.appendChild(el("div", { class: "chip ok", style: "margin:6px 0 12px;display:inline-block", text: "✅ No debe nada" }));
     MONS.forEach(function(m){ var l = j.comprobantes.filter(function(c){ return c.moneda === m; }); if (!l.length) return; seccionF(z, "🧾 Comprobantes pendientes · " + NOM_MON[m], tablaF(["Fecha", "Comprobante", "Total", "Debe", "Días"], l.map(function(c){ return [ddmm(c.fecha), c.comp, fmon(m, c.total), fmon(m, c.saldo), el("span", { class: "chip " + (c.dias > 30 ? "rojo" : c.dias > 7 ? "amarillo" : "gris"), text: c.dias + " d" })]; }), 2)); });
@@ -1456,7 +1474,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 112;
+  var VERSION_PAGINA = 113;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   try { $("verChip").addEventListener("click", function(){ irA("novedades"); }); } catch (e) {}
   async function revisarVersiones(){
@@ -1586,6 +1604,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 113, fecha: "30/12/2026", titulo: "Logística cruzada con ventas y pagos", items: [
+      "⏳ En 🏍️ Logística hay una sección nueva: «Todavía no salen». Muestra cada pedido que falta facturar o cobrar, con el motivo (sin facturar, falta pedir el pago, pago pedido hace N días) y cómo va a salir.",
+      "🔄 En Pedidos en curso, cada pedido muestra cómo sale (🏍️ moto con dirección, 🚚 transporte, 🏢 retira o ❓ falta definir) y se puede cambiar ahí mismo. Cuando salió, dice quién lo marcó y a qué hora.",
+      "👤 La ficha del cliente muestra su forma de entrega y sus pedidos en curso con el paso en el que están.",
+      "🔗 Es el mismo dato en las tres pantallas: si lo cambiás en una, cambia en todas."
+    ] },
     { v: 112, fecha: "30/12/2026", titulo: "🏍️ Logística de hoy", items: [
       "🏍️ Nueva pantalla «Logística»: las entregas de los pedidos que ya pueden salir (moto o transporte), los retiros a proveedores y las paradas sueltas (ej.: SENDBOX).",
       "📲 Arriba, el mensaje listo para el chat de logística con el formato de siempre («PARA HOY TENEMOS · 📍…»): Copiar o Abrir WhatsApp.",
