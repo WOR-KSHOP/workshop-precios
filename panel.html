@@ -1441,7 +1441,7 @@
     var j = await llamar("historialcompras"); if (!card.isConnected) return; card.lastChild.remove();
     if (j.error) { card.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
     card.appendChild(el("p", { class: "sub", style: "margin:6px 0 8px", text: "Si cargaste algo de prueba y lo borraste en Cianbox, tocá «↩️ Volver a pendiente»: la fila vuelve a Compras sin cargarla de nuevo. La recepción vieja queda acá como historial." }));
-    var chipC = function(x){ var c = x.cianbox || {}; return c.tipo === "existe" ? el("span", { class: "chip ok", text: "✅ sigue en Cianbox" }) : c.tipo === "borrada" ? el("span", { class: "chip rojo", text: "🗑️ borrada en Cianbox" }) : c.tipo === "anulada" ? el("span", { class: "chip rojo", text: "🚫 anulada en Cianbox" }) : c.tipo === "marcada" ? el("span", { class: "chip gris", text: "solo marcada (ya estaba en Cianbox)" }) : c.tipo === "revertida" ? el("span", { class: "chip gris", text: "↩️ ya volvió a pendiente" }) : c.tipo === "error" ? el("span", { class: "chip amarillo", text: "no pude revisar Cianbox" }) : el("span", { class: "chip gris", text: "sin número de compra" }); };
+    var chipC = function(x){ var c = x.cianbox || {}; return c.tipo === "existe" ? estadoCompraChips(c) : c.tipo === "borrada" ? el("span", { class: "chip rojo", text: "🗑️ borrada en Cianbox" }) : c.tipo === "anulada" ? el("span", { class: "chip rojo", text: "🚫 anulada en Cianbox" }) : c.tipo === "marcada" ? el("span", { class: "chip gris", text: "solo marcada (ya estaba en Cianbox)" }) : c.tipo === "revertida" ? el("span", { class: "chip gris", text: "↩️ ya volvió a pendiente" }) : c.tipo === "error" ? el("span", { class: "chip amarillo", text: "no pude revisar Cianbox" }) : el("span", { class: "chip gris", text: "sin número de compra" }); };
     var boton = function(x, fila){
       var c = x.cianbox || {}; if (c.tipo === "revertida") return "";
       var sigue = c.tipo === "existe";
@@ -1462,6 +1462,15 @@
     if (!(j.filas || []).length) { card.appendChild(el("div", { class: "vacio", text: "No hay recepciones en los últimos 60 días." })); return; }
     var t2 = el("tbody"); j.filas.forEach(function(x){ var tr = el("tr"); [x.fecha, x.proveedor, x.cantidad + " x " + x.articulo, x.compra ? "compra " + x.compra : ""].forEach(function(v){ tr.appendChild(el("td", { text: v })); }); tr.appendChild(el("td", null, [chipC(x)])); tr.appendChild(el("td", null, [boton(x, tr)])); t2.appendChild(tr); });
     card.appendChild(el("table", { class: "mini" }, [el("thead", null, [el("tr", null, ["Pedido", "Proveedor", "Artículo", "Compra", "En Cianbox", ""].map(function(h){ return el("th", { text: h }); }))]), t2]));
+  }
+  // v122: estado de la compra en Cianbox: entrega (recibida / parcial / pendiente) y pago (pagada / debe).
+  function estadoCompraChips(c){
+    var mon = function(m, n){ return (m === "ARS" ? "$ " : "USD ") + (Math.round(Math.abs(n) * 100) / 100).toLocaleString("es-AR"); };
+    var e = c.entrega || "", rec = /^entregad|^recibid|total/.test(e) || (c.pendientes === 0 && c.entregadas > 0);
+    var parc = !rec && c.entregadas > 0;
+    var chE = rec ? el("span", { class: "chip ok", text: "📦 Recibida" }) : parc ? el("span", { class: "chip amarillo", text: "📦 Recibida " + c.entregadas + " de " + (c.entregadas + c.pendientes) }) : e ? el("span", { class: "chip amarillo", text: "⏳ Sin recibir en Cianbox" }) : null;
+    var chP = c.pagada === true ? el("span", { class: "chip ok", text: "💵 Pagada" }) : c.pagada === false ? el("span", { class: "chip rojo", text: "💳 Debe " + mon(c.moneda, c.saldo) + (c.total ? " de " + mon(c.moneda, c.total) : "") }) : null;
+    return el("div", { style: "display:flex;gap:6px;flex-wrap:wrap", title: c.comp || ("compra " + c.id) }, [el("span", { class: "chip ok", text: "✅ En Cianbox" }), chE, chP].filter(Boolean));
   }
   async function cargarCompras(ref){
     var j = await llamar("compras", ref === true ? { refrescar: true } : {});
@@ -1605,7 +1614,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 121;
+  var VERSION_PAGINA = 122;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1762,6 +1771,10 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 122, fecha: "30/12/2026", titulo: "📜 Historial de compras con estado de entrega y de pago", items: [
+      "📦 En 📜 Historial y deshacer, cada compra muestra si está Recibida (o cuántas de cuántas) y si está 💵 Pagada o cuánto se debe, tal como figura en Cianbox.",
+      "ℹ️ Las filas «solo marcada (ya estaba en Cianbox)» no tienen el número de compra guardado, así que no muestran entrega ni pago."
+    ] },
     { v: 121, fecha: "30/12/2026", titulo: "📦 Compras «sin recibir»: se cierran solas al recibirlas en Cianbox", items: [
       "📦 Si una compra se cargó «sin recibir» y después se recibe en Cianbox (Envíos y Entregas), el panel lo detecta y marca las filas recibidas solo. No hace falta tocar ✅ Recibir.",
       "🔎 Se revisa al abrir 📦 Compras (y cada hora en horario de oficina). Con ⟳ Actualizar se revisa en el momento.",
