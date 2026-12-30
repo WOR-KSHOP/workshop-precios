@@ -1139,12 +1139,45 @@
       el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: cargarCompras } }),
       el("button", { class: "btn sec", type: "button", text: "🔗 Vincular artículos", on: { click: function(){ bot("vincular articulos", "🔗 Vincular artículos"); } } }),
       el("button", { class: "btn sec", type: "button", text: "📲 Estado de cuenta proveedor", on: { click: function(){ estadoProv(); } } }),
+      el("button", { class: "btn sec", type: "button", text: "📜 Historial y deshacer", title: "Lo recibido o cargado en los últimos 60 días. Si borraste una compra en Cianbox, desde acá la fila vuelve a pendiente sin cargarla de nuevo.", on: { click: function(){ historialCompras(); } } }),
       el("button", { class: "btn", type: "button", text: "📦 Nuevo pedido a proveedor", on: { click: function(){ enfocar("prov"); } } })]));
+    main.appendChild(el("div", { id: "histC" }));
     main.appendChild(el("div", { id: "tablaC" }, [el("div", { class: "vacio", text: "⏳ Leyendo COMPRAS…" })]));
     main.appendChild(el("div", { id: "accionC", class: "accion oculto" }));
     await cargarCompras();
     var provs = [...new Set((COMPRAS || []).map(function(r){ return r.proveedor; }))].sort();
     provs.forEach(function(p){ selP.appendChild(el("option", { value: p, text: p })); });
+  }
+  // v107: historial de recepciones y «volver a pendiente» (dentro de la pantalla de Compras)
+  async function historialCompras(){
+    var z = $("histC"); if (!z) return;
+    if (z.firstChild) { z.innerHTML = ""; return; }
+    var card = el("div", { class: "tarjeta", style: "margin:0 0 14px;padding:12px 14px;border-color:#2f5d46" }, [el("div", { style: "display:flex;align-items:center;gap:8px" }, [el("b", { text: "📜 Historial de recepciones · últimos 60 días" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto;padding:2px 9px", text: "✕", on: { click: function(){ z.innerHTML = ""; } } })]), el("div", { class: "vacio", text: "⏳ Leyendo COMPRAS y revisando cada compra en Cianbox…" })]);
+    z.appendChild(card);
+    var j = await llamar("historialcompras"); if (!card.isConnected) return; card.lastChild.remove();
+    if (j.error) { card.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
+    card.appendChild(el("p", { class: "sub", style: "margin:6px 0 8px", text: "Si cargaste algo de prueba y lo borraste en Cianbox, tocá «↩️ Volver a pendiente»: la fila vuelve a Compras sin cargarla de nuevo. La recepción vieja queda acá como historial." }));
+    var chipC = function(x){ var c = x.cianbox || {}; return c.tipo === "existe" ? el("span", { class: "chip ok", text: "✅ sigue en Cianbox" }) : c.tipo === "borrada" ? el("span", { class: "chip rojo", text: "🗑️ borrada en Cianbox" }) : c.tipo === "anulada" ? el("span", { class: "chip rojo", text: "🚫 anulada en Cianbox" }) : c.tipo === "marcada" ? el("span", { class: "chip gris", text: "solo marcada (ya estaba en Cianbox)" }) : c.tipo === "revertida" ? el("span", { class: "chip gris", text: "↩️ ya volvió a pendiente" }) : c.tipo === "error" ? el("span", { class: "chip amarillo", text: "no pude revisar Cianbox" }) : el("span", { class: "chip gris", text: "sin número de compra" }); };
+    var boton = function(x, fila){
+      var c = x.cianbox || {}; if (c.tipo === "revertida") return "";
+      var sigue = c.tipo === "existe";
+      return el("button", { class: "btn" + (sigue ? " sec" : ""), type: "button", style: "padding:3px 9px;white-space:nowrap", text: "↩️ Volver a pendiente", title: sigue ? "La compra sigue en Cianbox: anulala o borrala allá primero." : "Vuelve a Compras como pendiente.", on: { click: async function(){
+        var forzar = false;
+        if (sigue) { if (!confirm("La compra " + x.compra + " SIGUE cargada en Cianbox. Si la volvés a pendiente y la cargás de nuevo, va a quedar duplicada.\n\n¿Volverla a pendiente igual?")) return; forzar = true; }
+        this.disabled = true; var r = await llamar("volverpendiente", { idFila: x.idFila, forzar: forzar });
+        if (r.error) { alert(r.error); this.disabled = false; return; }
+        fila.style.opacity = ".5"; this.replaceWith(el("span", { class: "chip ok", text: "↩️ volvió a pendiente" })); cargarCompras();
+      } } });
+    };
+    if ((j.sinRecibir || []).length) {
+      card.appendChild(el("div", { style: "font-weight:700;margin:6px 0 4px", text: "📄 Cargadas en Cianbox sin recibir" }));
+      var t1 = el("tbody"); j.sinRecibir.forEach(function(x){ var tr = el("tr"); [x.cargada ? ddmm(x.cargada) : "", x.proveedor, x.cantidad + " x " + x.articulo, "compra " + x.compra].forEach(function(v){ tr.appendChild(el("td", { text: v })); }); tr.appendChild(el("td", null, [chipC(x)])); tr.appendChild(el("td", null, [boton(x, tr)])); t1.appendChild(tr); });
+      card.appendChild(el("table", { class: "mini" }, [t1]));
+    }
+    card.appendChild(el("div", { style: "font-weight:700;margin:10px 0 4px", text: "📥 Recibidas" }));
+    if (!(j.filas || []).length) { card.appendChild(el("div", { class: "vacio", text: "No hay recepciones en los últimos 60 días." })); return; }
+    var t2 = el("tbody"); j.filas.forEach(function(x){ var tr = el("tr"); [x.fecha, x.proveedor, x.cantidad + " x " + x.articulo, x.compra ? "compra " + x.compra : ""].forEach(function(v){ tr.appendChild(el("td", { text: v })); }); tr.appendChild(el("td", null, [chipC(x)])); tr.appendChild(el("td", null, [boton(x, tr)])); t2.appendChild(tr); });
+    card.appendChild(el("table", { class: "mini" }, [el("thead", null, [el("tr", null, ["Pedido", "Proveedor", "Artículo", "Compra", "En Cianbox", ""].map(function(h){ return el("th", { text: h }); }))]), t2]));
   }
   async function cargarCompras(){
     var j = await llamar("compras");
@@ -1262,7 +1295,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 106;
+  var VERSION_PAGINA = 107;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   try { $("verChip").addEventListener("click", function(){ irA("novedades"); }); } catch (e) {}
   async function revisarVersiones(){
@@ -1392,6 +1425,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 107, fecha: "30/12/2026", titulo: "Historial de recepciones y volver a pendiente", items: [
+      "📜 En 📦 Compras, botón «Historial y deshacer»: lo recibido o cargado en los últimos 60 días, con el estado de cada compra en Cianbox (sigue, borrada o anulada).",
+      "↩️ Si cargaste algo de prueba y lo borraste en Cianbox, «Volver a pendiente» devuelve la fila a Compras sin cargarla de nuevo. La recepción vieja queda en el historial.",
+      "🔒 Si la compra sigue en Cianbox, el panel avisa antes, para que no quede duplicada.",
+      "📄 Las compras cargadas sin recibir también aparecen: si las borraste en Cianbox, se les saca la marca y se pueden volver a cargar."
+    ] },
     { v: 106, fecha: "30/12/2026", titulo: "Actualizar costos, siempre a la vista", items: [
       "💲 En 📦 Compras, al marcar filas, la barra de abajo tiene la opción de costos al lado de ✅ Recibir: según la ficha del proveedor, SÍ o NO actualizar.",
       "📥 La recepción y el borrador repiten la elección, y en el borrador se puede cambiar una vez más antes de confirmar."
