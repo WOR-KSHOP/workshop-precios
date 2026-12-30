@@ -664,7 +664,7 @@
       } else if (a && a.tipo === "defcc") {
         if (esDueno()) [["✅ Sí, cuenta corriente", true], ["🏢 No, sin cuenta corriente", false]].forEach(function(o){ acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:5px 10px;white-space:nowrap", text: o[0], on: { click: async function(){ var r = await llamar("tipocc", { id: a.id, nombre: a.nombre, cc: o[1] }); if (r.error) { alert(r.error); return; } hecho(o[1] ? "✅ cuenta corriente" : "🏢 sin cuenta corriente"); } } })); });
       } else if (a && a.tipo === "cliente") {
-        if (x.id === "cobrar") acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:5px 10px;white-space:nowrap", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(a.id, a.nombre); } } }));
+        if (x.id === "cobrar") acciones.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:5px 10px;white-space:nowrap", text: "📲 Estado de cuenta", on: { click: function(){ armadorEstado("cliente", a.id, a.nombre); } } }));
         var sc = selResp(a.resp); sc.addEventListener("change", async function(){ if (!this.value) return; var r = this.value; var j = await llamar("asignar", { tipo: "cliente", id: a.id, nombre: a.nombre, resp: r }); if (j.error) { alert(j.error); return; } a.resp = r; acciones.insertBefore(el("span", { class: "chip ok", text: "👤 " + r }), acciones.firstChild); CAMBIO = true; }); acciones.appendChild(sc);
       } else {
         var ma = /→ asignar (.+) a (\w+)\s*$/.exec(linea);
@@ -1079,7 +1079,7 @@
         var fd = el("input", { type: "date", title: "Recordar reclamar ese día", style: "padding:4px 6px;border:1px solid var(--line);border-radius:7px" });
         fd.addEventListener("change", async function(){ var v = this.value; if (!v) return; var r2 = await llamar("bot", { texto: "recordame " + x.nombre + " el " + v.slice(8, 10) + "/" + v.slice(5, 7) + ": reclamar pago" }); if (r2.error) { alert(r2.error); return; } x.fechaProx = v; x.proxima = "reclamar pago"; pintarC(); });
         var acc = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [
-          el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", title: "Estado de cuenta listo para copiar y pegar en WhatsApp", on: { click: function(){ estadoCuenta(x.id, x.nombre); } } }),
+          el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "📲 Estado de cuenta", title: "Estado de cuenta listo para copiar y pegar en WhatsApp", on: { click: function(){ armadorEstado("cliente", x.id, x.nombre); } } }),
           el("button", { class: "btn sec", type: "button", style: "padding:4px 8px", text: "✍️ Anotar", title: "Anotar qué te dijo", on: { click: function(){ pedirTexto("✍️ " + x.nombre, "Ej.: paga el viernes la mitad", function(v){ return "contacté " + x.nombre + ": " + v; }); } } }),
           fd]);
         tb.appendChild(el("tr", null, [el("td", null, [el("button", { class: "link", type: "button", text: "▸ " + x.nombre, title: "Ver los comprobantes que forman el saldo", on: { click: function(){ verComprobantes(this, x); } } }), " ", el("button", { class: "btn sec", type: "button", style: "padding:1px 7px;font-size:12px", text: "📇 Ficha", title: "Todo lo del cliente", on: { click: function(){ verCliente({ id: x.id, nombre: x.nombre }); } } }), el("div", { style: "margin-top:4px" }, [ofi])]), el("td", { class: "num", text: x.saldos.USD ? fmon("USD", x.saldos.USD) : "" }), el("td", { class: "num", text: x.saldos.ARS ? fmon("ARS", x.saldos.ARS) : "" }), el("td", null, [diasChip]), el("td", null, [sr]), el("td", null, [prox]), el("td", null, [acc])]));
@@ -1447,7 +1447,7 @@
     if (j.promesa) cab.appendChild(el("span", { class: "chip " + (j.promesa.fecha < j.hoy ? "rojo" : "amarillo"), text: "📅 prometió pagar el " + ddmm(j.promesa.fecha) + (j.promesa.monto ? " · " + fmon("USD", j.promesa.monto) : "") }));
     z.appendChild(cab);
     z.appendChild(el("div", { class: "barra" }, [
-      el("button", { class: "btn", type: "button", text: "📲 Estado de cuenta", on: { click: function(){ estadoCuenta(j.id, j.nombre); } } }),
+      el("button", { class: "btn", type: "button", text: "📲 Estado de cuenta", on: { click: function(){ armadorEstado("cliente", j.id, j.nombre); } } }),
       el("button", { class: "btn sec", type: "button", text: "👤 Nuevo pedido", on: { click: function(){ abrirVentana("cli", "pedido " + j.nombre + "\n"); } } })]));
     z.appendChild(el("div", { style: "margin:0 0 8px" }, [el("span", { class: "sub", style: "margin:0 6px 0 0", text: "Entrega:" }), chipLog({ forma: (j.logistica || {}).forma, dir: (j.logistica || {}).dir || (j.logistica || {}).dirCbx, transp: (j.logistica || {}).transporte || (j.logistica || {}).transpCbx }, j.id, function(){ irFicha(function(z2){ fichaCliente({ id: j.id, nombre: j.nombre }, z2); }); })]));
     if ((j.enCurso || []).length) seccionF(z, "🔄 Pedidos en curso", tablaF(["Pedido", "Fecha", "Total", "Paso", "Entrega"], j.enCurso.map(function(p){ return [lnk("Nº " + p.numero, function(){ irA("ciclo"); }), ddmm(p.fecha), fmon(p.moneda, p.total), p.accion + (p.resp && p.resp.length ? " → " + p.resp.join("/") : ""), chipLog(p.log)]; }), 9));
@@ -1464,7 +1464,7 @@
     if (j.error) { z.appendChild(el("h2", { text: "🏪 " + (o.nombre || "") })); z.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
     z.appendChild(el("h2", { style: "margin:0 0 4px", text: "🏪 " + j.nombre }));
     z.appendChild(el("div", { class: "barra" }, [
-      el("button", { class: "btn", type: "button", text: "📲 Estado de cuenta", on: { click: function(){ estadoProv(j.id); } } }),
+      el("button", { class: "btn", type: "button", text: "📲 Estado de cuenta", on: { click: function(){ armadorEstado("proveedor", j.id, j.nombre); } } }),
       el("button", { class: "btn sec", type: "button", text: "📦 Nuevo pedido", on: { click: function(){ abrirVentana("prov", "pedido a " + j.nombre + "\n"); } } })]));
     MONS.forEach(function(m){ var x = j.saldo[m]; if (!x) return; kpiMon(z, NOM_MON[m], [["Le debemos", fmon(m, x.deuda)], ["A favor nuestro (N/C)", fmon(m, x.favor)], [x.saldo < 0 ? "Saldo a favor nuestro" : "Saldo a pagar", fmon(m, Math.abs(x.saldo)), x.saldo > 0.009 ? "#b3261e" : "#1e7d3c"]].concat(m === "USD" && j.porLlegarUSD ? [["Por llegar (COMPRAS)", fmon("USD", j.porLlegarUSD)]] : [])); });
     if (!j.saldo.USD && j.porLlegarUSD) kpiMon(z, "Dólares", [["Por llegar (COMPRAS)", fmon("USD", j.porLlegarUSD)]]);
@@ -1779,7 +1779,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 130;
+  var VERSION_PAGINA = 131;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1839,6 +1839,64 @@
   }
   // ===== v91: estado de cuenta listo para WhatsApp =====
   // Se arma con los datos de Cianbox al momento: pendientes, pagos de 30 días y saldo (USD y pesos por separado).
+  // ===== v131: 📲 Armador de estado de cuenta (clientes y proveedores) =====
+  // Por defecto el resumen corto (DEUDA ANTERIOR / DEUDA FACTURA dd/mm / TOTAL PENDIENTE). Lo demás se tilda.
+  async function armadorEstado(de, id, nombre){
+    var cuerpo = resultadoInline("📲 Estado de cuenta · " + nombre);
+    cuerpo.appendChild(el("div", { class: "vacio", text: "⏳ Leyendo la cuenta corriente en Cianbox…" }));
+    var j = await llamar("estadoarmar", { de: de, id: id }); cuerpo.innerHTML = "";
+    if (j.error) { cuerpo.appendChild(el("p", { text: "⚠️ " + j.error })); return; }
+    var esP = de === "proveedor", P = j.pref || {}, ITEMS = {};
+    var num = function(m, n){ n = Math.round(Math.abs(n) * 100) / 100; var t = Number.isInteger(n) ? n + ".-" : n.toFixed(2); return (m === "ARS" ? "$ " : "U$ ") + t; };
+    var dm = function(f){ return f ? f.slice(8, 10) + "/" + f.slice(5, 7) : ""; };
+    var L = esP ? { ant: "SALDO ANTERIOR", fac: "FACTURA", tot: "TOTAL A PAGAR", pago: "PAGO NUESTRO", fav: "A FAVOR NUESTRO (N/C SIN APLICAR)" } : { ant: "DEUDA ANTERIOR", fac: "DEUDA FACTURA", tot: "TOTAL PENDIENTE", pago: "PAGO", fav: "A FAVOR SIN APLICAR" };
+    var cab = el("input", { value: P.cab != null ? P.cab : "actualizo estado ...", style: "width:100%;padding:8px;border:1px solid var(--line);border-radius:8px" });
+    var opc = el("div", { style: "display:grid;gap:10px" }), pre = el("pre", { style: "white-space:pre-wrap;margin:0;font:14px/1.5 ui-monospace,Menlo,monospace;background:#f6f8f6;border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:160px" });
+    var ck = function(txt, val, on){ var c = el("input", { type: "checkbox" }); c.checked = !!val; c.addEventListener("change", function(){ on(c.checked); }); return el("label", { style: "display:flex;gap:6px;align-items:flex-start;cursor:pointer" }, [c, el("span", { text: txt })]); };
+    var EST = { cab: cab.value, detAnt: !!P.detAnt, nc: !!P.nc, pagos: {}, verItems: {}, datos: {} };
+    cab.addEventListener("input", function(){ EST.cab = cab.value; armar(); });
+    opc.appendChild(el("div", null, [el("b", { text: "Encabezado" }), cab]));
+    opc.appendChild(ck("Detallar la deuda anterior (fecha, comprobante e importe de cada una)", EST.detAnt, function(v){ EST.detAnt = v; armar(); }));
+    opc.appendChild(ck("Mostrar las notas de crédito (composición del saldo)", EST.nc, function(v){ EST.nc = v; armar(); }));
+    (j.monedas || []).forEach(function(m){
+      var box = el("div", { class: "tarjeta", style: "padding:10px 12px" }, [el("b", { text: m.moneda === "ARS" ? "💵 Pesos" : "💵 Dólares" })]);
+      var facs = m.anteriores.concat(m.ultimas);
+      if (facs.length) { box.appendChild(el("div", { class: "sub", style: "margin:6px 0 2px", text: "Facturas pendientes: datos (fecha e importe) y/o artículos" }));
+        facs.forEach(function(f){ var k = m.moneda + f.comp + f.fecha; var fila = el("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;padding:2px 0" }, [el("span", { style: "min-width:220px", text: dm(f.fecha) + " · " + f.comp + " · " + num(m.moneda, f.saldo) + (f.saldo < f.total - 0.009 ? " (de " + num(m.moneda, f.total) + ")" : "") })]);
+          fila.appendChild(ck("datos", EST.datos[k], function(v){ EST.datos[k] = v; armar(); }));
+          if (f.doc) fila.appendChild(ck("📱 artículos", false, async function(v){ EST.verItems[k] = v; if (v && !ITEMS[k]) { ITEMS[k] = "…"; var d = await llamar("comprobante", { recurso: f.doc.r, id: f.doc.id }); ITEMS[k] = d.items || []; } armar(); }));
+          box.appendChild(fila); }); }
+      if (m.pagos.length) { box.appendChild(el("div", { class: "sub", style: "margin:8px 0 2px", text: "Pagos a informar (el último viene marcado)" }));
+        m.pagos.forEach(function(x, i){ var k = m.moneda + x.comp + x.fecha; EST.pagos[k] = P.pagos === "ninguno" ? false : i === 0; box.appendChild(ck(dm(x.fecha) + " · " + x.comp + " · " + num(m.moneda, x.total), EST.pagos[k], function(v){ EST.pagos[k] = v; armar(); })); }); }
+      opc.appendChild(box);
+    });
+    function armar(){
+      var s = []; if (EST.cab.trim()) s.push(EST.cab.trim(), "");
+      var mons = j.monedas || [], varias = mons.filter(function(m){ return m.anteriores.length || m.ultimas.length; }).length > 1;
+      mons.forEach(function(m){
+        if (varias) s.push(m.moneda === "ARS" ? "*PESOS*" : "*DÓLARES*");
+        var lin = function(k, n){ s.push(k + "   " + num(m.moneda, n)); };
+        var detalle = function(f){ var k = m.moneda + f.comp + f.fecha; if (EST.datos[k]) s.push("   " + dm(f.fecha) + " · " + f.comp + " · " + (f.saldo < f.total - 0.009 ? "resta " + num(m.moneda, f.saldo) + " de " + num(m.moneda, f.total) : num(m.moneda, f.saldo))); if (EST.verItems[k] && Array.isArray(ITEMS[k])) ITEMS[k].forEach(function(it){ s.push("   📱 " + (it.cant % 1 ? it.cant : Math.round(it.cant)) + " x " + it.desc + "  " + num(m.moneda, it.precio * (1 - (it.dto || 0) / 100))); }); else if (EST.verItems[k]) s.push("   ⏳ leyendo artículos…"); };
+        var ant = m.anteriores.reduce(function(a, f){ return a + f.saldo; }, 0), ul = m.ultimas.reduce(function(a, f){ return a + f.saldo; }, 0);
+        if (m.anteriores.length) { lin(L.ant, ant); m.anteriores.forEach(function(f){ if (EST.detAnt) { var k = m.moneda + f.comp + f.fecha; if (!EST.datos[k]) s.push("   " + dm(f.fecha) + " · " + f.comp + " · " + (f.saldo < f.total - 0.009 ? "resta " + num(m.moneda, f.saldo) + " de " + num(m.moneda, f.total) : num(m.moneda, f.saldo))); } detalle(f); }); }
+        if (EST.nc && m.ncs.length) m.ncs.forEach(function(x){ s.push("   ↩️ " + dm(x.fecha) + " · " + x.comp + " · −" + num(m.moneda, x.total) + (x.saldo > 0.009 ? " (sin aplicar " + num(m.moneda, x.saldo) + ")" : " (aplicada)")); });
+        if (m.ultimas.length) { lin(L.fac + " " + dm(m.ultimaFecha), ul); m.ultimas.forEach(detalle); }
+        m.pagos.forEach(function(x){ if (EST.pagos[m.moneda + x.comp + x.fecha]) s.push(L.pago + " " + dm(x.fecha) + "   " + num(m.moneda, x.total)); });
+        var fav = m.sinAplicar.reduce(function(a, x){ return a + x.saldo; }, 0); if (fav > 0.009) s.push(L.fav + "   −" + num(m.moneda, fav));
+        s.push(""); s.push(m.saldo > 0.009 ? L.tot + "   " + num(m.moneda, m.saldo) : m.saldo < -0.009 ? (esP ? "SALDO A FAVOR NUESTRO" : "SALDO A TU FAVOR") + "   " + num(m.moneda, m.saldo) : "✅ SIN SALDO PENDIENTE"); s.push("");
+      });
+      pre.textContent = s.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+    armar();
+    var ok = el("span", { class: "chip ok oculto", text: "✓ Copiado" });
+    var usd = (j.monedas || []).filter(function(m){ return m.moneda === "USD"; })[0];
+    var reg = function(){ llamar("estadoarmar", { de: de, id: id, op: "registrar", nombre: nombre, monto: usd ? usd.saldo : null, moneda: "USD" }); };
+    var bC = el("button", { class: "btn", type: "button", text: "📋 Copiar", on: { click: async function(){ try { await navigator.clipboard.writeText(pre.textContent); } catch (e) {} ok.classList.remove("oculto"); reg(); } } });
+    var bW = el("button", { class: "btn sec", type: "button", text: "💬 WhatsApp", on: { click: function(){ window.open("https://wa.me/?text=" + encodeURIComponent(pre.textContent), "_blank", "noopener"); reg(); } } });
+    var bG = el("button", { class: "btn sec", type: "button", text: "💾 Guardar como formato de " + nombre, title: "La próxima vez sale así directamente", on: { click: async function(){ var r = await llamar("estadoarmar", { de: de, id: id, op: "guardar", pref: { cab: EST.cab, detAnt: EST.detAnt, nc: EST.nc, pagos: Object.keys(EST.pagos).some(function(k){ return EST.pagos[k]; }) ? "ultimo" : "ninguno" } }); toast(r.error ? "⛔ " + r.error : "💾 Formato guardado para " + nombre); } } });
+    var bV = el("button", { class: "btn sec", type: "button", text: "📄 Formato largo por período", on: { click: function(){ de === "cliente" ? estadoCuenta(id, nombre) : estadoProv(id); } } });
+    cuerpo.appendChild(el("div", { style: "display:grid;grid-template-columns:minmax(280px,1fr) minmax(280px,1fr);gap:14px;align-items:start" }, [opc, el("div", null, [pre, el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center" }, [bC, bW, ok, bG, bV])])]));
+  }
   async function estadoCuenta(id, nombre){
     var pre = el("pre", { style: "white-space:pre-wrap;margin:0;font:14px/1.5 system-ui,-apple-system,sans-serif;background:#f6f8f6;border:1px solid var(--line);border-radius:10px;padding:12px 14px;max-height:52vh;overflow:auto", text: "⏳ Armando el estado de cuenta desde Cianbox…" });
     var ok = el("span", { class: "chip ok oculto", text: "✓ Copiado" });
@@ -1992,6 +2050,11 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 131, fecha: "30/12/2026", titulo: "📲 Estado de cuenta armado a medida (clientes y proveedores)", items: [
+      "📲 En la ficha de cada cliente y proveedor, «Estado de cuenta» arma el resumen corto: DEUDA ANTERIOR · DEUDA FACTURA dd/mm · último PAGO · TOTAL PENDIENTE. Dólares y pesos por separado.",
+      "☑ Antes de mandarlo elegís: detallar la deuda anterior, mostrar los datos (fecha e importe) o los artículos de cualquier factura, mostrar las notas de crédito para ver la composición del saldo, y qué pagos informar.",
+      "💾 «Guardar como formato» deja ese armado para ese cliente: la próxima vez sale igual. El formato largo por período sigue disponible."
+    ] },
     { v: 130, fecha: "30/12/2026", titulo: "🧾 Tocás cualquier comprobante y ves el detalle · RMA mueve stock", items: [
       "🧾 En Situación financiera, fichas de cliente y proveedor, Cobranza, Caja, Pedidos en curso e Historial de compras: tocás el pedido, nota de pedido, factura, NC, recibo de cobro, compra o pago y se abre su detalle en la misma pantalla (← Volver).",
       "📱 El detalle muestra artículos, cantidades, precios, quién lo cargó, si está cobrado o cuánto debe, cómo se pagó y a qué comprobantes se aplicó (también se pueden tocar).",
