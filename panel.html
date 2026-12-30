@@ -784,7 +784,8 @@
     main.appendChild(el("h2", { text: "📌 Tareas del equipo" }));
     main.appendChild(el("p", { class: "sub", text: esDueno() ? "Todas las tareas, por persona. Cerrá, pasá o cambiá la fecha desde acá." : "Tus tareas y las que no tienen responsable." }));
     var filtro = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["todas", "Todas"], ["vencida", "Vencidas"], ["hoy", "Para hoy"], ["proxima", "Próximas"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
-    main.appendChild(el("div", { class: "barra" }, [filtro, el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: function(){ irA("tareas"); } } }), el("button", { class: "btn", type: "button", text: "➕ Nueva tarea", on: { click: function(){ pedirTexto("➕ Nueva tarea", "Ej.: Megaelectro reclamar pago el viernes (tarea de Laura)", function(x){ return "tarea " + x; }); } } })]));
+    var fPer = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["", "Todas las personas"], ["THIAGO", "👤 Thiago"], ["JOSE", "👤 José"], ["LAURA", "👤 Laura"], ["ANDREA", "👤 Andrea"], ["MATIAS", "👤 Matías"], ["SIN ASIGNAR", "❔ Sin asignar"]].map(function(o){ return el("option", { value: o[0], text: o[1] }); }));
+    main.appendChild(el("div", { class: "barra" }, [filtro, fPer, el("button", { class: "btn sec", type: "button", text: "⟳ Actualizar", on: { click: function(){ irA("tareas"); } } }), el("button", { class: "btn", type: "button", text: "➕ Nueva tarea", on: { click: function(){ pedirTexto("➕ Nueva tarea", "Ej.: Megaelectro reclamar pago el viernes (tarea de Laura)", function(x){ return "tarea " + x; }); } } })]));
     var zona = el("div", { class: "tablero-eq" }, [el("div", { class: "vacio", text: "⏳ Leyendo tareas…" })]); main.appendChild(zona);
     var j = await llamar("tareas"); if (vistaActual !== "tareas") return;
     if (j.error) { zona.innerHTML = ""; zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
@@ -794,7 +795,7 @@
       var grupos = {}; (j.responsables || []).forEach(function(r){ grupos[r] = []; }); grupos["SIN ASIGNAR"] = [];
       l.forEach(function(t){ (grupos[t.resp || "SIN ASIGNAR"] = grupos[t.resp || "SIN ASIGNAR"] || []).push(t); });
       Object.keys(grupos).forEach(function(r){
-        var ts = grupos[r]; if (!ts.length && !esDueno()) return;
+        var ts = grupos[r]; if (fPer.value && fPer.value !== r) return; if (!ts.length && !esDueno()) return;
         var venc = ts.filter(function(t){ return t.estado === "vencida"; }).length;
         var card = el("div", { class: "tarjeta" }, [el("h4", { style: "margin:0 0 6px", text: (r === "SIN ASIGNAR" ? "❔ Sin asignar" : "👤 " + r.charAt(0) + r.slice(1).toLowerCase()) + " · " + ts.length + (venc ? " · 🔴 " + venc + " vencidas" : "") })]);
         if (!ts.length) card.appendChild(el("div", { class: "vacio", style: "padding:6px", text: "Nada pendiente." }));
@@ -811,7 +812,7 @@
         zona.appendChild(card);
       });
     };
-    filtro.addEventListener("change", pintarT); pintarT();
+    filtro.addEventListener("change", pintarT); fPer.addEventListener("change", pintarT); pintarT();
   }
 
   // ===== Cobranza: a quién cobrar, a la vista =====
@@ -1004,7 +1005,7 @@
     if (cfg.cotizacion) zona.appendChild(el("div", { class: "sub", style: "margin:-4px 0 10px", text: "💲 Cotización cargada: $ " + cfg.cotizacion + " (" + ddmm(cfg.cotFecha) + ")" + (cfg.cotFecha !== j.hoy ? " · ⚠️ no es de hoy" : "") }));
     else zona.appendChild(el("div", { class: "chip amarillo", style: "margin:-4px 0 10px;display:inline-block", text: "⚠️ Falta cargar la cotización del día (💳 Datos de pago y cotización)" }));
     var ped = j.pedidos || [], yo = j.yo;
-    var selQ = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["mios", "Lo que me toca a mí"], ["todos", "Todos los pedidos"]].map(function(o){ var x = el("option", { value: o[0], text: o[1] }); if (FCICLO.quien === o[0]) x.selected = true; return x; }));
+    var selQ = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["mios", "Lo que me toca a mí"], ["todos", "Todos los pedidos"], ["THIAGO", "👤 Thiago"], ["JOSE", "👤 José"], ["LAURA", "👤 Laura"], ["ANDREA", "👤 Andrea"], ["MATIAS", "👤 Matías"]].map(function(o){ var x = el("option", { value: o[0], text: o[1] }); if (FCICLO.quien === o[0]) x.selected = true; return x; }));
     var selE = el("select", { style: "padding:7px 10px;border:1px solid var(--line);border-radius:8px" }, [["", "Todas las etapas"]].concat(ETQ_CICLO).map(function(o){ var x = el("option", { value: o[0], text: o[1] }); if (FCICLO.etapa === o[0]) x.selected = true; return x; }));
     var k = el("div", { class: "kpis" });
     ETQ_CICLO.forEach(function(e){ var n = ped.filter(function(p){ return p.etapa === e[0]; }).length; k.appendChild(el("div", { class: "kpi", style: "cursor:pointer", on: { click: function(){ FCICLO.etapa = e[0]; FCICLO.quien = "todos"; pintar(); selE.value = e[0]; selQ.value = "todos"; } } }, [el("div", { class: "l", text: e[1] }), el("div", { class: "v", text: String(n) })])); });
@@ -1013,7 +1014,8 @@
     var accionar = async function(p, op, extra){ var r = await llamar("cicloaccion", Object.assign({ id: p.id, op: op }, extra || {})); if (r.error) { alert(r.error); return null; } return r; };
     var pintar = function(){
       FCICLO.quien = selQ.value; FCICLO.etapa = selE.value; lista.innerHTML = "";
-      var l = ped.filter(function(p){ return (FCICLO.quien === "todos" || p.resp.indexOf(yo) >= 0 || (p.dueño === yo && p.etapa !== "salio")) && (!FCICLO.etapa || p.etapa === FCICLO.etapa); });
+      var quien = FCICLO.quien === "mios" ? yo : FCICLO.quien;
+      var l = ped.filter(function(p){ return (FCICLO.quien === "todos" || p.resp.indexOf(quien) >= 0 || (p.dueño === quien && p.etapa !== "salio")) && (!FCICLO.etapa || p.etapa === FCICLO.etapa); });
       if (!l.length) { lista.appendChild(el("div", { class: "vacio", text: FCICLO.quien === "mios" ? "✅ No tenés pasos pendientes. Elegí «Todos los pedidos» para ver el resto." : "No hay pedidos en esta etapa." })); return; }
       l.forEach(function(p){
         var idx = ETQ_CICLO.map(function(e){ return e[0]; }).indexOf(p.etapa);
@@ -1368,7 +1370,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 108;
+  var VERSION_PAGINA = 109;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   try { $("verChip").addEventListener("click", function(){ irA("novedades"); }); } catch (e) {}
   async function revisarVersiones(){
@@ -1498,6 +1500,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 109, fecha: "30/12/2026", titulo: "Filtro por persona y Telegram compartido", items: [
+      "👤 En 🔄 Pedidos en curso y en 📌 Tareas del equipo hay un filtro por persona (Thiago, José, Laura, Andrea, Matías).",
+      "📱 Telegram compartido: si varias personas usan el mismo Telegram, cada uno escribe «soy THIAGO» (o toca su nombre) y lo que haga queda a su nombre por 12 horas. «quién soy» muestra quién está.",
+      "📋 «mis tareas» y «mis pedidos» muestran lo de quien esté en ese momento; «tareas de JOSE» o «pedidos en curso de LAURA» muestran lo de otro.",
+      "🔔 Los avisos a un Telegram compartido llegan una sola vez y dicen para quién son («👤 Para Thiago y José»)."
+    ] },
     { v: 108, fecha: "30/12/2026", titulo: "🔄 Pedidos en curso: del pedido hasta que sale", items: [
       "🔄 Nueva pantalla «Pedidos en curso»: cada pedido con su etapa (tomado → facturado → detalle enviado → pago pedido → cobrado → salió) y quién tiene que hacer el paso siguiente.",
       "👤 El que toma el pedido lo sigue hasta el final. Se puede pasar a un compañero.",
