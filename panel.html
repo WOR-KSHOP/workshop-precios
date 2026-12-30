@@ -182,7 +182,7 @@
     <button class="btn hbtn" type="button" id="hCli">👤 Pedido de cliente</button>
     <button class="btn hbtn" type="button" id="hProv">📦 Pedido a proveedor</button>
     <button class="btn sec hbtn oculto" type="button" id="hCart" title="Carrito del comparador">🛒 Carrito</button>
-    <div class="quien" id="quien"></div>
+    <button type="button" id="verChip" class="btn sec" style="padding:3px 10px;font-size:12px;margin-right:6px" title="Versión del sistema · tocá para ver las novedades">v…</button><div class="quien" id="quien"></div>
     <button class="btn sec" id="bSalir">Salir</button>
   </header>
   <nav id="nav">
@@ -1258,15 +1258,18 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 104;
+  var VERSION_PAGINA = 105;
+  var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
+  try { $("verChip").addEventListener("click", function(){ irA("novedades"); }); } catch (e) {}
   async function revisarVersiones(){
     var avisos = [];
     try {
       var r = await fetch(API.replace(/panel\/$/, "") + "version", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       var v = await r.json();
+      try { var nb = String(v.nombre || "").split("·").pop().trim().replace(/^v(\d)(\d\d)(\w*)$/, "$1.$2$3"); $("verChip").textContent = "Versión " + (nb || verCorta(VERSION_PAGINA)); $("verChip").title = "Bot " + (nb || "?") + " · Panel " + verCorta(VERSION_PAGINA) + " · tocá para ver las novedades"; } catch (e) {}
       if (!v || !v.panel) { avisos.push("🤖 El bot (worker.js) está desactualizado: subí la última versión a GitHub (bot-cianbox)."); }
       else {
-        if (VERSION_PAGINA < v.panel) avisos.push("🖥️ Este panel es v" + VERSION_PAGINA + " y va v" + v.panel + ": subí panel.html a GitHub (workshop-precios).");
+        if (VERSION_PAGINA < v.panel) avisos.push("🖥️ Este panel es " + verCorta(VERSION_PAGINA) + " y va " + verCorta(v.panel) + ": subí panel.html a GitHub (workshop-precios).");
         if (VERSION_PAGINA > v.panel) avisos.push("🤖 El bot está atrasado (espera panel v" + v.panel + "): subí worker.js a GitHub (bot-cianbox).");
         var pags = [["comparador_work_shop.html", "⚖️ Comparador", v.comparador], ["tablero.html", "📊 Tablero", v.tablero]];
         for (var i = 0; i < pags.length; i++) {
@@ -1385,6 +1388,10 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 105, fecha: "30/12/2026", titulo: "La versión, a la vista", items: [
+      "🏷️ Arriba a la derecha, al lado de tu nombre, figura la versión del sistema (por ejemplo «Versión 1.05»). Tocándola se abren estas novedades.",
+      "🔢 Las versiones se nombran así de ahora en más: 1.04, 1.04b, 1.05… En Telegram, «version» responde con el mismo nombre."
+    ] },
     { v: 104, fecha: "30/12/2026", titulo: "Cargar una compra en Cianbox sin recibirla", items: [
       "📄 En 📦 Compras, al marcar filas: botón «En vez de recibir: solo cargar en Cianbox, sin recibir» (o en el menú ⋯). Carga la compra en Cianbox, con la opción de actualizar costos, pero la mercadería no entra al stock y la fila sigue pendiente.",
       "🔵 Esas filas muestran «📄 cargada sin recibir». Cuando llega la mercadería: recibila en Cianbox (Operaciones → Envíos y Entregas) y en el panel tocá ✅ Recibir: solo se marca, nunca se vuelve a cargar.",
@@ -1497,7 +1504,7 @@
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "🆕 Novedades" }), el("span", { class: "sub", style: "margin:0", text: "Qué cambió en el sistema, versión por versión" })]));
     NOVEDADES.forEach(function(n){
       var ul = el("ul"); n.items.forEach(function(i){ ul.appendChild(el("li", { text: i })); });
-      main.appendChild(el("div", { class: "nov" }, [el("h3", { text: "v" + n.v + " · " + n.fecha + (n.titulo ? " · " + n.titulo : "") }), ul]));
+      main.appendChild(el("div", { class: "nov" }, [el("h3", { text: "Versión " + verCorta(n.v) + " · " + n.fecha + (n.titulo ? " · " + n.titulo : "") }), ul]));
     });
     try { if (NOVEDADES.length) localStorage.setItem("ws_nov_visto", String(NOVEDADES[0].v)); } catch (e) {}
     marcarNovedades();
