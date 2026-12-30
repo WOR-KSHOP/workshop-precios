@@ -380,7 +380,7 @@
     vistaActual = v;
     $("nav").querySelectorAll("[data-vista]").forEach(function(b){ b.classList.toggle("activo", b.getAttribute("data-vista") === v); });
     main.innerHTML = ""; main.scrollTop = 0; main.style.padding = "";
-    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: function(){ vistaEmbebida("comparador_work_shop.html#interno"); }, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, finanzas: function(){ vistaFinanzas(false); }, rma: vistaRma, pedidoscli: vistaPedidosCli, ciclo: function(){ vistaCiclo(false); }, logistica: vistaLogistica, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
+    ({ inicio: vistaInicio, productos: function(){ vistaProductos(); }, comparador: vistaComparadorPanel, tablero: function(){ vistaEmbebida("tablero.html"); }, novedades: vistaNovedades, finanzas: function(){ vistaFinanzas(false); }, rma: vistaRma, pedidoscli: vistaPedidosCli, ciclo: function(){ vistaCiclo(false); }, logistica: vistaLogistica, tareas: vistaTareas, compras: vistaCompras, ventas: function(){ vistaModulos("ventas"); }, clientes: vistaCobranza, tesoreria: vistaCaja, precios: function(){ vistaModulos("precios"); }, gestion: function(){ vistaModulos("gestion"); } }[v] || vistaInicio)();
   }
 
   // ===== Ventana interna para cargar pedidos: texto plano, como en Telegram; el bot responde adentro =====
@@ -627,6 +627,99 @@
   }
 
   // ===== Páginas propias adentro del panel (comparador, tablero) con la misma sesión =====
+  // v118: el comparador con el cuadro para cargar la lista de un proveedor arriba (se despliega en la misma pantalla).
+  function vistaComparadorPanel(){
+    main.style.padding = "0";
+    var caja = el("div", { style: "padding:10px 16px;border-bottom:1px solid var(--line);background:var(--card,#fff)" });
+    var abierto = false, cuerpo = el("div", { style: "display:none;margin-top:10px" });
+    var bAbrir = el("button", { class: "btn", type: "button", text: "📥 Cargar lista de proveedor", on: { click: function(){ abierto = !abierto; cuerpo.style.display = abierto ? "block" : "none"; if (abierto && !cuerpo.firstChild) armarCargaLista(cuerpo); } } });
+    caja.appendChild(el("div", { style: "display:flex;align-items:center;gap:10px;flex-wrap:wrap" }, [bAbrir, el("span", { class: "sub", style: "margin:0", text: "Elegís el proveedor, pegás el texto o subís la foto, revisás y se carga en su pestaña." })]));
+    caja.appendChild(cuerpo);
+    main.appendChild(caja);
+    vistaEmbebida("comparador_work_shop.html#interno");
+    var f = main.querySelector("iframe.embebido"); if (f) f.style.height = "calc(100vh - 110px)";
+  }
+  function achicarFoto(file){
+    return new Promise(function(ok, mal){
+      var fr = new FileReader();
+      fr.onerror = function(){ mal(new Error("No pude leer la foto.")); };
+      fr.onload = function(){
+        var img = new Image();
+        img.onerror = function(){ mal(new Error("Ese archivo no es una imagen.")); };
+        img.onload = function(){
+          var max = 2000, w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h));
+          var c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          ok(c.toDataURL("image/jpeg", 0.88));
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  async function armarCargaLista(cont){
+    cont.innerHTML = "";
+    var sel = el("select", { style: "padding:8px;border:1px solid var(--line);border-radius:8px;min-width:220px" }, [el("option", { value: "", text: "Cargando proveedores…" })]);
+    var modo = el("select", { style: "padding:8px;border:1px solid var(--line);border-radius:8px" }, [el("option", { value: "reemplazar", text: "Reemplazar la lista" }), el("option", { value: "sumar", text: "Sumar al final" })]);
+    var txt = el("textarea", { placeholder: "Pegá acá la lista tal como la manda el proveedor (WhatsApp, Excel, lo que sea)…", style: "width:100%;min-height:160px;padding:10px;border:1px solid var(--line);border-radius:9px;font:inherit;margin-top:8px" });
+    var foto = el("input", { type: "file", accept: "image/*" }), fotoDato = null, fotoInfo = el("span", { class: "sub", style: "margin:0" });
+    var prev = el("img", { style: "display:none;max-width:260px;max-height:200px;border:1px solid var(--line);border-radius:8px;margin-top:8px" });
+    foto.addEventListener("change", async function(){
+      fotoDato = null; prev.style.display = "none"; fotoInfo.textContent = "";
+      var f = foto.files && foto.files[0]; if (!f) return;
+      try { fotoDato = await achicarFoto(f); prev.src = fotoDato; prev.style.display = "block"; fotoInfo.textContent = "📷 " + f.name; } catch (e) { fotoInfo.textContent = "⚠️ " + e.message; }
+    });
+    // También se puede pegar la captura directo en el cuadro (Cmd+V).
+    txt.addEventListener("paste", async function(ev){
+      var it = [].slice.call((ev.clipboardData || {}).items || []).find(function(x){ return /^image\//.test(x.type); });
+      if (!it) return; ev.preventDefault();
+      try { fotoDato = await achicarFoto(it.getAsFile()); prev.src = fotoDato; prev.style.display = "block"; fotoInfo.textContent = "📷 Captura pegada"; } catch (e) { fotoInfo.textContent = "⚠️ " + e.message; }
+    });
+    var res = el("div", { style: "margin-top:10px" });
+    var bOrd = el("button", { class: "btn", type: "button", text: "✨ Ordenar y ver cómo queda" });
+    bOrd.addEventListener("click", async function(){
+      res.innerHTML = "";
+      if (!sel.value) { res.appendChild(el("p", { class: "sub", text: "⚠️ Elegí el proveedor." })); return; }
+      if (!txt.value.trim() && !fotoDato) { res.appendChild(el("p", { class: "sub", text: "⚠️ Pegá el texto o subí la foto." })); return; }
+      bOrd.disabled = true; bOrd.textContent = "⏳ Ordenando la lista… (puede tardar hasta un minuto)";
+      var j = await llamar("cargalista", { op: "previa", prov: sel.value, modo: modo.value, texto: txt.value, imagen: fotoDato });
+      bOrd.disabled = false; bOrd.textContent = "✨ Ordenar y ver cómo queda";
+      if (j.error) { res.appendChild(el("p", { class: "sub", text: "⛔ " + j.error })); return; }
+      pintarPrevia(j);
+    });
+    function pintarPrevia(j){
+      res.innerHTML = "";
+      var lista = el("div", { style: "max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:#fafafa;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;line-height:1.7" });
+      j.lineas.forEach(function(l){ var tit = l.indexOf(" - U$") < 0; lista.appendChild(el("div", { style: tit ? "font-weight:700;margin-top:6px" : "", text: l })); });
+      res.appendChild(el("p", { style: "margin:4px 0 6px" }, [el("b", { text: "📋 " + j.prov + " · " + j.productos + " productos · " + (j.sumar ? "se suman al final" : "reemplaza lo que hay hoy") })]));
+      res.appendChild(lista);
+      if (j.cambios) res.appendChild(el("pre", { style: "white-space:pre-wrap;font:inherit;font-size:13px;margin:10px 0;padding:8px 12px;border-left:3px solid #2f5d46;background:#f5faf7", text: j.cambios }));
+      if (j.notas && j.notas.length) res.appendChild(el("details", { style: "margin:6px 0" }, [el("summary", { text: "📝 Condiciones del proveedor (no van a la pestaña)" }), el("div", { style: "white-space:pre-wrap;font-size:13px;padding:6px 0", text: j.notas.join("\n") })]));
+      var out = el("div");
+      var bOk = el("button", { class: "btn", type: "button", text: "✅ " + (j.sumar ? "Sumar a " : "Reemplazar ") + j.prov });
+      var bNo = el("button", { class: "btn sec", type: "button", text: "❌ Cancelar", style: "margin-left:8px" });
+      async function cerrar(op){
+        bOk.disabled = bNo.disabled = true; bOk.textContent = op === "ok" ? "⏳ Escribiendo en la planilla…" : bOk.textContent;
+        var r = await llamar("cargalista", { op: op, id: j.id });
+        out.innerHTML = ""; out.appendChild(el("pre", { style: "white-space:pre-wrap;font:inherit;margin:8px 0", text: r.error ? "⛔ " + r.error : r.texto }));
+        if (op === "ok" && !r.error) { txt.value = ""; fotoDato = null; prev.style.display = "none"; fotoInfo.textContent = ""; var f = main.querySelector("iframe.embebido"); if (f) f.src = f.src; }
+      }
+      bOk.addEventListener("click", function(){ cerrar("ok"); });
+      bNo.addEventListener("click", function(){ cerrar("no"); });
+      res.appendChild(el("div", { style: "margin-top:8px" }, [bOk, bNo]));
+      res.appendChild(out);
+    }
+    cont.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [el("b", { text: "Proveedor" }), sel, modo]));
+    cont.appendChild(txt);
+    cont.appendChild(el("div", { style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px" }, [el("span", { text: "o una foto/captura:" }), foto, fotoInfo]));
+    cont.appendChild(prev);
+    cont.appendChild(el("div", { style: "margin-top:10px" }, [bOrd]));
+    cont.appendChild(res);
+    var j = await llamar("cargalista", { op: "provs" });
+    sel.innerHTML = "";
+    sel.appendChild(el("option", { value: "", text: j.error ? "⚠️ " + j.error : "Elegí el proveedor…" }));
+    (j.provs || []).forEach(function(n){ sel.appendChild(el("option", { value: n, text: n })); });
+  }
   function vistaEmbebida(src){
     try { localStorage.setItem("ws_ses", ses.token); localStorage.setItem("ws_ses_nombre", ses.nombre || ""); } catch (e) {}
     main.style.padding = "0";
@@ -1484,7 +1577,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 115;
+  var VERSION_PAGINA = 118;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -1641,6 +1734,14 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 118, fecha: "30/12/2026", titulo: "📥 Cargar listas de proveedores · ➕ Sumar a un pedido abierto", items: [
+      "📥 En ⚖️ Comparador, arriba: «Cargar lista de proveedor». Elegís el proveedor, pegás el texto o subís la foto (también podés pegar la captura con Cmd+V) y tocás ✨ Ordenar.",
+      "✨ La lista se ordena con el mismo prompt que usaban en ChatGPT: mayúsculas, RAM primero, colores agrupados, U$ y una línea por producto.",
+      "👀 Antes de escribir te muestra cómo queda, qué bajó, qué subió, qué es nuevo y qué desaparece. Recién con ✅ se carga en la pestaña del proveedor.",
+      "📝 Las condiciones del proveedor (horarios, no toman pesos, garantías) se muestran aparte y no se mezclan con los precios.",
+      "↩️ Si te equivocaste, en el bot: deshacer GUILLE GAMES (con el nombre del proveedor) vuelve a la lista anterior.",
+      "➕ Al cargar un pedido por el bot, si el cliente ya tiene un pedido sin facturar, te ofrece «Sumar al pedido Nº X» o «Crear pedido nuevo»."
+    ] },
     { v: 115, fecha: "30/12/2026", titulo: "🔔 Avisos: cuando un cliente paga, alguien lo toma", items: [
       "🔔 Arriba hay una campana con los avisos. Cuando llega uno nuevo aparece un cartel en la pantalla, sin importar dónde estés.",
       "💵 Cuando un cliente paga (el cobro queda imputado en Cianbox), avisa a Thiago, José y Matías: «X pagó el pedido Nº…». El primero que toca «✋ Lo tomo» lo despacha y los demás se enteran.",
