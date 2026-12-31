@@ -1482,9 +1482,34 @@
     seccionF(z, "🕑 Últimos movimientos", histF(j.historial, { tipo: "proveedor", id: j.id }));
   }
   // ===== Situación financiera: arriba dólares, abajo pesos. Todo se toca y abre la ficha. =====
+  // v142: liquidación mensual (ventas por categoría, comisiones, gastos 50/50, retiros por socio, acumulado).
+  function cajaLiquidacion(){
+    var hoy = new Date(Date.now() - 3 * 3600e3), d = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - 1, 1));
+    var mesDef = d.toISOString().slice(0, 7), RET = null;
+    var c = el("div", { class: "tarjeta", style: "margin:0 0 14px" }, [el("h4", { style: "margin:0 0 6px", text: "📊 Liquidación mensual (llega sola el día 5 por Telegram)" })]);
+    var fM = el("input", { type: "month", value: mesDef, style: "padding:6px;border:1px solid var(--line);border-radius:8px" });
+    var fX = el("input", { type: "file", accept: ".xlsx,.xls" }), info = el("span", { class: "sub", style: "margin:0" });
+    var out = el("pre", { style: "white-space:pre-wrap;background:#f6f7f6;padding:10px;border-radius:8px;font:13px/1.45 inherit;display:none" });
+    var ver = async function(cerrar){ out.style.display = "block"; out.textContent = "⏳ Leyendo Cianbox…"; var r = await llamar("liquidacion", { mes: fM.value, retiros: RET, cerrar: !!cerrar }); out.textContent = r.error ? "⚠️ " + r.error : r.texto.replace(/\*/g, ""); if (cerrar && !r.error) toast(r.guardado ? "✅ Acumulado del mes guardado" : "⚠️ No se guardó: faltan los retiros por socio o el acumulado anterior"); };
+    fX.addEventListener("change", async function(){
+      var f = fX.files[0]; if (!f) return; info.textContent = "⏳ Leyendo el export…";
+      if (!window.XLSX) await new Promise(function(ok, no){ var sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      var wb = XLSX.read(await f.arrayBuffer(), { type: "array", cellDates: true }), m = { matias: 0, andrea: 0 }, n = 0;
+      wb.SheetNames.forEach(function(sh){ XLSX.utils.sheet_to_json(wb.Sheets[sh], { header: 1, raw: true }).forEach(function(r){
+        if (!r || !/retiro de socios/i.test(String(r[2] || ""))) return;
+        var fe = r[0] instanceof Date ? r[0].toISOString().slice(0, 7) : String(r[0] || "").replace(/^(\d{2})\/(\d{2})\/(\d{4}).*/, "$3-$2"); if (fe.slice(0, 7) !== fM.value) return;
+        var q = sinAc(String(r[3] || "") + " " + String(r[5] || "")).toUpperCase(), k = /MATI|FRANCOIS/.test(q) ? "matias" : /ANDRE|GARCIA/.test(q) ? "andrea" : null; if (!k) return;
+        m[k] += -Number(r[11] || 0); n++; }); });
+      RET = { matias: Math.round(m.matias * 100) / 100, andrea: Math.round(m.andrea * 100) / 100, fuente: "export de caja" };
+      info.textContent = n ? "✅ " + n + " retiros: Matías U$ " + RET.matias + " · Andrea U$ " + RET.andrea : "⚠️ No encontré retiros de ese mes en el archivo"; if (n) ver(false);
+    });
+    c.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [fM, el("button", { class: "btn", type: "button", text: "Ver liquidación", on: { click: function(){ ver(false); } } }), el("span", { class: "sub", style: "margin:0", text: "Export de caja (para separar retiros por socio):" }), fX, info, el("button", { class: "btn sec", type: "button", text: "💾 Cerrar mes y guardar acumulado", on: { click: function(){ ver(true); } } })]));
+    c.appendChild(out); return c;
+  }
   async function vistaFinanzas(refrescar){
     main.innerHTML = "";
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "📊 Situación financiera" }), el("span", { class: "sub", id: "finSub", style: "margin:0", text: "Leyendo Cianbox, la caja y COMPRAS…" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ vistaFinanzas(true); } } })]));
+    if (esDueno() && /^mat/i.test((ses && ses.nombre) || "")) main.appendChild(cajaLiquidacion()); // v142: solo Matías
     var zona = el("div", null, [el("div", { class: "vacio", text: "⏳ Calculando…" })]); main.appendChild(zona);
     var j = await llamar("finanzas", { refrescar: !!refrescar }); if (vistaActual !== "finanzas") return;
     zona.innerHTML = "";
@@ -1959,7 +1984,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 141;
+  var VERSION_PAGINA = 142;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
