@@ -1563,16 +1563,18 @@
     }
     // Resumen arriba
     // v135: el saldo real sale de Cianbox (Bancos → cuenta de la financiera). El panel suma lo que todavía no se cargó allá.
-    var B = j.banco && !j.banco.error ? j.banco : null;
+    var B = j.banco && !j.banco.error && j.banco.saldo != null ? j.banco : null;
     kpiMon(main, "Dólares", [["Saldo en Cianbox · " + (B ? B.alias : "cuenta de la financiera"), B ? us(B.saldo) : "—", "#1e7d3c"], ["Cotizado, falta cargar en Cianbox", us(R.porCargarUSD || 0), (R.porCargarUSD || 0) > 0 ? "#a15c00" : null], ["Saldo real (Cianbox + falta cargar)", B ? us(B.saldo + (R.porCargarUSD || 0)) : "—"]]);
     kpiMon(main, "Pesos", [["Sin cotizar todavía", pes(R.pesosSinCotizar) + " · " + R.cantSinCotizar + " transf."]]);
     var al = el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px" });
-    if (j.banco && j.banco.error) al.appendChild(el("span", { class: "chip rojo", text: "⚠️ " + j.banco.error }));
+    if (j.banco && (j.banco.error || j.banco.aviso)) al.appendChild(el("span", { class: "chip rojo", text: "⚠️ " + (j.banco.error || j.banco.aviso) }));
     if (R.porAplicar) al.appendChild(el("span", { class: "chip amarillo", text: "🧾 " + R.porAplicar + " cotizadas sin cargar en Cianbox (tarea para Laura)" }));
     // v137: respaldo en Google Sheets
     if (j.respaldo && !j.respaldo.ok) al.appendChild(el("span", { class: "chip rojo", text: "⚠️ Respaldo: " + j.respaldo.error }));
     else if (j.respaldo && j.respaldo.ok) al.appendChild(el("span", { class: "chip ok", text: "📗 Respaldado en Google Sheets" }));
-    if (j.hoja && j.hoja.url) al.appendChild(el("a", { class: "chip", href: j.hoja.url, target: "_blank", rel: "noopener", style: "text-decoration:none", text: "📗 Abrir respaldo (Google Sheets)" }));
+    if (j.hoja && j.hoja.url) al.appendChild(el("a", { class: "chip", href: j.hoja.url, target: "_blank", rel: "noopener", style: "text-decoration:none", text: "📗 Abrir respaldo: «" + (j.hoja.nombre || "FINANCIERA PEPO — respaldo panel Work Shop") + "»" }));
+    // v139: el dueño puede mandar el respaldo a SU planilla (pestañas «PANEL …», no toca las suyas)
+    if (esDueno()) al.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: "⚙️ Elegir planilla del respaldo", on: { click: function(){ var bx = resultadoInline("📗 ¿En qué planilla querés el respaldo?"); bx.innerHTML = ""; bx.appendChild(el("p", { class: "sub", text: "Pegá el link de tu planilla de Google (ej. la planilla de PEPO). El panel crea ahí pestañas «PANEL PEPO DIC-2026» y «PANEL RESUMEN»: nunca toca tus pestañas. Dejalo vacío para volver a la planilla aparte." })); var iu = el("input", { placeholder: "https://docs.google.com/spreadsheets/d/…", style: "width:min(520px,100%);padding:7px;border:1px solid var(--line);border-radius:8px" }); bx.appendChild(iu); bx.appendChild(el("button", { class: "btn", type: "button", style: "margin-left:6px", text: "💾 Guardar y respaldar", on: { click: function(){ recargar("destino", { url: iu.value.trim() }); } } })); } } }));
     al.appendChild(el("button", { class: "chip", type: "button", style: "cursor:pointer;border:0", text: "🔄 Respaldar ahora", on: { click: function(){ this.textContent = "⏳ Respaldando…"; recargar("respaldo"); } } }));
     if (B) { var dl0 = B.ultimaLiq ? Math.round((Date.parse(hoyF + "T12:00:00Z") - Date.parse(B.ultimaLiq + "T12:00:00Z")) / 864e5) : null; al.appendChild(el("span", { class: "chip " + (dl0 != null && dl0 > 2 && B.saldo > 1 ? "rojo" : "gris"), text: B.ultimaLiq ? "💵 última liquidación " + fcorta(B.ultimaLiq) + " (hace " + dl0 + " d)" : "💵 sin liquidaciones en el período" })); }
     main.appendChild(al);
@@ -1642,9 +1644,10 @@
     Object.keys(dias).sort().forEach(function(f){
       var l = dias[f], tp = 0, tu = 0;
       l.forEach(function(m){
-        var est = m.t === "liq" ? el("span", { class: "chip ok", text: "💵 liquidación" }) : m.estado === "aplicado" ? el("span", { class: "chip ok", title: m.cobro && m.cobro.comp ? "Cobro " + m.cobro.comp : "marcado a mano", text: "✅ aplicado" }) : m.estado === "cotizado" ? el("span", { class: "chip amarillo", text: "🧾 cotizado · falta Cianbox" }) : el("span", { class: "chip rojo", text: "⏳ sin cotizar" });
+        var est = m.t === "liq" ? el("span", { class: "chip ok", text: "💵 liquidación" }) : m.estado === "aplicado" ? el("span", { class: "chip ok", title: m.cobro && m.cobro.comp ? "Cobro " + m.cobro.comp : "marcado a mano", text: m.cobro && m.cobro.comp ? "✅ en Cianbox" : "✅ marcado a mano" }) : m.estado === "cotizado" ? el("span", { class: "chip amarillo", text: "🧾 cotizado · falta Cianbox" }) : el("span", { class: "chip rojo", text: "⏳ sin cotizar" });
         var acc = el("div", { style: "display:flex;gap:4px" });
-        if (m.t === "pago" && m.estado === "cotizado") acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px", text: "✓ aplicado", title: "Marcar que ya se cargó en Cianbox", on: { click: function(){ recargar("aplicado", { id: m.id }); } } }));
+        if (m.t === "pago" && m.estado === "cotizado" && j.cobroTxt && j.cobroTxt[m.id]) acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px", text: "📋 Cianbox", title: "Copiar los datos para cargar el cobro en Cianbox", on: { click: function(){ try { navigator.clipboard.writeText(j.cobroTxt[m.id]); toast("📋 Copiado: pegalo como guía al cargar el cobro en Cianbox"); } catch (e) { toast(j.cobroTxt[m.id]); } } } }));
+        if (m.t === "pago" && m.estado === "cotizado") acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px", text: "✓ ya está en Cianbox", title: "Tocalo SOLO después de cargar el cobro en Cianbox (el panel no escribe cobros: Cianbox no lo permite por API). Si lo cargás en Cianbox, el panel lo detecta solo.", on: { click: function(){ recargar("aplicado", { id: m.id }); } } }));
         if (m.t === "pago" && m.estado === "aplicado") acc.appendChild(el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px", text: "↩️", title: "Deshacer aplicado", on: { click: function(){ recargar("aplicado", { id: m.id, deshacer: true }); } } }));
         var armado = 0, bB = el("button", { class: "btn sec", type: "button", style: "padding:2px 7px;font-size:12px;color:#a33", text: "🗑" });
         bB.addEventListener("click", function(){ if (Date.now() - armado > 5000) { armado = Date.now(); bB.textContent = "¿Borrar?"; return; } recargar("borrar", { id: m.id }); }); acc.appendChild(bB);
@@ -1946,7 +1949,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 138;
+  var VERSION_PAGINA = 139;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -2217,6 +2220,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 139, fecha: "31/12/2026", titulo: "🏦 Financiera: Cianbox y respaldo más claros", items: [
+      "🧾 El cobro en Cianbox lo carga Laura (Cianbox no deja crear cobros desde afuera). Botón 📋 Cianbox: copia cliente, pesos, TC y U$ para cargarlo.",
+      "✅ Cuando el cobro aparece en la cuenta PEPO U$ de Cianbox, el panel lo marca solo «✅ en Cianbox». Si lo marcás a mano dice «✅ marcado a mano».",
+      "📗 El botón de respaldo muestra el nombre de la planilla. ⚙️ Elegir planilla: podés mandarlo a tu planilla de PEPO (pestañas «PANEL …», no toca las tuyas).",
+      "⚠️ Si no se puede leer el saldo de PEPO U$ en Cianbox, ahora se ve el motivo."
+    ] },
     { v: 138, fecha: "30/12/2026", titulo: "🏦 Financiera: elegir cliente con un toque", items: [
       "👤 Mientras escribís el cliente aparecen botones con los clientes de Cianbox que coinciden: tocás uno y listo.",
       "⛔→👤 Si escribiste un nombre que coincide con varios clientes (ej. «REDCELL»), ya no se traba: te muestra las opciones como botones y al tocar una se carga la transferencia."
