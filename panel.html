@@ -1504,7 +1504,13 @@
       info.textContent = n ? "✅ " + n + " retiros: Matías U$ " + RET.matias + " · Andrea U$ " + RET.andrea : "⚠️ No encontré retiros de ese mes en el archivo"; if (n) ver(false);
     });
     c.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [fM, el("button", { class: "btn", type: "button", text: "Ver liquidación", on: { click: function(){ ver(false); } } }), el("span", { class: "sub", style: "margin:0", text: "Export de caja (para separar retiros por socio):" }), fX, info, el("button", { class: "btn sec", type: "button", text: "💾 Cerrar mes y guardar acumulado", on: { click: function(){ ver(true); } } })]));
-    c.appendChild(out); return c;
+    var hist = el("div");
+    c.appendChild(el("button", { class: "btn sec", type: "button", style: "margin-top:8px", text: "📚 Meses anteriores (acumulados)", on: { click: async function(){ hist.innerHTML = "⏳"; var r = await llamar("liquidacion", { op: "historial" }); hist.innerHTML = ""; if (r.error) { hist.textContent = "⚠️ " + r.error; return; }
+      var f = function(n){ return "U$ " + Number(n || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      var t = el("table", { class: "mini", style: "margin-top:8px" }, [el("tr", null, ["Cierre de", "Matías", "Andrea", "Aportes a devolver", ""].map(function(h){ return el("th", { text: h }); }))]);
+      (r.historial || []).forEach(function(h){ var nm = new Date(h.mes + "-15").toLocaleDateString("es-AR", { month: "long", year: "numeric" }); t.appendChild(el("tr", null, [el("td", { text: nm }), el("td", { text: f(h.matias) }), el("td", { text: f(h.andrea) }), el("td", { text: h.aporte && (h.aporte.matias || h.aporte.andrea) ? "M " + f(h.aporte.matias) + " · A " + f(h.aporte.andrea) : "—" }), el("td", null, [el("button", { class: "btn sec", type: "button", style: "padding:2px 8px;font-size:12px", text: "Ver mes", on: { click: function(){ fM.value = h.mes; RET = null; ver(false); out.scrollIntoView({ behavior: "smooth" }); } } })])])); });
+      hist.appendChild(t); hist.appendChild(el("p", { class: "sub", text: "Junio a octubre: acumulados de tu planilla (octubre corregido). «Ver mes» recalcula ese mes con Cianbox: comisiones restadas de la utilidad y sin las ND «retira», así que puede diferir un poco de la planilla." })); } } }));
+    c.appendChild(hist); c.appendChild(out); return c;
   }
   async function vistaFinanzas(refrescar){
     main.innerHTML = "";
