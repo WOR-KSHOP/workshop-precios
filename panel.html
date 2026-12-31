@@ -1163,6 +1163,8 @@
   async function vistaPedidosCli(refrescar){
     main.appendChild(el("div", { class: "barra" }, [el("h2", { text: "🧾 Pedidos de clientes" }), el("button", { class: "btn sec", type: "button", style: "margin-left:auto", text: "⟳ Actualizar", on: { click: function(){ main.innerHTML = ""; vistaPedidosCli(true); } } })]));
     main.appendChild(el("p", { class: "sub", text: "Pedidos de Cianbox sin facturar (aprobados, pago completo, pago parcial y mercadería por llegar). El stock se reparte por orden de llegada del pedido." }));
+    // v140: control de precios (dueño): busca precios puestos como total de línea, muy arriba/abajo de lista o bajo costo.
+    if (esDueno()) { var zcp = el("div"); main.appendChild(el("div", { style: "display:flex;gap:6px;align-items:center;margin:0 0 10px;flex-wrap:wrap" }, [el("button", { class: "btn sec", type: "button", text: "🔍 Control de precios (últimos 3 días)", on: { click: async function(){ var bt = this; bt.disabled = true; zcp.innerHTML = "⏳ Revisando precios contra las listas de Cianbox…"; var r = await llamar("controlprecios", { dias: 3 }); bt.disabled = false; zcp.innerHTML = ""; zcp.appendChild(el("pre", { style: "white-space:pre-wrap;background:" + ((r.malos || []).length ? "#fdecea" : "#eaf5ee") + ";padding:10px;border-radius:8px;font:13px/1.45 inherit", text: r.error ? "⚠️ " + r.error : r.texto })); } } }), zcp])); }
     var zona = el("div", null, [el("div", { class: "vacio", text: "⏳ Leyendo pedidos de Cianbox…" })]); main.appendChild(zona);
     var j = await llamar("pedidoscli", { refrescar: !!refrescar }); if (vistaActual !== "pedidoscli") return; zona.innerHTML = "";
     if (j.error) { zona.appendChild(el("div", { class: "vacio", text: "⚠️ " + j.error })); return; }
@@ -1949,7 +1951,7 @@
   }
   // ===== v89: control de versiones =====
   // El bot dice qué versión tiene que tener cada página; el panel revisa la suya, la del comparador y la del tablero.
-  var VERSION_PAGINA = 139;
+  var VERSION_PAGINA = 140;
   var verCorta = function(n){ return (Number(n) / 100).toFixed(2); }; // 105 → «1.05»
   // ===== v115: avisos (campana): pagos, pasos y quién tomó cada pedido =====
   var NOTI_VISTAS = {}, NOTI_PRIMERA = true;
@@ -2220,6 +2222,12 @@
   function kpiR(t, n, nivel){ return el("div", { class: "tarjeta", style: "padding:12px 14px" + (nivel === "amarillo" ? ";border-left:4px solid #e9c46a" : "") }, [el("div", { style: "font-size:12.5px;color:var(--muted)", text: t }), el("div", { style: "font-size:26px;font-weight:700", text: String(n) })]); }
   // ===== v89: Novedades =====
   var NOVEDADES = [
+    { v: 140, fecha: "31/12/2026", titulo: "🔒 Candado de precios en pedidos", items: [
+      "🔴 Si en un pedido se pone el TOTAL de la línea como precio (ej. 5 x G06 a 680 en vez de 136), el bot lo detecta y lo corrige a la lista.",
+      "⛔ Si un precio está más de 30% arriba o 25% abajo de la lista, el pedido NO se puede confirmar hasta elegir «Usar precios de lista» o «Mis precios están bien» (y al dueño le llega aviso).",
+      "📋 Si se pega un borrador o presupuesto (… · USD 136 = USD 680), se toma el precio unitario, nunca el total.",
+      "🔍 Pedidos en curso → Control de precios (dueño). Todos los días a las 18:45 llega aviso si hubo precios raros. En Telegram: «control precios»."
+    ] },
     { v: 139, fecha: "31/12/2026", titulo: "🏦 Financiera: Cianbox y respaldo más claros", items: [
       "🧾 El cobro en Cianbox lo carga Laura (Cianbox no deja crear cobros desde afuera). Botón 📋 Cianbox: copia cliente, pesos, TC y U$ para cargarlo.",
       "✅ Cuando el cobro aparece en la cuenta PEPO U$ de Cianbox, el panel lo marca solo «✅ en Cianbox». Si lo marcás a mano dice «✅ marcado a mano».",
