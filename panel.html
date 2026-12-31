@@ -1504,6 +1504,11 @@
       info.textContent = n ? "✅ " + n + " retiros: Matías U$ " + RET.matias + " · Andrea U$ " + RET.andrea : "⚠️ No encontré retiros de ese mes en el archivo"; if (n) ver(false);
     });
     c.appendChild(el("div", { style: "display:flex;gap:8px;flex-wrap:wrap;align-items:center" }, [fM, el("button", { class: "btn", type: "button", text: "Ver liquidación", on: { click: function(){ ver(false); } } }), el("span", { class: "sub", style: "margin:0", text: "Export de caja (para separar retiros por socio):" }), fX, info, el("button", { class: "btn sec", type: "button", text: "💾 Cerrar mes y guardar acumulado", on: { click: function(){ ver(true); } } })]));
+    // v142: la liquidación la ve solo Matías; él decide cuándo pasársela a su socia.
+    c.appendChild(el("div", { style: "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" }, [
+      el("button", { class: "btn sec", type: "button", text: "📋 Copiar para WhatsApp", on: { click: function(){ if (out.style.display === "none" || /^⏳|^⚠️/.test(out.textContent)) { toast("Primero tocá «Ver liquidación»"); return; } try { navigator.clipboard.writeText(out.textContent); toast("📋 Copiada: pegala en el WhatsApp de Andrea"); } catch (e) { toast("No pude copiar: seleccioná el texto"); } } } }),
+      el("button", { class: "btn sec", type: "button", text: "📤 Mandar a Andrea por Telegram", on: { click: async function(){ var bt = this; bt.disabled = true; var r = await llamar("liquidacion", { mes: fM.value, retiros: RET, op: "socia" }); bt.disabled = false; toast(r.error ? "⛔ " + r.error : "📤 Liquidación de " + fM.value + " enviada a Andrea"); } } })
+    ]));
     var hist = el("div");
     c.appendChild(el("button", { class: "btn sec", type: "button", style: "margin-top:8px", text: "📚 Meses anteriores (acumulados)", on: { click: async function(){ hist.innerHTML = "⏳"; var r = await llamar("liquidacion", { op: "historial" }); hist.innerHTML = ""; if (r.error) { hist.textContent = "⚠️ " + r.error; return; }
       var f = function(n){ return "U$ " + Number(n || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
